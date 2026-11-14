@@ -1,0 +1,36 @@
+# VK API through a WireGuard VPN exit (e.g. a Russian server), VK calls only.
+#
+#   VK_WG_CONFIG=/path/to/wg.conf docker compose \
+#     -f docker-compose.prod.yml -f docker-compose.vk-proxy.yml up -d --build
+#
+# The wg-quick config is mounted read-only and stays outside the repository.
+# Other enrichers keep their direct connection; see docs/vk-enricher.md.
+services:
+  vk-proxy:
+    build: ./docker/vk-proxy
+    image: flowsint-vk-proxy:local
+    container_name: flowsint-vk-proxy
+    restart: always
+    read_only: true
+    cap_drop: [ALL]
+    # Without capabilities only the owner can read the 0600 config: run as its
+    # owner (1000 on a desktop; VK_PROXY_USER=0 for a root-owned file).
+    user: "${VK_PROXY_USER:-1000:1000}"
+    volumes:
+      - ${VK_WG_CONFIG:?set VK_WG_CONFIG to the WireGuard config path}:/etc/wireproxy/wg.conf:ro
+    ports:
+      # Local debugging only (curl -x http://127.0.0.1:8118 ...).
+      - "127.0.0.1:8118:8080"
+    networks:
+      - flowsint_network
+
+  api:
+    environment:
+      - VK_PROXY=http://vk-proxy:8080
+
+  celery:
+    environment:
+      - VK_PROXY=http://vk-proxy:8080
+    depends_on:
+      vk-proxy:
+        condition: service_started

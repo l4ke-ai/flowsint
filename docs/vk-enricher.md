@@ -41,6 +41,28 @@ nothing; it never falls back to scraping.
 
 `VK_API_VERSION` (environment), default `5.199`.
 
+### VK through a VPN (`VK_PROXY`)
+
+If VK must be reached from a Russian IP, set `VK_PROXY` to an HTTP proxy URL.
+Only VK API calls use it; every other enricher keeps its direct connection.
+
+`docker-compose.vk-proxy.yml` provides such a proxy from a WireGuard (wg-quick)
+config: `docker/vk-proxy` runs [wireproxy](https://github.com/windtf/wireproxy)
+v1.1.3 (tarball sha256-pinned), a userspace WireGuard client, so the host needs
+no root, kernel module or routing change. The config with its private key is
+mounted read-only and never enters the image or the repository.
+
+```
+chmod 600 /path/to/wg.conf
+VK_WG_CONFIG=/path/to/wg.conf docker compose \
+  -f docker-compose.prod.yml -f docker-compose.vk-proxy.yml up -d --build
+```
+
+The container runs without capabilities as uid 1000 (`VK_PROXY_USER`, use `0`
+for a root-owned config). It also listens on `127.0.0.1:8118` for checks:
+`curl -x http://127.0.0.1:8118 https://ipinfo.io/json` must show the VPN exit.
+Do not keep the same WireGuard key active in another client at the same time.
+
 ### Checking what your tokens can do
 
 ```

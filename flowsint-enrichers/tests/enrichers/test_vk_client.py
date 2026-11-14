@@ -144,3 +144,22 @@ def test_non_json_reply_is_unavailable_not_a_crash():
 
     with pytest.raises(VkUnavailableError):
         run(make_client(html).get_profile("3"))
+
+
+def test_vk_proxy_env_routes_vk_calls_through_proxy(monkeypatch):
+    from flowsint_enrichers.social import vk_client
+
+    seen = []
+    real = httpx.AsyncClient
+
+    def recording_client(**kwargs):
+        seen.append(kwargs.get("proxy"))
+        fake = FakeVk({"users.get": users_by_ref([user(1)])})
+        return real(transport=httpx.MockTransport(fake))
+
+    monkeypatch.setattr(vk_client.httpx, "AsyncClient", recording_client)
+    monkeypatch.setenv("VK_PROXY", "http://vk-proxy:8080")
+    run(VkClient(token="t", min_interval=0).get_profile("1"))
+    monkeypatch.delenv("VK_PROXY")
+    run(VkClient(token="t", min_interval=0).get_profile("1"))
+    assert seen == ["http://vk-proxy:8080", None]

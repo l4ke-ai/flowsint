@@ -123,6 +123,7 @@ class VkClient:
         backoff: float = 1.0,
         min_interval: float = MIN_REQUEST_INTERVAL,
         http_client: Optional[httpx.AsyncClient] = None,
+        proxy: Optional[str] = None,
     ):
         if not token:
             raise VkAuthError(5, "no access token configured", "client")
@@ -135,6 +136,8 @@ class VkClient:
         self._backoff = backoff
         self._min_interval = min_interval
         self._http = http_client
+        # Only VK calls use it, e.g. a Russian VPN exit (docker-compose.vk-proxy.yml).
+        self._proxy = proxy or os.getenv("VK_PROXY") or None
         self._lock = asyncio.Lock()
         self._last_call = 0.0
 
@@ -151,7 +154,7 @@ class VkClient:
     async def _post(self, method: str, data: Dict[str, Any]) -> httpx.Response:
         if self._http is not None:
             return await self._http.post(VK_API_URL + method, data=data)
-        async with httpx.AsyncClient(timeout=self._timeout) as http:
+        async with httpx.AsyncClient(timeout=self._timeout, proxy=self._proxy) as http:
             return await http.post(VK_API_URL + method, data=data)
 
     async def call(self, method: str, **params: Any) -> Any:
