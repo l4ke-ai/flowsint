@@ -98,9 +98,10 @@ class VkEnricherBase(Enricher):
         self._client = VkClient(token=token)
         return self._client
 
-    def existing_label(self, profile: VkProfile) -> Optional[str]:
-        """nodeLabel of a SocialAccount already in the sketch for this VK
-        account: same vk_id first, else same profile URL (Himera imports)."""
+    def existing_node(self, profile: VkProfile) -> Dict[str, Any]:
+        """{label, match_status} of a SocialAccount already in the sketch for
+        this VK account: same vk_id first, else same profile URL (Himera
+        imports). Empty dict if none."""
         refs = [f"id{profile.vk_id}"]
         if profile.screen_name:
             refs.append(re.escape(profile.screen_name.lower()))
@@ -111,13 +112,17 @@ class VkEnricherBase(Enricher):
             WHERE n.deleted_at IS NULL
               AND (n.`nodeProperties.vk_id` = $vk_id
                    OR toLower(n.`nodeProperties.profile_url`) =~ $url_re)
-            RETURN n.nodeLabel AS label
+            RETURN n.nodeLabel AS label,
+                   n.`nodeProperties.match_status` AS match_status
             ORDER BY CASE WHEN n.`nodeProperties.vk_id` = $vk_id THEN 0 ELSE 1 END
             LIMIT 1
             """,
             {"sketch_id": self.sketch_id, "vk_id": profile.vk_id, "url_re": url_re},
         )
-        return rows[0]["label"] if rows else None
+        return dict(rows[0]) if rows else {}
+
+    def existing_label(self, profile: VkProfile) -> Optional[str]:
+        return self.existing_node(profile).get("label")
 
     def to_account(
         self, profile: VkProfile, node_label: Optional[str], **extra: Any

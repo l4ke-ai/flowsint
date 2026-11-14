@@ -333,3 +333,111 @@ def test_username_rate_limit_exhausted_skips_item():
         == []
     )
     assert len(fake.calls) == 3  # retried, then gave up without crashing
+
+
+# ------------------------------------------------------------------- individual_to_vk
+
+
+def individual_node(**fields: Any) -> Any:
+    from flowsint_types import Individual
+
+    return stored(Individual(**fields)).nodeProperties
+
+
+NAMESAKES = [
+    user(201, "Тест", "Тестов", bdate="1.2.1990", city={"id": 1, "title": "Тестоград"}),
+    user(202, "Тест", "Тестов", bdate="1.2"),
+    user(203, "Тест", "Тестов"),
+    user(204, "Тест", "Тестов", bdate="5.6.1985"),
+    user(205, "Тест", "Другов"),
+]
+
+
+def search_fake() -> FakeVk:
+    return FakeVk({"users.search": lambda b: {"count": 5, "items": NAMESAKES}})
+
+
+def by_vk_id(accounts: List[SocialAccount]) -> Dict[int, SocialAccount]:
+    return {a.model_extra["vk_id"]: a for a in accounts}
+
+
+def test_namesakes_get_statuses_never_confirmed():
+    fake = search_fake()
+    g = graph()
+    ind = individual_node(
+        full_name="ТЕСТОВ ТЕСТ ТЕСТОВИЧ",
+        birth_date="1990-02-01",
+        place_of_residence="Тестоград",
+    )
+    run(enricher("individual_to_vk", fake, g), [ind.model_dump()])
+    acc = by_vk_id(written(g))
+
+    assert fake.calls[0]["q"] == "ТЕСТОВ ТЕСТ"  # patronymic dropped
+    assert set(acc) == {201, 202, 203}  # 204 birth date, 205 surname contradict
+    assert acc[201].model_extra["match_status"] == "probable"
+    assert acc[201].model_extra["match_evidence"] == ["ФИО", "дата рождения", "город"]
+    assert acc[202].model_extra["match_status"] == "probable"
+    assert acc[203].model_extra["match_status"] == "possible"
+    assert all(a.model_extra["match_status"] != "confirmed" for a in acc.values())
+    assert {e[1] for e in edges(g)} == {"POSSIBLE_SOCIAL_ACCOUNT"}
+    assert {e[0] for e in edges(g)} == {"ТЕСТОВ ТЕСТ ТЕСТОВИЧ"}
+
+
+def test_full_match_is_still_only_probable():
+    fake = FakeVk({"users.search": lambda b: {"count": 1, "items": NAMESAKES[:1]}})
+    g = graph()
+    ind = individual_node(
+        first_name="Тест",
+        last_name="Тестов",
+        birth_date="1990-02-01",
+        place_of_residence="Тестоград",
+    )
+    run(enricher("individual_to_vk", fake, g), [ind.model_dump()])
+    assert written(g)[0].model_extra["match_status"] == "probable"
+
+
+def test_user_confirmed_status_is_kept_on_rerun():
+    fake = FakeVk({"users.search": lambda b: {"count": 1, "items": NAMESAKES[2:3]}})
+    g = graph([{"label": "Тест Тестов (VK id203)", "match_status": "confirmed"}])
+    ind = individual_node(full_name="Тест Тестов")
+    run(enricher("individual_to_vk", fake, g), [ind.model_dump()])
+    acc = written(g)[0]
+    assert acc.nodeLabel == "Тест Тестов (VK id203)"
+    assert "match_status" not in acc.model_extra
+
+
+def test_search_unavailable_for_service_token():
+    fake = FakeVk(
+        {
+            "users.search": lambda b: err(
+                28,
+                "Application authorization failed: method is unavailable with service token",
+            )
+        }
+    )
+    g = graph()
+    inds = [
+        individual_node(full_name="Тест Тестов").model_dump(),
+        individual_node(full_name="Другой Тестов").model_dump(),
+    ]
+    assert run(enricher("individual_to_vk", fake, g), inds) == []
+    assert len(fake.calls) == 1  # stops: every next call would fail too
+    assert written(g) == []
+
+
+def test_individual_without_last_name_skipped():
+    fake = search_fake()
+    assert (
+        run(
+            enricher("individual_to_vk", fake),
+            [individual_node(full_name="Тест").model_dump()],
+        )
+        == []
+    )
+    assert fake.calls == []
+
+
+def test_individual_uses_user_token_param():
+    from flowsint_enrichers.social.to_vk import IndividualToVk
+
+    assert [p["name"] for p in IndividualToVk.get_params_schema()] == ["VK_USER_TOKEN"]
