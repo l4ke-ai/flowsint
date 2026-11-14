@@ -124,6 +124,7 @@ class VkClient:
         min_interval: float = MIN_REQUEST_INTERVAL,
         http_client: Optional[httpx.AsyncClient] = None,
         proxy: Optional[str] = None,
+        lang: Optional[str] = None,
     ):
         if not token:
             raise VkAuthError(5, "no access token configured", "client")
@@ -138,6 +139,8 @@ class VkClient:
         self._http = http_client
         # Only VK calls use it, e.g. a Russian VPN exit (docker-compose.vk-proxy.yml).
         self._proxy = proxy or os.getenv("VK_PROXY") or None
+        # Without it VK answers in English: "Nizhny Novgorod", Latin names.
+        self.lang = lang or os.getenv("VK_API_LANG") or "ru"
         self._lock = asyncio.Lock()
         self._last_call = 0.0
 
@@ -161,6 +164,7 @@ class VkClient:
         data = {k: v for k, v in params.items() if v is not None}
         data["access_token"] = self._token
         data["v"] = self.api_version
+        data["lang"] = self.lang
         last_error: Exception = VkUnavailableError(f"VK API {method}: no attempts")
         for attempt in range(self._max_attempts):
             if attempt:

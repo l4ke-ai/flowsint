@@ -37,9 +37,11 @@ Store it in the Vault as `VK_USER_TOKEN` (or the environment variable of the sam
 name). Without it `individual_to_vk` logs that search is unavailable and returns
 nothing; it never falls back to scraping.
 
-### API version
+### API version and language
 
-`VK_API_VERSION` (environment), default `5.199`.
+`VK_API_VERSION` (environment), default `5.199`. `VK_API_LANG`, default `ru`:
+without it VK answers in English (cities and names in Latin script), which also
+breaks the name comparison of `individual_to_vk` against Cyrillic Himera data.
 
 ### VK through a VPN (`VK_PROXY`)
 
@@ -143,9 +145,20 @@ they were, so values from Himera or other enrichers are not erased):
 | `birth_date`                | public birth date as VK gives it (`D.M[.YYYY]`) |
 | `bio`                       | public status                                   |
 | `is_private`                | closed page                                     |
-| `is_suspended`, `vk_deactivated` | deleted / banned page                      |
+| `vk_deactivated`            | raw API flag `deleted` / `banned` (see below)   |
 | `source`, `fetched_at`      | `vk`, UTC time of the request                   |
 | `match_status`, `match_evidence`, `matched_individual` | `individual_to_vk` only |
+
+### `deactivated` is not proof that a page is blocked
+
+With a service key VK answers as an anonymous app. A live page whose owner hid
+it from such viewers comes back as `deactivated: banned` with the placeholder
+name "Заблокированный пользователь", while a logged-in user sees it in full
+(observed on a real profile on 2026-11-14). City, birth date and avatar may
+still be returned. The enrichers therefore store only the raw flag in
+`vk_deactivated`, never set `is_suspended`, never write the placeholder name,
+and log "hidden from the API: banned". A new node for such a page is labelled
+`VK id<vk_id>`.
 
 ### No duplicates
 

@@ -163,3 +163,13 @@ def test_vk_proxy_env_routes_vk_calls_through_proxy(monkeypatch):
     monkeypatch.delenv("VK_PROXY")
     run(VkClient(token="t", min_interval=0).get_profile("1"))
     assert seen == ["http://vk-proxy:8080", None]
+
+
+def test_russian_language_requested_by_default(monkeypatch):
+    monkeypatch.delenv("VK_API_LANG", raising=False)
+    fake = FakeVk({"users.get": users_by_ref([user(1)])})
+    run(make_client(fake).get_profile("1"))
+    assert fake.calls[0]["lang"] == "ru"
+    monkeypatch.setenv("VK_API_LANG", "en")
+    run(make_client(fake).get_profile("1"))
+    assert fake.calls[1]["lang"] == "en"
