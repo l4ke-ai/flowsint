@@ -397,6 +397,10 @@ class Enricher(ABC):
                     item = {primary_field: item}
 
                 validated = adapter.validate_python(item)
+                # Validators recompute nodeLabel; keep the stored MERGE key so
+                # edges from this input reach the existing node.
+                if isinstance(item, dict) and item.get("nodeLabel"):
+                    validated.nodeLabel = item["nodeLabel"]
                 cleaned.append(validated)
             except Exception:
                 continue
