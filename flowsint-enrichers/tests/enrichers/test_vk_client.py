@@ -136,3 +136,11 @@ def test_missing_token_rejected():
 
 def test_repr_hides_token():
     assert "secret" not in repr(VkClient(token="secret-test-token"))
+
+
+def test_non_json_reply_is_unavailable_not_a_crash():
+    def html(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    with pytest.raises(VkUnavailableError):
+        run(make_client(html).get_profile("3"))

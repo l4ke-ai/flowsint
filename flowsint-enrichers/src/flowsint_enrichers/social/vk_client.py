@@ -178,7 +178,12 @@ class VkClient:
                 raise VkUnavailableError(
                     f"VK API {method}: HTTP {response.status_code}"
                 )
-            body = response.json()
+            try:
+                body = response.json()
+            except ValueError:
+                # e.g. an HTML maintenance page with status 200.
+                last_error = VkUnavailableError(f"VK API {method}: non-JSON reply")
+                continue
             error = body.get("error")
             if error is None:
                 return body.get("response")

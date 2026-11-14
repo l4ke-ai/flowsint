@@ -454,3 +454,50 @@ def test_individual_uses_user_token_param():
 def test_vk_enrichers_listed_for_their_input_type(name, input_type):
     names = [e["name"] for e in ENRICHER_REGISTRY.list_by_input_type(input_type)]
     assert name in names
+
+
+# ------------------------------------------------------------------ review findings
+
+
+@pytest.mark.parametrize(
+    "full_name,query",
+    [
+        ("ШОСТАКОВИЧ ТЕСТ ТЕСТОВИЧ", "ШОСТАКОВИЧ ТЕСТ"),  # -вич surname kept
+        ("Тест Тестович Тестов", "Тест Тестов"),
+        ("Тестов Тест", "Тестов Тест"),
+        ("Тест", None),
+    ],
+)
+def test_search_query_drops_only_the_patronymic(full_name, query):
+    from flowsint_enrichers.social.to_vk import search_query
+    from flowsint_types import Individual
+
+    assert search_query(Individual(full_name=full_name)) == query
+
+
+def test_latin_vk_name_is_not_a_contradiction():
+    from flowsint_enrichers.social.to_vk import match_candidate
+    from flowsint_enrichers.social.vk_client import VkProfile
+    from flowsint_types import Individual
+
+    status, evidence = match_candidate(
+        Individual(full_name="ТЕСТОВ ТЕСТ"),
+        VkProfile(vk_id=1, first_name="Test", last_name="Testov"),
+    )
+    assert status == "possible"
+    assert evidence == ["ФИО (другой алфавит, не сверено)"]
+
+
+def test_username_idnnn_resolved_as_id_name():
+    fake = FakeVk(
+        {
+            "utils.resolveScreenName": resolve_by_name(
+                {"id101": {"type": "user", "object_id": 101}}
+            ),
+            "users.get": users_by_ref([PUBLIC]),
+        }
+    )
+    g = graph()
+    run(enricher("username_to_vk", fake, g), [username_node("id101").model_dump()])
+    assert fake.calls[0]["screen_name"] == "id101"
+    assert written(g)[0].model_extra["vk_id"] == 101
