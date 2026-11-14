@@ -145,7 +145,11 @@ Each candidate is compared with the selected `Individual`:
 | `rejected`  | VK name or birth date contradicts the person; not written, only counted in the log |
 | `confirmed` | never set by the enricher; the user sets it by editing `match_status` on the node |
 
-A different city is not a contradiction (people move). A matching name, birth
+A different city is not a contradiction (people move), nor is a VK name in
+another alphabet (`Ivan Ivanov` vs `ИВАНОВ ИВАН`): such a name is not compared
+and the evidence says so. For a three-word name the patronymic is dropped from
+the search query (third or second word, never the first, so a surname like
+`Шостакович` is kept). A matching name, birth
 date and city still give only `probable`. A `match_status` of `confirmed` or
 `rejected` already on the node (a user decision) is kept on re-runs.
 `username_to_vk` sets no status at all: the same nickname is a lead, not proof

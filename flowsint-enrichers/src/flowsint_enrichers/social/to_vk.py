@@ -121,6 +121,8 @@ class UsernameToVk(VkEnricherBase):
             name = vk_ref_from_text(username.value)
             if name is None:
                 continue
+            if name.isdigit():
+                name = f"id{name}"  # resolveScreenName knows "id123", not "123"
             try:
                 resolved = await client.resolve_screen_name(name)
                 if resolved is None or resolved.get("type") != "user":
@@ -170,6 +172,7 @@ POSSIBLE, PROBABLE, CONFIRMED, REJECTED = (
     "rejected",
 )
 _USER_DECISIONS = (CONFIRMED, REJECTED)
+_CYRILLIC = re.compile(r"[а-я]")
 _PATRONYMIC = re.compile(r"(вич|вна|ична|инична|оглы|кызы)$")
 
 
@@ -181,8 +184,14 @@ def search_query(ind: Individual) -> Optional[str]:
     """First and last name for users.search; VK has no patronymics."""
     if ind.first_name and ind.last_name:
         return f"{ind.first_name} {ind.last_name}"
-    words = [w for w in (ind.full_name or "").split() if w]
-    words = [w for w in words if not _PATRONYMIC.search(w.casefold())]
+    words = (ind.full_name or "").split()
+    if len(words) == 3:
+        # "Фамилия Имя Отчество" or "Имя Отчество Фамилия"; never the first
+        # word, since surnames such as Шостакович end like a patronymic.
+        for i in (2, 1):
+            if _PATRONYMIC.search(words[i].casefold()):
+                del words[i]
+                break
     return " ".join(words[:2]) if len(words) >= 2 else None
 
 
@@ -221,9 +230,14 @@ def match_candidate(ind: Individual, profile: VkProfile) -> Tuple[str, List[str]
     name_words = set(_words(ind.full_name)) | set(_words(ind.first_name))
     name_words |= set(_words(ind.last_name))
     vk_name = _words(profile.first_name) + _words(profile.last_name)
-    if not vk_name or not set(vk_name) <= name_words:
+    vk_cyrillic = bool(_CYRILLIC.search(" ".join(vk_name)))
+    if vk_name and vk_cyrillic != bool(_CYRILLIC.search(" ".join(name_words))):
+        # Transliterated name ("Ivan" vs "ИВАН"): not compared, not rejected.
+        evidence.append("ФИО (другой алфавит, не сверено)")
+    elif not vk_name or not set(vk_name) <= name_words:
         return REJECTED, ["противоречие: ФИО"]
-    evidence.append("ФИО")
+    else:
+        evidence.append("ФИО")
 
     vk_d, vk_m, vk_y = _vk_date(profile.birth_date)
     d, m, y = _iso_date(ind.birth_date)
