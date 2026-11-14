@@ -82,8 +82,12 @@ It does not touch Neo4j.
 | `utils.resolveScreenName` | yes         | yes        | `[]` for a free name                    |
 | `users.search`            | **no** (28) | yes        | not checked live for a brand-new app    |
 
-This table comes from public sources and VK's error texts, not from a live run
-with a fresh app: run the diagnostics script to confirm it for your tokens.
+Verified live on 2026-11-14 with the service key of a new, unmoderated VK Mini
+App (dev.vk.com), API 5.199: `users.get` and `utils.resolveScreenName` work,
+`users.search` returns error 28 "method is unavailable with service token".
+The user-token column is not verified live yet. Creating an app through the
+VK ID business cabinet needs a confirmed business profile (INN of an active
+company or sole trader); a Mini App on dev.vk.com did not.
 
 Requested profile fields: `screen_name, photo_200, city, bdate, status`
 (`is_closed` and `deactivated` are returned by default). Closed profiles return
