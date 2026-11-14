@@ -441,3 +441,16 @@ def test_individual_uses_user_token_param():
     from flowsint_enrichers.social.to_vk import IndividualToVk
 
     assert [p["name"] for p in IndividualToVk.get_params_schema()] == ["VK_USER_TOKEN"]
+
+
+@pytest.mark.parametrize(
+    "name,input_type",
+    [
+        ("socialaccount_to_vk", "SocialAccount"),
+        ("username_to_vk", "Username"),
+        ("individual_to_vk", "Individual"),
+    ],
+)
+def test_vk_enrichers_listed_for_their_input_type(name, input_type):
+    names = [e["name"] for e in ENRICHER_REGISTRY.list_by_input_type(input_type)]
+    assert name in names
