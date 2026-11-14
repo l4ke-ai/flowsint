@@ -164,14 +164,36 @@ def test_closed_page_keeps_public_minimum():
     assert acc.location is None and "birth_date" not in acc.model_extra
 
 
-def test_deleted_page_marked_suspended():
-    fake = FakeVk({"users.get": users_by_ref([DELETED])})
-    g = graph()
-    node = himera_vk_node("https://vk.com/id103", "id103")
+@pytest.mark.parametrize(
+    "u",
+    [
+        DELETED,
+        # A live page closed to apps is reported to a service key as banned.
+        user(104, "Blocked user", "", deactivated="banned", bdate="1.2.1990"),
+    ],
+)
+def test_deactivated_flag_kept_raw_without_placeholder_name(u):
+    fake = FakeVk({"users.get": users_by_ref([u])})
+    g = graph([{"label": f"Тест Тестов (VK id{u['id']})", "match_status": None}])
+    node = himera_vk_node(f"https://vk.com/id{u['id']}", f"id{u['id']}")
     run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
     acc = written(g)[0]
-    assert acc.is_suspended is True
-    assert acc.model_extra["vk_deactivated"] == "deleted"
+    assert acc.model_extra["vk_deactivated"] == u["deactivated"]
+    assert acc.is_suspended is None  # API flag, not proof the page is blocked
+    assert acc.display_name is None  # never "DELETED" / "Blocked user"
+    assert acc.nodeLabel == f"https://vk.com/id{u['id']} (не подтверждено)"
+
+
+def test_new_node_for_deactivated_page_has_neutral_label():
+    from flowsint_enrichers.social.vk_base import VkEnricherBase
+    from flowsint_enrichers.social.vk_client import VkProfile
+
+    e = enricher("username_to_vk", FakeVk({}))
+    assert isinstance(e, VkEnricherBase)
+    p = VkProfile(
+        vk_id=5, first_name="Blocked user", last_name="", deactivated="banned"
+    )
+    assert e.to_account(p, None).nodeLabel == "VK id5"
 
 
 def test_profile_not_found_is_not_an_error():

@@ -127,17 +127,21 @@ class VkEnricherBase(Enricher):
     def to_account(
         self, profile: VkProfile, node_label: Optional[str], **extra: Any
     ) -> SocialAccount:
+        # deactivated (deleted/banned) comes with a placeholder name ("DELETED",
+        # "Blocked user"); a live page closed to apps is reported as banned too,
+        # so keep the raw flag only and never write the placeholder.
+        name = None if profile.deactivated else (profile.full_name or None)
         fields: Dict[str, Any] = dict(
-            nodeLabel=node_label or f"{profile.full_name} (VK id{profile.vk_id})",
+            nodeLabel=node_label
+            or (f"{name} (VK id{profile.vk_id})" if name else f"VK id{profile.vk_id}"),
             username=profile.screen_name or f"id{profile.vk_id}",
             platform=PLATFORM,
-            display_name=profile.full_name or None,
+            display_name=name,
             profile_url=profile.profile_url,
             profile_picture_url=profile.photo_url,
             location=profile.city,
             bio=profile.status,
             is_private=profile.is_closed,
-            is_suspended=profile.deactivated is not None,
             vk_id=profile.vk_id,
             screen_name=profile.screen_name,
             birth_date=profile.birth_date,

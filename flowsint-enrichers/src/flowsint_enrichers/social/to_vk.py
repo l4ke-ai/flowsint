@@ -82,9 +82,9 @@ class SocialAccountToVk(VkEnricherBase):
             try:
                 self.create_node(account)
                 extra = account.model_extra or {}
-                state = extra.get("vk_deactivated") or (
-                    "closed" if account.is_private else "open"
-                )
+                state = "closed" if account.is_private else "open"
+                if extra.get("vk_deactivated"):
+                    state = f"hidden from the API: {extra['vk_deactivated']}"
                 self.log_graph_message(
                     f"{account.nodeLabel}: VK id{extra.get('vk_id')} ({state})"
                 )
