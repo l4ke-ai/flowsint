@@ -1,0 +1,335 @@
+"""VK enrichers against a fake VK API and a mocked graph. No token needed."""
+
+import asyncio
+from typing import Any, Dict, List, Optional
+from unittest.mock import MagicMock
+
+import pytest
+
+from flowsint_core.core.graph import GraphSerializer
+from flowsint_enrichers import ENRICHER_REGISTRY
+from flowsint_enrichers.social.vk_base import vk_ref_from_text
+from flowsint_types import SocialAccount
+
+from .vk_fakes import FakeVk, err, make_client, resolve_by_name, user, users_by_ref
+
+PUBLIC = user(
+    101,
+    screen_name="test_user",
+    city={"id": 1, "title": "Тестоград"},
+    bdate="1.2.1990",
+    status="статус",
+)
+CLOSED = user(102, screen_name="closed_user", is_closed=True, can_access_closed=False)
+DELETED = user(103, "DELETED", "", deactivated="deleted")
+
+
+def graph(existing: Optional[List[Dict[str, Any]]] = None) -> MagicMock:
+    g = MagicMock()
+    g.query.return_value = list(existing or [])
+    return g
+
+
+def enricher(name: str, fake: Any, g: Optional[MagicMock] = None):
+    return ENRICHER_REGISTRY.get_enricher(
+        name,
+        sketch_id="sketch",
+        scan_id="scan",
+        graph_service=g if g is not None else graph(),
+        client=make_client(fake),
+    )
+
+
+def stored(entity):
+    """Round-trip through the Neo4j serializer, as the enricher task does."""
+    flat = GraphSerializer.flowsint_type_to_neo4j_dict(entity)
+    return GraphSerializer.neo4j_dict_to_graph_node({"id": "1", "data": flat})
+
+
+def written(g: MagicMock) -> List[SocialAccount]:
+    return [
+        c.kwargs["node_obj"]
+        for c in g.create_node_from_flowsint_type.call_args_list
+        if isinstance(c.kwargs["node_obj"], SocialAccount)
+    ]
+
+
+def edges(g: MagicMock) -> List[tuple]:
+    return [
+        (
+            c.kwargs["from_obj"].nodeLabel,
+            c.kwargs["rel_label"],
+            c.kwargs["to_obj"].nodeLabel,
+        )
+        for c in g.create_relationship.call_args_list
+    ]
+
+
+def run(e, values):
+    return asyncio.run(e.execute(values))
+
+
+@pytest.mark.parametrize(
+    "text,ref",
+    [
+        ("https://vk.com/id123456", "123456"),
+        ("vk.com/id123456", "123456"),
+        ("https://m.vk.com/example_user/", "example_user"),
+        ("https://vk.ru/example_user?w=wall", "example_user"),
+        ("123456", "123456"),
+        ("@example_user", "example_user"),
+        ("https://t.me/example_user", None),
+        ("", None),
+    ],
+)
+def test_vk_ref_from_text(text, ref):
+    assert vk_ref_from_text(text) == ref
+
+
+# --------------------------------------------------------------- socialaccount_to_vk
+
+
+def himera_vk_node(url: str, handle: str) -> SocialAccount:
+    """A VK SocialAccount as Himera Import stores it (label kept by the graph)."""
+    node = stored(
+        SocialAccount(
+            nodeLabel=f"{url} (не подтверждено)",
+            username=handle,
+            platform="vk",
+            profile_url=url,
+        )
+    )
+    return node.nodeProperties
+
+
+def test_socialaccount_from_himera_url_enriches_same_node():
+    fake = FakeVk({"users.get": users_by_ref([PUBLIC])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/id101", "id101")
+    out = run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
+
+    assert len(out) == 1
+    acc = written(g)[0]
+    assert acc.nodeLabel == "https://vk.com/id101 (не подтверждено)"
+    assert acc.display_name == "Тест Тестов"
+    assert acc.username.value == "test_user"
+    assert acc.location == "Тестоград"
+    assert acc.bio == "статус"
+    assert acc.is_private is False
+    extra = acc.model_extra
+    assert extra["vk_id"] == 101
+    assert extra["birth_date"] == "1.2.1990"
+    assert extra["source"] == "vk"
+    assert extra["fetched_at"]
+    assert acc.profile_url == "https://vk.com/id101"
+    assert fake.calls[0]["user_ids"] == "101"
+
+
+def test_socialaccount_by_screen_name_url():
+    fake = FakeVk({"users.get": users_by_ref([PUBLIC])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/test_user", "test_user")
+    run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
+    assert written(g)[0].model_extra["vk_id"] == 101
+
+
+def test_screen_name_changed_resolved_by_stored_vk_id():
+    renamed = dict(PUBLIC, screen_name="new_name")
+    fake = FakeVk({"users.get": users_by_ref([renamed])})
+    g = graph()
+    node = SocialAccount(
+        nodeLabel="Тест Тестов (VK id101)",
+        username="test_user",
+        platform="vk",
+        profile_url="https://vk.com/test_user",
+        vk_id=101,
+    )
+    run(
+        enricher("socialaccount_to_vk", fake, g),
+        [stored(node).nodeProperties.model_dump()],
+    )
+    acc = written(g)[0]
+    assert acc.nodeLabel == "Тест Тестов (VK id101)"
+    assert acc.username.value == "new_name"
+    assert fake.calls[0]["user_ids"] == "101"
+
+
+def test_closed_page_keeps_public_minimum():
+    fake = FakeVk({"users.get": users_by_ref([CLOSED])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/closed_user", "closed_user")
+    run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
+    acc = written(g)[0]
+    assert acc.is_private is True
+    assert acc.location is None and "birth_date" not in acc.model_extra
+
+
+def test_deleted_page_marked_suspended():
+    fake = FakeVk({"users.get": users_by_ref([DELETED])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/id103", "id103")
+    run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
+    acc = written(g)[0]
+    assert acc.is_suspended is True
+    assert acc.model_extra["vk_deactivated"] == "deleted"
+
+
+def test_profile_not_found_is_not_an_error():
+    fake = FakeVk({"users.get": users_by_ref([])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/no_such_user", "no_such_user")
+    assert run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()]) == []
+    assert written(g) == []
+
+
+def test_non_vk_account_skipped_without_api_call():
+    fake = FakeVk({})
+    node = SocialAccount(
+        username="x", platform="github", profile_url="https://github.com/x"
+    )
+    assert run(enricher("socialaccount_to_vk", fake), [node.model_dump()]) == []
+    assert fake.calls == []
+
+
+def test_auth_error_stops_batch():
+    fake = FakeVk({"users.get": lambda b: err(5, "User authorization failed")})
+    nodes = [
+        himera_vk_node("https://vk.com/id101", "id101").model_dump(),
+        himera_vk_node("https://vk.com/id102", "id102").model_dump(),
+    ]
+    assert run(enricher("socialaccount_to_vk", fake), nodes) == []
+    assert len(fake.calls) == 1
+
+
+def test_repeat_enrichment_writes_same_node():
+    fake = FakeVk({"users.get": users_by_ref([PUBLIC])})
+    g = graph()
+    node = himera_vk_node("https://vk.com/id101", "id101").model_dump()
+    e = enricher("socialaccount_to_vk", fake, g)
+    run(e, [node])
+    run(e, [node])
+    labels = {a.nodeLabel for a in written(g)}
+    assert labels == {"https://vk.com/id101 (не подтверждено)"}
+
+
+def test_neo4j_write_error_is_logged_not_raised():
+    fake = FakeVk({"users.get": users_by_ref([PUBLIC])})
+    g = graph()
+    g.create_node_from_flowsint_type.side_effect = RuntimeError("neo4j down")
+    node = himera_vk_node("https://vk.com/id101", "id101")
+    out = run(enricher("socialaccount_to_vk", fake, g), [node.model_dump()])
+    assert len(out) == 1  # fetched data still returned to the scan result
+
+
+def test_missing_token_logs_and_returns_empty(monkeypatch):
+    monkeypatch.delenv("VK_ACCESS_TOKEN", raising=False)
+    e = ENRICHER_REGISTRY.get_enricher(
+        "socialaccount_to_vk", sketch_id="s", scan_id="t", graph_service=graph()
+    )
+    node = himera_vk_node("https://vk.com/id101", "id101")
+    assert run(e, [node.model_dump()]) == []
+
+
+def test_token_taken_from_vault():
+    vault = MagicMock()
+    vault.get_secret.side_effect = lambda name: (
+        "vault-token" if name == "VK_ACCESS_TOKEN" else None
+    )
+    e = ENRICHER_REGISTRY.get_enricher(
+        "socialaccount_to_vk",
+        sketch_id="s",
+        scan_id="t",
+        vault=vault,
+        graph_service=graph(),
+    )
+    asyncio.run(e.async_init())
+    assert e.vk_client() is not None
+
+
+# --------------------------------------------------------------------- username_to_vk
+
+
+def username_node(value: str, label: Optional[str] = None) -> Any:
+    from flowsint_types import Username
+
+    u = Username(value=value)
+    if label:
+        u.nodeLabel = label
+    return stored(u).nodeProperties
+
+
+def test_username_found_creates_account_and_edge():
+    fake = FakeVk(
+        {
+            "utils.resolveScreenName": resolve_by_name(
+                {"test_user": {"type": "user", "object_id": 101}}
+            ),
+            "users.get": users_by_ref([PUBLIC]),
+        }
+    )
+    g = graph()
+    u = username_node("test_user", "test_user (не подтверждено)")
+    out = run(enricher("username_to_vk", fake, g), [u.model_dump()])
+    assert len(out) == 1
+    assert written(g)[0].nodeLabel == "Тест Тестов (VK id101)"
+    assert edges(g) == [
+        ("test_user (не подтверждено)", "HAS_SOCIAL_ACCOUNT", "Тест Тестов (VK id101)")
+    ]
+    # nickname match alone never sets an identity status
+    assert "match_status" not in written(g)[0].model_extra
+
+
+def test_username_reuses_existing_vk_node():
+    fake = FakeVk(
+        {
+            "utils.resolveScreenName": resolve_by_name(
+                {"test_user": {"type": "user", "object_id": 101}}
+            ),
+            "users.get": users_by_ref([PUBLIC]),
+        }
+    )
+    g = graph([{"label": "https://vk.com/id101 (не подтверждено)"}])
+    run(enricher("username_to_vk", fake, g), [username_node("test_user").model_dump()])
+    assert written(g)[0].nodeLabel == "https://vk.com/id101 (не подтверждено)"
+    params = g.query.call_args.args[1]
+    assert params["vk_id"] == 101 and params["sketch_id"] == "sketch"
+
+
+def test_username_free_name_is_not_an_error():
+    fake = FakeVk({"utils.resolveScreenName": resolve_by_name({})})
+    g = graph()
+    assert (
+        run(
+            enricher("username_to_vk", fake, g),
+            [username_node("free_name").model_dump()],
+        )
+        == []
+    )
+    assert written(g) == [] and edges(g) == []
+    assert fake.methods() == ["utils.resolveScreenName"]
+
+
+def test_username_group_page_is_not_a_profile():
+    fake = FakeVk(
+        {
+            "utils.resolveScreenName": resolve_by_name(
+                {"club_name": {"type": "group", "object_id": 5}}
+            )
+        }
+    )
+    assert (
+        run(enricher("username_to_vk", fake), [username_node("club_name").model_dump()])
+        == []
+    )
+    assert fake.methods() == ["utils.resolveScreenName"]
+
+
+def test_username_rate_limit_exhausted_skips_item():
+    fake = FakeVk(
+        {"utils.resolveScreenName": lambda b: err(6, "Too many requests per second")}
+    )
+    assert (
+        run(enricher("username_to_vk", fake), [username_node("test_user").model_dump()])
+        == []
+    )
+    assert len(fake.calls) == 3  # retried, then gave up without crashing
