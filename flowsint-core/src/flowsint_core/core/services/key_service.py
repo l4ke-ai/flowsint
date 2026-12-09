@@ -2,6 +2,7 @@
 API key management service with Vault integration.
 """
 
+import os
 from typing import List, Optional
 from uuid import UUID
 
@@ -55,6 +56,8 @@ class keyService(BaseService):
         return self._vault_service.get_secret(user_id, name_or_id)
 
     def chat_key_exist(self, user_id: UUID) -> bool:
+        if os.environ.get("LLM_PROVIDER") == "ollama":
+            return bool(os.environ.get("LLM_MODEL", "").strip())
         return self._key_repo.chat_key_exist(user_id)
 
 
