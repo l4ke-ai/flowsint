@@ -130,7 +130,7 @@ function TemplatesPage() {
             {t('Template enrichers are currently in')} <strong>{t('beta')}</strong>
             {t('. Feel free to')}{' '}
             <a
-              href="https://github.com/reconurge/flowsint/issues"
+              href="https://github.com/flowsint/flowsint/issues"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium underline underline-offset-2"

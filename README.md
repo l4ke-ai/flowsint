@@ -43,7 +43,7 @@ Flowsint пока находится на ранней стадии разраб
 #### 2. Выполните команду установки
 
 ```bash
-git clone https://github.com/reconurge/flowsint.git
+git clone https://github.com/flowsint/flowsint.git
 cd flowsint
 make prod
 ```
@@ -68,13 +68,18 @@ Make не нужен. Работает и в **командной строке (
 #### 2. Клонируйте репозиторий и подготовьте файлы окружения
 
 ```bat
-git clone https://github.com/reconurge/flowsint.git
+git clone https://github.com/flowsint/flowsint.git
 cd flowsint
 
 copy .env.example .env
-copy .env.example flowsint-api\.env
-copy .env.example flowsint-core\.env
-copy .env.example flowsint-app\.env
+```
+
+Open `.env` and fill in `AUTH_SECRET` and `MASTER_VAULT_KEY_V1`. The file gives a command that generates each one. Then copy it:
+
+```bat
+copy .env flowsint-api\.env
+copy .env flowsint-core\.env
+copy .env flowsint-app\.env
 ```
 
 #### 3. Запустите
@@ -97,20 +102,20 @@ docker compose -f docker-compose.prod.yml up -d
 Та же схема работает на сервере без доработок: фронтенд отдаёт интерфейс **и** внутренне проксирует все вызовы API, поэтому клиентам не нужна дополнительная настройка.
 
 ```bash
-git clone https://github.com/reconurge/flowsint.git
+git clone https://github.com/flowsint/flowsint.git
 cd flowsint
-cp .env.example .env
+make check-env  # создаёт .env со сгенерированными секретами
 # Отредактируйте .env — см. раздел «Перед открытием доступа из сети» ниже
 docker compose -f docker-compose.prod.yml up -d
 ```
 
 После этого любой пользователь сети сможет открыть Flowsint по адресу `http://<ip-сервера>:5173`.
 
-**Перед открытием доступа из сети смените секреты по умолчанию в `.env`:**
+**Перед открытием доступа из сети проверьте секреты в `.env`:**
 
-- `AUTH_SECRET` — подписывает токены аутентификации. Сгенерировать: `openssl rand -hex 32`
-- `MASTER_VAULT_KEY_V1` — шифрует сохранённые API-ключи. Сгенерировать: `python3 -c "import os, base64; print('base64:' + base64.b64encode(os.urandom(32)).decode())"`
-- `NEO4J_PASSWORD` — пароль базы данных Neo4j.
+- `AUTH_SECRET` — подписывает токены аутентификации. `make check-env` генерирует его. Без make: `openssl rand -hex 32`
+- `MASTER_VAULT_KEY_V1` — шифрует сохранённые API-ключи. `make check-env` генерирует его. Без make: `python3 -c "import os, base64; print('base64:' + base64.b64encode(os.urandom(32)).decode())"`
+- `NEO4J_PASSWORD` — пароль базы данных Neo4j. Смените значение по умолчанию.
 
 **Также добавьте имя хоста или IP вашего сервера в список разрешённых Host-заголовков** в `flowsint-app/nginx.conf` (найдите `map $http_host $is_flowsint_host`). По умолчанию разрешены только `localhost` / `127.0.0.1` / `[::1]`: это защищает однопользовательские установки от DNS rebinding, поэтому для развёртываний в локальной сети и в интернете нужно явно добавить своё имя хоста. Две закомментированные строки-шаблона в том же блоке `map` показывают нужный формат.
 

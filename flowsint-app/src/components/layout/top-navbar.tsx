@@ -189,7 +189,7 @@ export function InvestigationMenu({
             className="h-full w-full"
             target="_blank"
             rel="noopener noreferrer"
-            href="https://github.com/reconurge/flowsint"
+            href="https://github.com/flowsint/flowsint"
           >
             {t('GitHub')}
           </a>
@@ -199,7 +199,7 @@ export function InvestigationMenu({
             className="h-full w-full"
             target="_blank"
             rel="noopener noreferrer"
-            href="https://github.com/reconurge/flowsint/issues"
+            href="https://github.com/flowsint/flowsint/issues"
           >
             {t('Support')}
           </a>
