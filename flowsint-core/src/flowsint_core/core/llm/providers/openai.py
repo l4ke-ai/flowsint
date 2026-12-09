@@ -9,10 +9,15 @@ class OpenAIProvider:
         api_key: str,
         model: str = "gpt-4o-mini",
         base_url: Optional[str] = None,
+        trust_env: bool = True,
     ):
-        from openai import AsyncOpenAI
+        from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 
-        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+        self._client = AsyncOpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            http_client=None if trust_env else DefaultAsyncHttpxClient(trust_env=False),
+        )
         self._model = model
 
     def _build_messages(self, messages: List[ChatMessage]):
