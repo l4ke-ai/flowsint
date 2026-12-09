@@ -2,6 +2,7 @@
 
 Uses the anonymised samples shipped with RussianDocsOCR, never real documents.
 
+    AUTH_SECRET=ci-only-dummy-secret REDIS_URL=redis://127.0.0.1:6379/0 \
     RUDOCS_LIVE_TEST=1 RUDOCS_URL=http://127.0.0.1:8002 RUDOCS_API_KEY=<key> \
     RUDOCS_SAMPLES=/path/to/RussianDocsOCR/samples \
       uv run --package flowsint-enrichers pytest flowsint-enrichers/tests/integration -q

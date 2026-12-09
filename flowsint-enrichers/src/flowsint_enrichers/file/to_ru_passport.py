@@ -181,7 +181,8 @@ class FileToRuPassport(Enricher):
                 "type": "number",
                 "description": "Drop fields recognised with lower confidence (0-1). Default: 0.6",
                 "required": False,
-                "default": DEFAULT_MIN_CONFIDENCE,
+                # Core validates every param as a string, so the default must be one.
+                "default": str(DEFAULT_MIN_CONFIDENCE),
             },
         ]
 
