@@ -120,7 +120,14 @@ def test_identifier_needs_exactly_ten_digits(raw):
 
 
 @pytest.mark.parametrize(
-    "sex,expected", [("ЖЕН.", "female"), ("МУЖ", "male"), ("???", None)]
+    "sex,expected",
+    [
+        ("ЖЕН.", "female"),
+        ("МУЖ", "male"),
+        ("М", "male"),
+        ("Ж", "female"),
+        ("???", None),
+    ],
 )
 def test_gender(sex, expected):
     body = payload(fields=[field("Last_name_ru", SURNAME), field("Sex_ru", sex)])
