@@ -76,10 +76,11 @@ def _birth_date(value: Optional[str]) -> Optional[str]:
 
 
 def _gender(value: Optional[str]) -> Optional[str]:
+    # The service returns the printed letter ("М"/"Ж"); older scans print "МУЖ."/"ЖЕН.".
     text = (value or "").strip().upper()
-    if text.startswith("МУЖ"):
+    if text.startswith("М"):
         return "male"
-    if text.startswith("ЖЕН"):
+    if text.startswith("Ж"):
         return "female"
     return None
 
