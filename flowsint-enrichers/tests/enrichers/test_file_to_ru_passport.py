@@ -419,3 +419,15 @@ def test_postprocess_is_a_noop_without_graph_service():
     enricher._graph_service = None
     assert enricher.postprocess([person]) == [person]
     enricher.create_node.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_default_params_pass_the_core_params_validation():
+    """execute() runs async_init() first; core validates every param as a string.
+
+    A numeric default (0.6) made it raise, and execute() swallowed that and
+    returned [] — so the enricher silently did nothing outside the unit tests.
+    """
+    enricher = make_enricher()
+    await enricher.async_init()
+    assert float(enricher.params["min_confidence"]) == mod.DEFAULT_MIN_CONFIDENCE
