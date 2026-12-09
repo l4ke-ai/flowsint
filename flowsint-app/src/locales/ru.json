@@ -2646,5 +2646,8 @@
   "{{done}} of {{total}} parts done": "готово частей: {{done}} из {{total}}",
   "Spent": "Потрачено",
   "Uploading...": "Загрузка...",
-  "You can close this window: the analysis continues on the server.": "Окно можно закрыть — анализ продолжится на сервере."
+  "You can close this window: the analysis continues on the server.": "Окно можно закрыть — анализ продолжится на сервере.",
+  "[RussianDocsOCR] Read name, birth date and passport number from a passport scan.": "[RussianDocsOCR] Читает ФИО, дату рождения и номер паспорта по скану паспорта.",
+  "X-API-Key of the local RussianDocsOCR service (if it requires one).": "X-API-Key локального сервиса RussianDocsOCR (если он его требует).",
+  "Drop fields recognised with lower confidence (0-1). Default: 0.6": "Отбрасывать поля, распознанные с меньшей уверенностью (0–1). По умолчанию: 0.6"
 }
