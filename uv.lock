@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <4.0"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1138,6 +1138,7 @@ dependencies = [
     { name = "docker" },
     { name = "flowsint-enrichers" },
     { name = "httpx" },
+    { name = "idna" },
     { name = "mistralai" },
     { name = "neo4j" },
     { name = "networkx" },
@@ -1178,6 +1179,7 @@ requires-dist = [
     { name = "docker", specifier = ">=7.1.0,<8.0.0" },
     { name = "flowsint-enrichers", editable = "flowsint-enrichers" },
     { name = "httpx", specifier = ">=0.28,<0.29" },
+    { name = "idna", specifier = ">=3.7" },
     { name = "mistralai", specifier = ">=1.9.3,<2.0.0" },
     { name = "neo4j", specifier = ">=5.0,<6.0" },
     { name = "networkx", specifier = ">=2.6.3,<3.0.0" },
@@ -1247,9 +1249,9 @@ requires-dist = [
     { name = "phonenumbers", specifier = ">=9.0.8,<10.0.0" },
     { name = "pydantic", specifier = ">=2.11.7,<3.0.0" },
     { name = "python-whois", specifier = ">=0.9.5,<0.10.0" },
-    { name = "reconcrawl", git = "https://github.com/reconurge/reconcrawl.git" },
-    { name = "reconspread", git = "https://github.com/reconurge/reconspread.git" },
-    { name = "recontrack", git = "https://github.com/reconurge/recontrack.git" },
+    { name = "reconcrawl", git = "https://github.com/flowsint/reconcrawl.git" },
+    { name = "reconspread", git = "https://github.com/flowsint/reconspread.git" },
+    { name = "recontrack", git = "https://github.com/flowsint/recontrack.git" },
     { name = "requests", specifier = ">=2.31,<3.0" },
     { name = "requests-random-user-agent", specifier = ">=2023.10.25,<2024.0.0" },
     { name = "sherlock-project", specifier = ">=0.15.0,<0.16.0" },
@@ -3345,7 +3347,7 @@ wheels = [
 [[package]]
 name = "reconcrawl"
 version = "0.1.0"
-source = { git = "https://github.com/reconurge/reconcrawl.git#54309488d956f73f6836e7aadbbae7d8bc709598" }
+source = { git = "https://github.com/flowsint/reconcrawl.git#54309488d956f73f6836e7aadbbae7d8bc709598" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "lxml" },
@@ -3355,7 +3357,7 @@ dependencies = [
 [[package]]
 name = "reconspread"
 version = "0.1.0"
-source = { git = "https://github.com/reconurge/reconspread.git#118f8fb7a0d4e6e5ec2d78999f89ce168aa8429a" }
+source = { git = "https://github.com/flowsint/reconspread.git#118f8fb7a0d4e6e5ec2d78999f89ce168aa8429a" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "lxml" },
@@ -3365,7 +3367,7 @@ dependencies = [
 [[package]]
 name = "recontrack"
 version = "0.1.0"
-source = { git = "https://github.com/reconurge/recontrack.git#07b3e027d3182d2b03a5b638652bbf7e3dd33714" }
+source = { git = "https://github.com/flowsint/recontrack.git#07b3e027d3182d2b03a5b638652bbf7e3dd33714" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "requests" },
