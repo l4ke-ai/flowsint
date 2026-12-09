@@ -38,6 +38,19 @@ PASSPORT_SCHEME = "passport_ru"
 _DATE_RE = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})$")
 
 
+def parse_min_confidence(raw: Any) -> float:
+    """Accept 0.4, "0.4" and "0,4"; anything else (or outside 0-1) is an error."""
+    try:
+        value = float(str(raw).strip().replace(",", "."))
+    except ValueError as e:
+        raise ValueError(
+            f"min_confidence must be a number from 0 to 1, got {raw!r}"
+        ) from e
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f"min_confidence must be a number from 0 to 1, got {raw!r}")
+    return value
+
+
 class PassportScanError(Exception):
     """The scan cannot be read or recognised. The message never carries field values."""
 
@@ -178,7 +191,9 @@ class FileToRuPassport(Enricher):
             },
             {
                 "name": "min_confidence",
-                "type": "number",
+                # Not "number": the UI renders it as <input type=number> with step 1,
+                # which rejects 0.4. A text field takes "0.4" and "0,4".
+                "type": "string",
                 "description": "Drop fields recognised with lower confidence (0-1). Default: 0.6",
                 "required": False,
                 # Core validates every param as a string, so the default must be one.
@@ -233,7 +248,8 @@ class FileToRuPassport(Enricher):
         results: List[OutputType] = []
         self.passport_mapping = []
         input_dir = os.environ.get("RUDOCS_INPUT_DIR") or DEFAULT_INPUT_DIR
-        min_confidence = float(
+        # A bad value raises: execute() logs "errored: ..." where the user sees it.
+        min_confidence = parse_min_confidence(
             self.params.get("min_confidence", DEFAULT_MIN_CONFIDENCE)
         )
         for file in data:

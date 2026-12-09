@@ -431,3 +431,22 @@ async def test_default_params_pass_the_core_params_validation():
     enricher = make_enricher()
     await enricher.async_init()
     assert float(enricher.params["min_confidence"]) == mod.DEFAULT_MIN_CONFIDENCE
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(0.4, 0.4), ("0.4", 0.4), ("0,4", 0.4), (" 1 ", 1.0), ("0", 0.0)],
+)
+def test_parse_min_confidence_accepts_dot_comma_and_numbers(raw, expected):
+    assert mod.parse_min_confidence(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["abc", "", "1,5", "-0.1", None])
+def test_parse_min_confidence_rejects_garbage_and_out_of_range(raw):
+    with pytest.raises(ValueError):
+        mod.parse_min_confidence(raw)
+
+
+def test_min_confidence_is_a_text_param_so_the_ui_accepts_fractions():
+    schema = {p["name"]: p for p in FileToRuPassport.get_params_schema()}
+    assert schema["min_confidence"]["type"] == "string"
