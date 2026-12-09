@@ -11,7 +11,12 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from ..llm import ChatMessage as LLMChatMessage
-from ..llm import LLMProvider, MessageRole, create_llm_provider
+from ..llm import (
+    LLMProvider,
+    MessageRole,
+    create_llm_provider,
+    provider_needs_vault_key,
+)
 from ..models import Chat, ChatMessage
 from ..repositories import ChatRepository
 from .base import BaseService
@@ -213,7 +218,7 @@ class ChatService(BaseService):
 
     def get_llm_provider(self, owner_id: UUID) -> LLMProvider:
         provider_name = os.environ.get("LLM_PROVIDER", "mistral")
-        if provider_name == "ollama":
+        if not provider_needs_vault_key(provider_name):
             return create_llm_provider(provider=provider_name)
         vault_key = f"{provider_name.upper()}_API_KEY"
         api_key = self._vault_service.get_secret(owner_id, vault_key)

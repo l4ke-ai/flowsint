@@ -64,8 +64,6 @@ services:
       start_period: 30s
 
   api:
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     image: ghcr.io/reconurge/flowsint-api:${FLOWSINT_VERSION:-latest}
     container_name: flowsint-api-prod
     restart: always
@@ -84,7 +82,7 @@ services:
       - MASTER_VAULT_KEY_V1=${MASTER_VAULT_KEY_V1}
       - LLM_PROVIDER=${LLM_PROVIDER:-mistral}
       - LLM_MODEL=${LLM_MODEL:-}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - HIMERA_MODEL=${HIMERA_MODEL:-}
       - HIMERA_PDF_ENGINE=${HIMERA_PDF_ENGINE:-auto}
@@ -106,8 +104,6 @@ services:
       - flowsint_network
 
   celery:
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     image: ghcr.io/reconurge/flowsint-api:${FLOWSINT_VERSION:-latest}
     container_name: flowsint-celery-prod
     restart: always
@@ -131,7 +127,7 @@ services:
       - MASTER_VAULT_KEY_V1=${MASTER_VAULT_KEY_V1}
       - LLM_PROVIDER=${LLM_PROVIDER:-mistral}
       - LLM_MODEL=${LLM_MODEL:-}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - REDIS_URL=redis://redis:6379/0
       - SKIP_MIGRATIONS=true
