@@ -2,15 +2,20 @@
 API key management service with Vault integration.
 """
 
+import logging
+import os
 from typing import List, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from ..llm import provider_needs_vault_key
 from ..models import Key
 from ..repositories import KeyRepository
 from .base import BaseService
 from .exceptions import DatabaseError, NotFoundError
+
+logger = logging.getLogger(__name__)
 
 
 class keyService(BaseService):
@@ -55,6 +60,14 @@ class keyService(BaseService):
         return self._vault_service.get_secret(user_id, name_or_id)
 
     def chat_key_exist(self, user_id: UUID) -> bool:
+        provider = os.environ.get("LLM_PROVIDER", "mistral")
+        if not provider_needs_vault_key(provider):
+            has_model = bool(os.environ.get("LLM_MODEL", "").strip())
+            if not has_model:
+                logger.warning(
+                    "LLM_PROVIDER=%s needs LLM_MODEL; chat is disabled", provider
+                )
+            return has_model
         return self._key_repo.chat_key_exist(user_id)
 
 
