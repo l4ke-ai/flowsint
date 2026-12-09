@@ -304,7 +304,7 @@ Frontend-приложение.
 
 ```dotenv
 LLM_PROVIDER=ollama
-LLM_MODEL=huihui-qwen38-27b-q2-xl
+LLM_MODEL=huihui-12k
 OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
 ```
 
@@ -341,13 +341,25 @@ extra_hosts:
 ```bash
 AUTH_SECRET=test-only REDIS_URL=redis://127.0.0.1:6379/0 \
   OLLAMA_LIVE_TEST=1 LLM_PROVIDER=ollama \
-  LLM_MODEL=huihui-qwen38-27b-q2-xl \
+  LLM_MODEL=huihui-12k \
   OLLAMA_BASE_URL=http://127.0.0.1:11434/v1 \
   uv run --package flowsint-core pytest flowsint-core/tests/core/llm -q
 ```
 
 Тесты используют только синтетический запрос, проверяют обычное завершение
-и потоковую выдачу. Без `OLLAMA_LIVE_TEST=1` они не обращаются к модели.
+и потоковую выдачу.
+
+Интеграционные тесты на реальной модели (`ChatService`, генерация шаблонов, русский
+язык, длинный контекст) лежат в `flowsint-core/tests/integration`. Первый прогон
+занимает несколько минут из-за загрузки модели:
+
+```bash
+AUTH_SECRET=test-only REDIS_URL=redis://127.0.0.1:6379/0 \
+  OLLAMA_LIVE_TEST=1 LLM_MODEL=huihui-12k \
+  uv run --package flowsint-core pytest flowsint-core/tests/integration -q
+```
+
+Тесты пропускаются, если сервер недоступен или модели нет в `ollama list`. Без `OLLAMA_LIVE_TEST=1` они не обращаются к модели.
 
 ## Тестирование
 
