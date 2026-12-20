@@ -1,5 +1,12 @@
 # Flowsint
 
+**L4KE.AI** · [Организация](https://github.com/l4ke-ai) · [Pull requests](https://github.com/l4ke-ai/flowsint/pulls) · [CI](https://github.com/l4ke-ai/flowsint/actions)
+
+[![CI](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml/badge.svg)](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml)
+
+`OSINT` · `APACHE-2.0`
+
+
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Ethical Software](https://img.shields.io/badge/ethical-use-blue.svg)](./ETHICS.md)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20coffee-support-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/dextmorgn)
