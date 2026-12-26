@@ -147,3 +147,11 @@ async def test_company_as_a_director_is_not_a_person(enricher, http, graph):
     await run_pipeline(enricher, "Jeanne Exemple")
 
     assert graph.edges == []
+
+
+@pytest.mark.asyncio
+async def test_company_without_a_name_is_not_a_failure(enricher, http, log_records):
+    http.reply(API, json={"results": [{"siren": "1"}]})
+
+    assert await run_pipeline(enricher, "Jeanne Exemple") == []
+    assert not failures(log_records)

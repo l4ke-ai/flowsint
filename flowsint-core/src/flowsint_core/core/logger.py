@@ -12,9 +12,11 @@ Architecture:
 import atexit
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from queue import Empty, Queue
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, Iterator, List, Optional, Tuple, Union
 from uuid import UUID
 
 from ..tasks.event import emit_event_task
@@ -22,6 +24,21 @@ from .enums import EventLevel
 from .models import Log
 from .postgre_db import get_db
 from .redaction import redact
+
+# Errors of the current run. Most enrichers catch their errors and only log
+# them, so the log is the one place that knows about every failure.
+_run_errors: ContextVar[Optional[List[str]]] = ContextVar("run_errors", default=None)
+
+
+@contextmanager
+def collect_errors() -> Iterator[List[str]]:
+    """The list gets every error logged inside the block, without secrets."""
+    errors: List[str] = []
+    token = _run_errors.set(errors)
+    try:
+        yield errors
+    finally:
+        _run_errors.reset(token)
 
 
 class LoggerSingleton:
@@ -247,6 +264,11 @@ class LoggerSingleton:
 
     def error(self, sketch_id: Union[str, UUID], message: Dict) -> None:
         """Log an error message."""
+        errors = _run_errors.get()
+        if errors is not None:
+            # Here, because secrets are known only inside the run
+            text = message.get("message") if isinstance(message, dict) else message
+            errors.append(str(redact(text)))
         self._log(sketch_id, EventLevel.FAILED, message)
 
     def warn(self, sketch_id: Union[str, UUID], message: Dict) -> None:

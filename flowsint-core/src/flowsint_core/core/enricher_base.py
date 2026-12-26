@@ -9,7 +9,7 @@ from flowsint_types import FlowsintType
 
 from ..utils import resolve_type
 from .graph import GraphService, create_graph_service
-from .logger import Logger
+from .logger import Logger, collect_errors
 from .redaction import remember_secret
 from .url_safety import validate_url_safe
 from .vault import VaultProtocol
@@ -135,6 +135,8 @@ class Enricher(ABC):
         self.params_schema = params_schema or []
         self.ParamsModel = build_params_model(self.params_schema)
         self.params: Dict[str, Any] = params or {}
+        # Errors logged by the last execute()
+        self.errors: List[str] = []
 
         # Initialize graph service (uses singleton connection by default)
         if graph_service:
@@ -464,17 +466,24 @@ class Enricher(ABC):
         return results
 
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
-        if self.name() != "enricher_orchestrator":
+        """Run the enricher. Does not raise: failures are in `self.errors`."""
+        with collect_errors() as self.errors:
+            return await self._execute(values)
+
+    async def _execute(self, values: List[Any]) -> List[Dict[str, Any]]:
+        is_flow = self.name() == "enricher_orchestrator"
+        if not is_flow:
             Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
         try:
-            await self.async_init()
-            preprocessed = self.preprocess(values)
-            processed = await self.process_inputs(preprocessed)
+            try:
+                await self.async_init()
+                preprocessed = self.preprocess(values)
+                processed = await self.process_inputs(preprocessed)
+            finally:
+                # What was found before a failure must not be lost
+                self._graph_service.flush()
 
-            # Flush any pending batch operations
-            self._graph_service.flush()
-
-            if self.name() != "enricher_orchestrator":
+            if not is_flow:
                 Logger.completed(
                     self.sketch_id, {"message": f"Enricher {self.name()} finished."}
                 )
@@ -482,7 +491,7 @@ class Enricher(ABC):
             return processed
 
         except Exception as e:
-            if self.name() != "enricher_orchestrator":
+            if not is_flow:
                 Logger.error(
                     self.sketch_id,
                     {"message": f"Enricher {self.name()} errored: {str(e)}"},

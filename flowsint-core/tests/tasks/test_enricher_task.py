@@ -12,6 +12,8 @@ from flowsint_core.tasks import enricher as enricher_task
 class RecordingEnricher:
     """Stands in for a real enricher: records nothing, executes to no results."""
 
+    errors: List[str] = []
+
     async def execute(self, values: List[dict]) -> List[Any]:
         return []
 

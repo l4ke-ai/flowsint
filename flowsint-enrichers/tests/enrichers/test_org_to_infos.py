@@ -39,13 +39,14 @@ async def test_company_is_linked_to_its_leader_and_address(enricher, http, graph
 
 
 @pytest.mark.asyncio
-async def test_company_without_details_or_name(enricher, http, graph):
+async def test_company_without_details_or_name(enricher, http, graph, log_records):
     http.reply(API, json={"results": [{"siren": "1"}, {"nom_complet": "MINIMALE"}]})
 
     results = await run_pipeline(enricher, "Exemple")
 
     assert [org.name for org in results] == ["MINIMALE"]
     assert graph.edges == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio
