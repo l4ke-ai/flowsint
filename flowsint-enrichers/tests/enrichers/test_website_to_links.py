@@ -37,7 +37,6 @@ async def test_internal_and_external_links_are_written(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: each link is also added as an object")
 async def test_each_link_is_returned_once(enricher, http):
     http.reply(ABOUT, text="About")
     http.reply(PARTNER, text="Partner")
@@ -55,7 +54,6 @@ async def test_each_link_is_returned_once(enricher, http):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: links of other sites count as own")
 async def test_page_of_another_site_does_not_belong_to_this_one(enricher, http, graph):
     http.reply(PARTNER, text='<a href="/team">Team</a>')
     http.reply("https://example.org/team", text="Team")
@@ -68,7 +66,6 @@ async def test_page_of_another_site_does_not_belong_to_this_one(enricher, http, 
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: an IP address is not a Domain")
 async def test_link_to_an_ip_address_does_not_stop_the_crawl(enricher, http):
     http.reply("https://93.184.216.34/", text="By address")
     http.reply(SITE, text='<a href="https://93.184.216.34/">By address</a>')
@@ -79,7 +76,6 @@ async def test_link_to_an_ip_address_does_not_stop_the_crawl(enricher, http):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: an IP address is not a Domain")
 async def test_website_on_an_ip_address_does_not_stop_the_scan(enricher, http):
     http.reply("https://93.184.216.34/", text="By address")
     http.reply(SITE, text="Home")
@@ -108,6 +104,57 @@ async def test_internal_address_is_refused(enricher, http, log_records, intranet
 
     assert http.requests == []
     assert failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_pages_of_other_sites_are_not_opened(enricher, http):
+    http.reply(ABOUT, text="About")
+    http.reply(SITE, text=f'<a href="/about">A</a> <a href="{PARTNER}">P</a>')
+
+    await run_pipeline(enricher, SITE)
+
+    assert {request.url for request in http.requests} == {SITE, ABOUT}
+
+
+@pytest.mark.asyncio
+async def test_pages_after_a_redirect_belong_to_their_own_host(enricher, http, graph):
+    http.reply(SITE, status=301, headers={"Location": "https://www.example.com/"})
+    http.reply("https://www.example.com/about", text="About")
+    http.reply(
+        "https://www.example.com/",
+        text=f'<a href="/about">A</a> <a href="{ABOUT}">Old address</a>',
+    )
+
+    [result] = await run_pipeline(enricher, SITE)
+
+    page = "https://www.example.com/about"
+    assert sorted(result["internal_urls"]) == [ABOUT, page]
+    assert result["external_urls"] == []
+    assert (SITE, "LINKS_TO", page) in graph.edges
+    assert [e for e in graph.edges if e[0] == page] == [
+        (page, "BELONGS_TO_DOMAIN", "www.example.com")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_link_to_the_home_page_is_not_a_link_to_itself(enricher, http, graph):
+    http.reply(ABOUT, text='<a href="/">Home</a>')
+    http.reply(SITE, text='<a href="/about">A</a>')
+
+    await run_pipeline(enricher, SITE)
+
+    assert (SITE, "LINKS_TO", SITE) not in graph.edges
+
+
+@pytest.mark.asyncio
+async def test_invalid_link_does_not_stop_the_crawl(enricher, http, log_records):
+    http.reply(ABOUT, text="About")
+    http.reply(SITE, text='<a href="http://">Broken</a> <a href="/about">A</a>')
+
+    [result] = await run_pipeline(enricher, SITE)
+
+    assert result["internal_urls"] == [ABOUT]
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio
