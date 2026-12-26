@@ -68,3 +68,33 @@ def test_step_after_empty_result_is_skipped_with_console_warning(logger):
     assert warnings == [
         "Enricher ip_to_infos skipped: previous step returned no results."
     ]
+
+
+def test_failed_step_stops_flow_and_preserves_prior_outputs(logger):
+    from flowsint_core.core.enricher_errors import EnricherExecutionError
+
+    branch = FlowBranch(
+        id="branch-0",
+        name="Main",
+        steps=[
+            step("Domain-1", "type", 0),
+            step("first-2", "enricher", 1),
+            step("failed-3", "enricher", 2),
+        ],
+    )
+
+    class FailingEnricher(FakeEnricher):
+        async def execute(self, values):
+            raise RuntimeError("secret-value")
+
+    flow = FlowOrchestrator("sketch", "scan", [branch])
+    flow.enrichers = {
+        "first-2": FakeEnricher("first", ["collected"]),
+        "failed-3": FailingEnricher("failed", []),
+    }
+    with pytest.raises(EnricherExecutionError) as caught:
+        flow.scan(["initial"])
+    assert caught.value.partial_results["results"]["first-2"] == ["collected"]
+    assert caught.value.partial_results["status"] == "failed"
+    assert "secret-value" not in str(caught.value)
+    logger.completed.assert_not_called()

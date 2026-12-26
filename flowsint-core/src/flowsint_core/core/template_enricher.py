@@ -50,11 +50,11 @@ from typing import Any, Dict, List, Optional, Type, cast
 import httpx
 
 from flowsint_core.core.enricher_base import Enricher
+from flowsint_core.core.enricher_errors import EnricherExecutionError, execution_error
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.url_safety import SSRFError, validate_url_safe
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_core.templates.loader.yaml_loader import (
-    TemplateRenderError,
     YamlLoader,
 )
 from flowsint_core.templates.types import (
@@ -472,52 +472,22 @@ class TemplateEnricher(Enricher):
             List of OutputType instances
         """
         results: List[Any] = []
+        failures: List[str] = []
 
         async with httpx.AsyncClient() as client:
             for input_obj in values:
                 try:
                     item_results = await self._process_single_input(client, input_obj)
                     results.extend(item_results)
-                except SSRFError as e:
-                    Logger.info(
-                        self.sketch_id,
-                        {"message": f"SSRF blocked: {e}"},
-                    )
-                    continue
-                except TemplateRenderError as e:
-                    Logger.info(
-                        self.sketch_id,
-                        {"message": f"Template render error: {e}"},
-                    )
-                    continue
-                except httpx.HTTPStatusError as e:
-                    Logger.info(
-                        self.sketch_id,
-                        {
-                            "message": f"HTTP error {e.response.status_code} for {self.request.url}: {e}"
-                        },
-                    )
-                    continue
-                except httpx.TimeoutException:
-                    Logger.info(
-                        self.sketch_id,
-                        {"message": f"Request timeout for {self.request.url}"},
-                    )
-                    continue
-                except TemplateEnricherError as e:
-                    Logger.info(
-                        self.sketch_id,
-                        {"message": f"Template enricher error: {e}"},
-                    )
-                    continue
                 except Exception as e:
-                    Logger.info(
-                        self.sketch_id,
-                        {
-                            "message": f"Unexpected error processing {self.request.url}: {e}"
-                        },
-                    )
-                    continue
+                    # Continue collecting successful inputs, but never report failures
+                    # as a successful empty scan. Preserve outputs for the caller.
+                    failures.append(str(execution_error(e)))
+
+        if failures:
+            raise EnricherExecutionError(
+                "; ".join(dict.fromkeys(failures)), partial_results=results
+            )
 
         return results
 

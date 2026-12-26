@@ -8,6 +8,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
+from flowsint_core.core.enricher_errors import EnricherExecutionError
 from flowsint_core.core.template_enricher import (
     TemplateEnricher,
 )
@@ -138,8 +139,10 @@ class TestTemplateEnricherSSRF:
 
         inputs = [Ip(address="8.8.8.8")]
 
-        results = await enricher.scan(inputs)
-        assert len(results) == 0  # Should be blocked
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
+        assert results == []  # Should be blocked
 
     @pytest.mark.asyncio
     async def test_blocks_private_ip(self, mock_logger):
@@ -151,8 +154,10 @@ class TestTemplateEnricherSSRF:
 
         inputs = [Ip(address="8.8.8.8")]
 
-        results = await enricher.scan(inputs)
-        assert len(results) == 0
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
+        assert results == []
 
     @pytest.mark.asyncio
     async def test_blocks_metadata_endpoint(self, mock_logger):
@@ -167,8 +172,10 @@ class TestTemplateEnricherSSRF:
 
         inputs = [Ip(address="8.8.8.8")]  # Valid IP, but URL is blocked
 
-        results = await enricher.scan(inputs)
-        assert len(results) == 0
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
+        assert results == []
 
 
 class TestTemplateEnricherRequests:
@@ -366,9 +373,9 @@ class TestTemplateEnricherResponseParsing:
         from flowsint_types import Ip
 
         inputs = [Ip(address="8.8.8.8")]
-        # Text response won't map well, but shouldn't crash
-        await enricher.scan(inputs)
-        # May return empty due to mapping failure, that's OK
+        # Mapping failures must no longer look like successful empty results.
+        with pytest.raises(EnricherExecutionError, match="ValidationError"):
+            await enricher.scan(inputs)
 
 
 class TestTemplateEnricherArrayResponse:
@@ -551,9 +558,11 @@ class TestTemplateEnricherRetry:
         from flowsint_types import Ip
 
         inputs = [Ip(address="8.8.8.8")]
-        results = await enricher.scan(inputs)
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
 
-        assert len(results) == 0  # Failed without retry
+        assert results == []  # Failed without retry
         assert len(httpx_mock.get_requests()) == 1  # No retries
 
 
@@ -572,7 +581,9 @@ class TestTemplateEnricherErrorHandling:
         from flowsint_types import Ip
 
         inputs = [Ip(address="8.8.8.8"), Ip(address="1.1.1.1")]
-        results = await enricher.scan(inputs)
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
 
         # First should fail, second should succeed
         assert len(results) == 1
@@ -590,7 +601,9 @@ class TestTemplateEnricherErrorHandling:
         from flowsint_types import Ip
 
         inputs = [Ip(address="8.8.8.8"), Ip(address="1.1.1.1")]
-        results = await enricher.scan(inputs)
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
 
         assert len(results) == 1
 
@@ -612,7 +625,9 @@ class TestTemplateEnricherErrorHandling:
         from flowsint_types import Ip
 
         inputs = [Ip(address="8.8.8.8"), Ip(address="1.1.1.1")]
-        results = await enricher.scan(inputs)
+        with pytest.raises(EnricherExecutionError) as failure:
+            await enricher.scan(inputs)
+        results = failure.value.partial_results
 
         assert len(results) == 1
 

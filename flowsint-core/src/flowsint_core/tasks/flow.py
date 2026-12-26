@@ -1,12 +1,12 @@
 import uuid
 from typing import List, Optional
 
-from celery import states
 from sqlalchemy.orm import Session
 
 from flowsint_core.utils import to_json_serializable
 
 from ..core.celery import celery
+from ..core.enricher_errors import execution_error
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
@@ -72,17 +72,18 @@ def run_flow(
 
     except Exception as ex:
         session.rollback()
-        error_logs = f"An error occurred: {str(ex)}"
+        failure = execution_error(ex)
+        error_logs = str(failure)
         print(f"Error in task: {error_logs}")
 
         scan = session.query(Scan).filter(Scan.id == uuid.UUID(self.request.id)).first()
         if scan:
             scan.status = EventLevel.FAILED
+            scan.details = to_json_serializable(failure.partial_results)
             scan.error = error_logs
             session.commit()
 
-        self.update_state(state=states.FAILURE)
-        raise ex
+        raise failure from None
 
     finally:
         session.close()

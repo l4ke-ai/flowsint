@@ -8,6 +8,7 @@ from pydantic.config import ConfigDict
 from flowsint_types import FlowsintType
 
 from ..utils import resolve_type
+from .enricher_errors import execution_error
 from .graph import GraphService, create_graph_service
 from .logger import Logger
 from .url_safety import validate_url_safe
@@ -447,12 +448,13 @@ class Enricher(ABC):
             return processed
 
         except Exception as e:
+            failure = execution_error(e)
             if self.name() != "enricher_orchestrator":
                 Logger.error(
                     self.sketch_id,
-                    {"message": f"Enricher {self.name()} errored: {str(e)}"},
+                    {"message": f"Enricher {self.name()} errored: {failure}"},
                 )
-            return []
+            raise failure from None
 
     def create_node(self, node_obj: FlowsintType) -> None:
         """

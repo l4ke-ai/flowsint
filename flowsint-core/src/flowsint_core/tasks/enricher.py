@@ -2,13 +2,14 @@ import asyncio
 import uuid
 from typing import Any, Dict, List, Optional
 
-from celery import Task, states
+from celery import Task
 from sqlalchemy.orm import Session
 
 from flowsint_core.utils import to_json_serializable
 from flowsint_enrichers import ENRICHER_REGISTRY, load_all_enrichers
 
 from ..core.celery import celery
+from ..core.enricher_errors import execution_error
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
@@ -81,7 +82,8 @@ def run_enricher(
 
     except Exception as ex:
         session.rollback()
-        error_logs = f"An error occurred: {str(ex)}"
+        failure = execution_error(ex)
+        error_logs = str(failure)
         print(f"Error in task: {error_logs}")
 
         failed_scan = (
@@ -91,11 +93,11 @@ def run_enricher(
             failed_scan.status = EventLevel.FAILED
             # Scan.error is a legacy Column(), not Mapped[], so the stubs read
             # it as Column[str] rather than str.
+            failed_scan.details = to_json_serializable(failure.partial_results)
             failed_scan.error = error_logs  # type: ignore[assignment]
             session.commit()
 
-        self.update_state(state=states.FAILURE)
-        raise ex
+        raise failure from None
 
     finally:
         session.close()
@@ -162,7 +164,8 @@ def run_template_enricher(
 
     except Exception as ex:
         session.rollback()
-        error_logs = f"An error occurred: {str(ex)}"
+        failure = execution_error(ex)
+        error_logs = str(failure)
         print(f"Error in template task: {error_logs}")
 
         failed_scan = (
@@ -170,11 +173,11 @@ def run_template_enricher(
         )
         if failed_scan:
             failed_scan.status = EventLevel.FAILED
+            failed_scan.details = to_json_serializable(failure.partial_results)
             failed_scan.error = error_logs  # type: ignore[assignment]
             session.commit()
 
-        self.update_state(state=states.FAILURE)
-        raise ex
+        raise failure from None
 
     finally:
         session.close()
