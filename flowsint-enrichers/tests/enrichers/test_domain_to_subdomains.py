@@ -94,3 +94,39 @@ async def test_nothing_found_is_not_a_failure(enricher, docker, http, log_record
     await run_pipeline(enricher, "example.com")
 
     assert not failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_log_does_not_grow_with_the_result(
+    enricher, docker, graph, log_records, monkeypatch
+):
+    said = []
+    monkeypatch.setattr(graph, "log_graph_message", said.append)
+    docker.reply(IMAGE, "\n".join(f"n{i}.example.com" for i in range(1000)))
+
+    assert len(await run_pipeline(enricher, "example.com")) == 1000
+
+    assert len(graph.edges) == 1000
+    assert len(log_records) < 10
+    [message] = said
+    assert "1000 subdomain(s) found: n0.example.com, " in message
+    assert len(message) < 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit, count", [(None, 2000), ("500", 500), ("all", 2100)])
+async def test_limit_keeps_the_names_closest_to_the_domain(
+    make_enricher, docker, log_records, limit, count
+):
+    enricher = make_enricher(
+        SubdomainEnricher, params={"max_subdomains": limit} if limit else {}
+    )
+    deep = [f"a{i}.b.example.com" for i in range(2099)]
+    docker.reply(IMAGE, "\n".join([*deep, "z.example.com"]))
+
+    results = names(await run_pipeline(enricher, "example.com"))
+
+    assert (len(results), results[0]) == (count, "z.example.com")
+    warned = [r for r in log_records if f"Only {count} of 2100" in str(r)]
+    assert len(warned) == (0 if limit == "all" else 1)
+    assert not failures(log_records)

@@ -5,11 +5,24 @@ This module provides a repository pattern implementation for Neo4j,
 handling raw GraphDict object and operations with batching support.
 """
 
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .connection import Neo4jConnection
 from .types import NEW_KEY, GraphDict
+
+
+def _label(name: Any, parameter: str) -> str:
+    """How to refer to a node label in a query.
+
+    Neo4j uses no index for a label that comes as a parameter, so each write
+    would read all the nodes of the type. A label with anything but letters,
+    digits, spaces, "_" and "-" stays a parameter: it could change the query.
+    """
+    if isinstance(name, str) and re.fullmatch(r"[\w -]+", name):
+        return f"`{name}`"
+    return f"$(${parameter})"
 
 
 class Neo4jGraphRepository:
@@ -55,6 +68,7 @@ class Neo4jGraphRepository:
         if not self._connection:
             return None
 
+        self._index([node_obj])
         query, params = self._build_node_query(node_obj, sketch_id)
         result = self._connection.query(query, params)
         return result[0]["id"] if result else None
@@ -90,6 +104,7 @@ class Neo4jGraphRepository:
             **kwargs: Operation parameters
         """
         if operation_type == "node":
+            self._index([kwargs["node_obj"]])
             query, params = self._build_node_query(**kwargs)
         elif operation_type == "relationship":
             query, params = self._build_relationship_query(**kwargs)
@@ -101,6 +116,15 @@ class Neo4jGraphRepository:
         # Auto-flush if batch is full
         if len(self._batch_operations) >= self._batch_size:
             self.flush_batch()
+
+    def _index(self, nodes: List[GraphDict]) -> None:
+        """Let the queries find nodes of these types by key and by label."""
+        if not self._connection:
+            return
+        for label in {_label(node.get("nodeType"), "") for node in nodes}:
+            if label.startswith("`"):
+                self._connection.ensure_index(label, ("sketch_id", "nodeKey"))
+                self._connection.ensure_index(label, ("sketch_id", "nodeLabel"))
 
     def _build_node_query(
         self, node_obj: GraphDict, sketch_id: str
@@ -119,19 +143,19 @@ class Neo4jGraphRepository:
         # A node from before the keys may still have none, see
         # GraphService._add_missing_keys(). It is found by its label once.
         query = """
-        OPTIONAL MATCH (keyed:$($node_type) { nodeKey: $node_key, sketch_id: $sketch_id })
+        OPTIONAL MATCH (keyed:<label> { nodeKey: $node_key, sketch_id: $sketch_id })
         WITH count(keyed) AS keyed
-        OPTIONAL MATCH (old:$($node_type) { nodeLabel: $node_label, sketch_id: $sketch_id })
+        OPTIONAL MATCH (old:<label> { nodeLabel: $node_label, sketch_id: $sketch_id })
         WHERE keyed = 0 AND $adopt AND old.nodeKey IS NULL
         WITH old LIMIT 1
         FOREACH (node IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
             SET node.nodeKey = $node_key)
-        MERGE (n:$($node_type) { nodeKey: $node_key, sketch_id: $sketch_id })
+        MERGE (n:<label> { nodeKey: $node_key, sketch_id: $sketch_id })
         ON CREATE SET n.created_at = $created_at, n.nodeLabel = $node_key
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
         RETURN elementId(n) AS id
-        """
+        """.replace("<label>", _label(node_obj.get("nodeType"), "node_type"))
 
         return query, params
 
@@ -157,14 +181,16 @@ class Neo4jGraphRepository:
         }
 
         query = """
-        MATCH (from:$($from_type) {nodeKey: $from_key, sketch_id: $sketch_id})
+        MATCH (from:<from> {nodeKey: $from_key, sketch_id: $sketch_id})
         WHERE from.deleted_at IS NULL
-        MATCH (to:$($to_type) {nodeKey: $to_key, sketch_id: $sketch_id})
+        MATCH (to:<to> {nodeKey: $to_key, sketch_id: $sketch_id})
         WHERE to.deleted_at IS NULL
         MERGE (from)-[r:$($rel_label) {sketch_id: $sketch_id}]->(to)
         SET r += $props, r.sketch_id = $sketch_id
         SET r.deleted_at = null
-        """
+        """.replace("<from>", _label(from_type, "from_type")).replace(
+            "<to>", _label(to_type, "to_type")
+        )
 
         return query, params
 
@@ -224,6 +250,8 @@ class Neo4jGraphRepository:
 
         if not nodes:
             return {"nodes_created": 0, "node_ids": [], "errors": []}
+
+        self._index(nodes)
 
         # Build all queries
         batch_operations = []
