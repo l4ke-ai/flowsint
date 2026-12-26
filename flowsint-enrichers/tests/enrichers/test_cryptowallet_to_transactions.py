@@ -52,8 +52,9 @@ async def test_transaction_is_parsed(enricher, http):
 
 
 @pytest.mark.asyncio
-async def test_contract_creation_points_to_the_contract(enricher, http):
-    created = transaction(to=None, contractAddress=CONTRACT)
+@pytest.mark.parametrize("recipient", ["", None])
+async def test_contract_creation_points_to_the_contract(enricher, http, recipient):
+    created = transaction(to=recipient, contractAddress=CONTRACT)
     http.reply(API, json={"status": "1", "result": [created]})
 
     [[tx]] = await scan(enricher)
@@ -61,25 +62,74 @@ async def test_contract_creation_points_to_the_contract(enricher, http):
     assert tx.target.address == CONTRACT
 
 
+@pytest.fixture
+def queries(graph):
+    """What reaches Neo4j, with the number of nodes written before it."""
+    sent = []
+    graph.flush = lambda: sent.append("flush")
+    graph.query = lambda cypher, parameters: sent.append(parameters) or []
+    return sent
+
+
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#33: a string is passed instead of a node")
-async def test_both_wallets_are_written(enricher, http, graph):
-    graph.query = lambda cypher, parameters: []
-    http.reply(API, json={"status": "1", "result": [transaction()]})
+async def test_both_wallets_are_written(enricher, http, graph, queries):
+    http.reply(API, json={"status": "1", "result": [transaction(isError="1")]})
 
     await run_pipeline(enricher, WALLET)
 
     assert {node.nodeLabel for node in graph.nodes} == {WALLET, OTHER}
+    assert queries[0] == "flush"  # or the query would find no wallets
+    [edge] = queries[1]["transactions"]
+    assert (edge["source"], edge["target"]) == (WALLET, OTHER)
+    assert edge["properties"]["hash"] == "0xabc"
+    assert edge["properties"]["is_error"] is True
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#33: V2 of the API requires chainid")
-async def test_chain_is_sent(enricher, http):
+async def test_address_in_mixed_case_is_the_same_wallet(enricher, http, graph, queries):
+    written = "0x" + "aB" * 20
+    http.reply(
+        API, json={"status": "1", "result": [transaction(**{"from": written.lower()})]}
+    )
+
+    await run_pipeline(enricher, written)
+
+    assert {node.nodeLabel for node in graph.nodes} == {written, OTHER}
+
+
+@pytest.mark.asyncio
+async def test_wallet_without_transactions_is_not_a_failure(
+    enricher, http, log_records
+):
+    http.reply(
+        API, json={"status": "0", "message": "No transactions found", "result": []}
+    )
+
+    assert await run_pipeline(enricher, WALLET) == []
+    assert not failures(log_records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("params, chain", [({}, "1"), ({"chain_id": "137"}, "137")])
+async def test_chain_is_sent(make_enricher, http, params, chain):
+    enricher = make_enricher(
+        CryptoWalletAddressToTransactions, {"ETHERSCAN_API_KEY": KEY}, params
+    )
     http.reply(API, json={"status": "1", "result": []})
+
+    await run_pipeline(enricher, WALLET)
+
+    assert f"chainid={chain}&" in http.requests[0].url
+
+
+@pytest.mark.asyncio
+async def test_incomplete_list_is_reported(enricher, http, log_records, monkeypatch):
+    monkeypatch.setattr("flowsint_enrichers.crypto.to_transactions.MAX_TRANSACTIONS", 1)
+    http.reply(API, json={"status": "1", "result": [transaction()]})
 
     await scan(enricher)
 
-    assert "chainid=" in http.requests[0].url
+    assert "Only the first 1 transactions" in str(log_records)
 
 
 @pytest.mark.asyncio
@@ -105,7 +155,7 @@ async def test_refusal_is_logged_with_its_reason(enricher, http, log_records):
 
     await run_pipeline(enricher, WALLET)
 
-    assert any("NOTOK" in message for message in failures(log_records))
+    assert any("Bad key" in message for message in failures(log_records))
 
 
 @pytest.mark.asyncio

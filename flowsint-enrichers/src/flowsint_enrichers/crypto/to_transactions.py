@@ -1,19 +1,25 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-import requests
-import requests.exceptions
 from dotenv import load_dotenv
 
 from flowsint_core.core.enricher_base import Enricher
+from flowsint_core.core.graph.serializer import GraphSerializer
 from flowsint_core.core.logger import Logger
-from flowsint_core.core.url_safety import safe_get
 from flowsint_core.core.vault import VaultProtocol
+from flowsint_enrichers.crypto.etherscan import (
+    API_URL,
+    CHAIN_PARAM,
+    fetch,
+    same_address,
+)
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.wallet import CryptoWallet, CryptoWalletTransaction
 
 load_dotenv()
+
+MAX_TRANSACTIONS = 100
 
 
 def wei_to_eth(wei_str: str) -> float:
@@ -66,8 +72,9 @@ class CryptoWalletAddressToTransactions(Enricher):
                 "type": "url",
                 "description": "The Etherscan API URL to use for the transaction lookup.",
                 "required": False,
-                "default": "https://api.etherscan.io/v2/api",
+                "default": API_URL,
             },
+            CHAIN_PARAM,
         ]
 
     @classmethod
@@ -85,13 +92,12 @@ class CryptoWalletAddressToTransactions(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         results: List[OutputType] = []
         api_key = self.get_secret("ETHERSCAN_API_KEY", os.getenv("ETHERSCAN_API_KEY"))
-        api_url = self.get_params().get(
-            "ETHERSCAN_API_URL", "https://api.etherscan.io/v2/api"
-        )
+        api_url = self.get_params().get("ETHERSCAN_API_URL") or API_URL
         for d in data:
             try:
-                transactions = await self._get_transactions(d.address, api_key, api_url)
-                results.append(transactions)
+                transactions = self._get_transactions(d.address, api_key, api_url)
+                if transactions:
+                    results.append(transactions)
             except Exception as e:
                 Logger.error(
                     self.sketch_id,
@@ -99,149 +105,106 @@ class CryptoWalletAddressToTransactions(Enricher):
                 )
         return results
 
-    async def _get_transactions(
-        self, address: str, api_key: str, api_url: str
+    def _get_transactions(
+        self, address: str, api_key: Optional[str], api_url: str
     ) -> List[CryptoWalletTransaction]:
-        transactions = []
-        """Get transactions for a wallet address."""
-        params = {
-            "module": "account",
-            "action": "txlist",
-            "address": address,
-            "startblock": 0,
-            "endblock": 99999999,
-            "page": 1,
-            "offset": 100,
-            "sort": "asc",
-            "apikey": api_key,
-        }
-        try:
-            response = safe_get(api_url, params=params)
-
-            # Raise an exception for HTTP errors (4xx or 5xx status codes)
-            response.raise_for_status()
-
-        except requests.exceptions.ConnectionError as e:
-            raise ValueError(
-                f"An error occurred connecting to {api_url}: Connection failed - {str(e)}"
+        """The first transactions of a wallet address."""
+        found = fetch(
+            api_url,
+            {
+                "chainid": self.get_params().get("chain_id") or "1",
+                "action": "txlist",
+                "address": address,
+                "page": 1,
+                "offset": MAX_TRANSACTIONS,
+                "sort": "asc",
+                "apikey": api_key,
+            },
+        )
+        if len(found) >= MAX_TRANSACTIONS:
+            Logger.warn(
+                self.sketch_id,
+                {
+                    "message": f"Only the first {MAX_TRANSACTIONS} transactions of "
+                    f"{address} were read."
+                },
             )
-        except requests.exceptions.Timeout as e:
-            raise ValueError(
-                f"An error occurred fetching {api_url}: Request timeout - {str(e)}"
+        return [
+            CryptoWalletTransaction(
+                source=CryptoWallet(address=same_address(tx["from"], address)),
+                # No recipient: the transaction creates a contract
+                target=CryptoWallet(
+                    address=same_address(
+                        tx["to"] or tx["contractAddress"] or address, address
+                    )
+                ),
+                hash=tx["hash"],
+                value=wei_to_eth(tx["value"]),
+                timestamp=tx["timeStamp"],
+                block_number=tx["blockNumber"],
+                block_hash=tx["blockHash"],
+                nonce=tx["nonce"],
+                transaction_index=tx["transactionIndex"],
+                gas=tx["gas"],
+                gas_price=tx["gasPrice"],
+                gas_used=tx["gasUsed"],
+                cumulative_gas_used=tx["cumulativeGasUsed"],
+                input=tx["input"],
+                contract_address=tx["contractAddress"] or None,
+                is_error=tx.get("isError") == "1",
             )
-        except requests.exceptions.RequestException as e:
-            raise ValueError(f"An error occurred fetching {api_url}: {str(e)}")
-
-        try:
-            data = response.json()
-        except requests.exceptions.JSONDecodeError as e:
-            raise ValueError(
-                f"An error occurred fetching {api_url}: Invalid JSON response - {str(e)}"
-            )
-
-        # Check if the API returned an error
-        if data.get("status") != "1":
-            error_message = data.get("message", "Unknown API error")
-            raise ValueError(f"An error occurred fetching {api_url}: {error_message}")
-
-        results = data.get("result", [])
-        for tx in results:
-            # Properly determine source and target based on transaction data
-            source_address = tx["from"]
-
-            if tx["to"] is not None:
-                target_address = tx["to"]
-            else:
-                # Contract creation transaction
-                target_address = (
-                    tx["contractAddress"] if tx["contractAddress"] else address
-                )
-
-            transactions.append(
-                CryptoWalletTransaction(
-                    source=CryptoWallet(address=source_address),
-                    target=CryptoWallet(address=target_address),
-                    hash=tx["hash"],
-                    value=wei_to_eth(tx["value"]),
-                    timestamp=tx["timeStamp"],
-                    block_number=tx["blockNumber"],
-                    block_hash=tx["blockHash"],
-                    nonce=tx["nonce"],
-                    transaction_index=tx["transactionIndex"],
-                    gas=tx["gas"],
-                    gas_price=tx["gasPrice"],
-                    gas_used=tx["gasUsed"],
-                    cumulative_gas_used=tx["cumulativeGasUsed"],
-                    input=tx["input"],
-                    contract_address=tx["contractAddress"],
-                )
-            )
-        return transactions
+            for tx in found
+        ]
 
     def postprocess(
-        self, results: List[OutputType], original_input: List[InputType]
+        self, results: List[Any], original_input: List[InputType]
     ) -> List[OutputType]:
         if not self._graph_service:
             return results
 
         for transactions in results:
             for tx in transactions:
-                # Create or update both wallet nodes
                 self.create_node(tx.source)
-                self.create_node(tx.target.address)
-                # Create transaction as an edge between wallets (keeping complex query for transaction properties)
-                tx_query = """
-                MATCH (source:cryptowallet {wallet: $source})
-                MATCH (target:cryptowallet {wallet: $target})
-                MERGE (source)-[tx:TRANSACTION {hash: $hash}]->(target)
-                SET tx.value = $value,
-                    tx.timestamp = $timestamp,
-                    tx.block_number = $block_number,
-                    tx.block_hash = $block_hash,
-                    tx.nonce = $nonce,
-                    tx.transaction_index = $transaction_index,
-                    tx.gas = $gas,
-                    tx.gas_price = $gas_price,
-                    tx.gas_used = $gas_used,
-                    tx.cumulative_gas_used = $cumulative_gas_used,
-                    tx.input = $input,
-                    tx.contract_address = $contract_address,
-                    tx.sketch_id = $sketch_id,
-                    tx.label = $hash,
-                    tx.caption = $hash,
-                    tx.type = "transaction"
+                self.create_node(tx.target)
+            # The query below must find the nodes
+            self._graph_service.flush()
+            # Two wallets may have many transactions, an edge for each
+            self._graph_service.query(
                 """
-                self._graph_service.query(
-                    tx_query,
-                    {
-                        "hash": tx.hash,
-                        "source": tx.source.address,
-                        "target": tx.target.address,
-                        "value": tx.value,
-                        "timestamp": tx.timestamp,
-                        "block_number": tx.block_number,
-                        "block_hash": tx.block_hash,
-                        "nonce": tx.nonce,
-                        "transaction_index": tx.transaction_index,
-                        "gas": tx.gas,
-                        "gas_price": tx.gas_price,
-                        "gas_used": tx.gas_used,
-                        "cumulative_gas_used": tx.cumulative_gas_used,
-                        "input": tx.input,
-                        "contract_address": tx.contract_address,
-                        "sketch_id": self.sketch_id,
-                    },
-                )
-
-                timestamp_str = (
-                    datetime.fromtimestamp(int(tx.timestamp)).strftime(
-                        "%Y-%m-%d %H:%M:%S"
-                    )
-                    if tx.timestamp
-                    else "Unknown time"
-                )
+                UNWIND $transactions AS tx
+                MATCH (source:cryptowallet {nodeKey: tx.source, sketch_id: $sketch_id})
+                MATCH (target:cryptowallet {nodeKey: tx.target, sketch_id: $sketch_id})
+                MERGE (source)-[r:TRANSACTION {hash: tx.properties.hash, sketch_id: $sketch_id}]->(target)
+                SET r += tx.properties, r.deleted_at = null
+                """,
+                {
+                    "sketch_id": self.sketch_id,
+                    "transactions": [
+                        {
+                            "source": GraphSerializer.node_key(tx.source),
+                            "target": GraphSerializer.node_key(tx.target),
+                            "properties": {
+                                **tx.model_dump(
+                                    exclude={
+                                        "source",
+                                        "target",
+                                        "nodeLabel",
+                                        "nodeKey",
+                                    },
+                                    exclude_none=True,
+                                ),
+                                "chain_id": self.get_params().get("chain_id") or "1",
+                            },
+                        }
+                        for tx in transactions
+                    ],
+                },
+            )
+            for tx in transactions:
+                when = datetime.fromtimestamp(int(tx.timestamp), timezone.utc)
                 self.log_graph_message(
-                    f"Transaction on {timestamp_str}: {tx.source.address} -> {tx.target.address}"
+                    f"Transaction on {when:%Y-%m-%d %H:%M:%S}: "
+                    f"{tx.source.address} -> {tx.target.address}"
                 )
 
         return results
