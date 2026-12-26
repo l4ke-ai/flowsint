@@ -92,6 +92,7 @@ services:
       - NEO4J_USERNAME=${NEO4J_USERNAME}
       - NEO4J_PASSWORD=${NEO4J_PASSWORD}
       - AUTH_SECRET=${AUTH_SECRET}
+      - FLOWSINT_ENRICHER_PLUGINS=${FLOWSINT_ENRICHER_PLUGINS:-}
       - MASTER_VAULT_KEY_V1=${MASTER_VAULT_KEY_V1}
       - LLM_PROVIDER=${LLM_PROVIDER:-mistral}
       - LLM_MODEL=${LLM_MODEL:-}
@@ -150,6 +151,7 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - SKIP_MIGRATIONS=true
       - AUTH_SECRET=${AUTH_SECRET}
+      - FLOWSINT_ENRICHER_PLUGINS=${FLOWSINT_ENRICHER_PLUGINS:-}
     healthcheck:
       # Celery has no HTTP server — Dockerfile's curl-based healthcheck always fails.
       # Use celery's own ping primitive instead.
