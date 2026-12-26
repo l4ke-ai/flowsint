@@ -2,6 +2,7 @@
 
 import pytest
 
+from flowsint_core.core.graph.serializer import GraphSerializer
 from flowsint_core.core.graph.service import GraphService, merged_attributes
 from flowsint_core.core.graph.types import NEW_KEY
 from flowsint_types import Domain, Individual
@@ -41,6 +42,21 @@ def test_attributes(target, others, expected):
     result = merged_attributes(stored(target), [stored(other) for other in others])
 
     assert result == stored(expected)
+
+
+def test_email_typed_by_hand_and_found_by_an_enricher_is_one():
+    found = Individual(
+        full_name="A", email_addresses=["a@example.com", "b@example.com"]
+    )
+    name = P + "email_addresses"
+
+    result = merged_attributes(
+        {name: ["a@example.com"]},
+        [GraphSerializer.flowsint_type_to_neo4j_dict(found)],
+    )
+
+    first, second = result[name]
+    assert (first, "b@example.com" in second) == ("a@example.com", True)
 
 
 def test_label_and_look_of_the_target_stay():
