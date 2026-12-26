@@ -31,26 +31,31 @@ Param `min_confidence` (0–1) is set per run in the UI.
 
 ## Running the service
 
-RussianDocsOCR 4.13.0 does not build from its own Dockerfile (its `.dockerignore`
-omits `ocr_postprocessing/`, and `Pillow==13.0.0` has no wheel for the Python 3.10
-base image). `docker/rudocs/Dockerfile` in the outer repository works around both:
-Python 3.12, upstream pins unchanged, CPU only, no web UI, models (~418 MB)
-downloaded and checksum-verified at build time.
-
-`docker-compose.local.yml` defines the `rudocs` service (`PROCESSING_MODE=memory`, bound to
-`127.0.0.1:8002`) and mounts `docs-input/` read-only at `/data/docs` into api and celery:
+`docker-compose.rudocs.yml` adds the `rudocs` service and gives api and celery read-only
+access to the directory with scans. It publishes no port. From the root of the repository:
 
 ```bash
-export RUDOCS_API_KEY=$(openssl rand -hex 16) RUDOCS_JWT_SECRET=$(openssl rand -hex 16)
-docker compose -f docker-compose.prod.yml -f ../docker-compose.local.yml build rudocs
-docker compose -f docker-compose.prod.yml -f ../docker-compose.local.yml up -d rudocs
+make check-env   # creates .env if there is none
+printf 'RUDOCS_API_KEY=%s\nRUDOCS_JWT_SECRET=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" >> .env
+mkdir -m 700 docs-input
+setfacl -m u:1001:rx,d:u:1001:r docs-input   # the user of api and celery, the default is for new files
+docker compose -f docker-compose.prod.yml -f docker-compose.rudocs.yml up -d --build
 ```
+
+Put the scans in `docs-input/`, or set `RUDOCS_DOCS_DIR` in `.env` to another directory. Without
+both `-f` files a later `up` starts api and celery without the service.
+
+The image is built from RussianDocsOCR 4.13.0, which Docker downloads from GitHub (Docker Compose
+2.17 or later). Its own Dockerfile does not work: the `.dockerignore` omits `ocr_postprocessing/`,
+and `Pillow==13.0.0` has no wheel for the Python 3.10 base image. `docker/rudocs/Dockerfile` uses
+Python 3.12 with the upstream pins unchanged, CPU only, no web UI. The models (~418 MB) are
+downloaded and checksum-verified at build time.
 
 `/health` answers `ok` even when the models failed to load; the real check is a
 `/api/v1/recognize` call (503 "runtime is not ready" means the models are unreadable).
 
 Passport scans are personal data and biometrics (the photo). Keep them only in
-`docs-input/` (git-ignored, mode 700) and read `RussianDocsOCR/SECURITY.md` before use.
+`docs-input/` (git-ignored, closed to other users) and read [SECURITY.md](https://github.com/protei300/RussianDocsOCR/blob/main/SECURITY.md) of RussianDocsOCR before use.
 
 ## Tests
 

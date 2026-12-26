@@ -1,0 +1,34 @@
+# RussianDocsOCR for the file_to_ru_passport enricher, see docs/ru-passport-enricher.md.
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.rudocs.yml up -d --build
+#
+# Scans are read from RUDOCS_DOCS_DIR, processed in memory and never leave the host.
+
+x-client: &client
+  environment:
+    RUDOCS_URL: http://rudocs:8002
+    RUDOCS_API_KEY: ${RUDOCS_API_KEY:?set it in .env}
+    RUDOCS_INPUT_DIR: /data/docs
+  volumes:
+    - ${RUDOCS_DOCS_DIR:-./docs-input}:/data/docs:ro
+
+services:
+  api: *client
+  celery: *client
+
+  rudocs:
+    image: flowsint-rudocs:local
+    build:
+      context: ./docker/rudocs
+      additional_contexts:
+        # 4.13.0
+        upstream: https://github.com/protei300/RussianDocsOCR.git#8dcd35a0406dd94d3ea2f1a54a60398ddec07025
+    container_name: flowsint-rudocs-prod
+    restart: always
+    environment:
+      PROCESSING_MODE: memory
+      COMPUTE_DEVICE: cpu
+      DEFAULT_API_KEY: ${RUDOCS_API_KEY:?set it in .env}
+      JWT_SECRET: ${RUDOCS_JWT_SECRET:?set it in .env}
+    networks:
+      - flowsint_network
