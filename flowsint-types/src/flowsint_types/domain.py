@@ -2,10 +2,14 @@ import re
 from typing import Optional, Self
 from urllib.parse import urlparse
 
+from publicsuffixlist import PublicSuffixList
 from pydantic import Field, field_validator, model_validator
 
 from .flowsint_base import FlowsintType
 from .registry import flowsint_type
+
+# Comes with the package, nothing is downloaded
+PUBLIC_SUFFIXES = PublicSuffixList()
 
 
 @flowsint_type
@@ -72,29 +76,15 @@ class Domain(FlowsintType):
         return True
 
 
+def get_root_domain(domain: str) -> str:
+    """The domain that was registered: "example.co.uk" for "www.example.co.uk".
+
+    Shared hosting zones count as public suffixes too, so that the sites of
+    different people under "github.io" do not get a common root. A public
+    suffix has no root above it and is returned as is.
+    """
+    return PUBLIC_SUFFIXES.privatesuffix(domain) or domain
+
+
 def is_root_domain(domain: str) -> bool:
-    try:
-        if "://" in domain:
-            parsed = urlparse(domain)
-            domain = parsed.hostname or domain
-        parts = domain.split(".")
-        common_cc_tlds = [
-            ".co.uk",
-            ".com.au",
-            ".org.uk",
-            ".net.uk",
-            ".gov.uk",
-            ".ac.uk",
-            ".co.nz",
-            ".com.sg",
-            ".co.jp",
-            ".co.kr",
-            ".com.br",
-            ".com.mx",
-        ]
-        for cc_tld in common_cc_tlds:
-            if domain.endswith(cc_tld):
-                return len(parts) == 3
-        return len(parts) == 2
-    except Exception:
-        return False
+    return get_root_domain(domain) == domain

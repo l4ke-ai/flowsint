@@ -51,14 +51,24 @@ async def test_no_certificates_is_an_empty_result(enricher, graph, http, log_rec
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#31: one unusable name drops the rest")
-@pytest.mark.parametrize("first", ["*.example.org", "example.org\nwww.example.org"])
-async def test_wildcard_and_multiline_certificate_names(enricher, http, first):
-    http.reply(CRT_SH, json=[{"name_value": first}, {"name_value": "example.org"}])
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        (["*.example.org"], ["example.org"]),
+        (["example.org\nwww.example.org"], ["example.org", "www.example.org"]),
+        (["*.example.org\nexample.org"], ["example.org"]),
+        (["192.0.2.9\nexample.org"], ["example.org"]),
+        (["Example Org", "ann@example.net", None, "example.org"], ["example.org"]),
+        (["example.org", "example.com"], ["example.org"]),
+    ],
+)
+async def test_certificate_names(enricher, http, graph, names, expected):
+    http.reply(CRT_SH, json=[{"name_value": name} for name in names])
 
     results = await run_pipeline(enricher, "192.0.2.9")
 
-    assert "example.org" in [d.domain for d in results]
+    assert [d.domain for d in results] == expected
+    assert [to for _, _, to in graph.edges] == expected
 
 
 @pytest.mark.asyncio

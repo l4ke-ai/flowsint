@@ -72,17 +72,49 @@ async def test_hidden_registrant_gives_only_the_whois_node(enricher, raw_whois, 
     assert graph.edges == [("example.com", "HAS_WHOIS", "example.com")]
 
 
-@pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#31: the first email found is used")
-async def test_registrar_contact_is_not_shown_as_the_registrant(
-    enricher, raw_whois, graph
-):
-    raw_whois["example.com"] = RAW.replace(
-        "Creation Date",
-        "Registrar Abuse Contact Email: abuse@example.net\nCreation Date",
-    )
+ABUSE = "Registrar Abuse Contact Email: abuse@example.net\n"
 
-    await run_pipeline(enricher, "example.com")
+
+@pytest.mark.asyncio
+# The parser has its own rules for each zone
+@pytest.mark.parametrize(
+    "domain", ["example.com", "example.org", "example.us", "example.bz"]
+)
+@pytest.mark.parametrize(
+    "owner, expected",
+    [
+        ("Registrant Email: owner@example.com\n", ["owner@example.com"]),
+        ("Registrant Email: REDACTED FOR PRIVACY\n", []),
+        ("Registrant Email: https://example.net/contact\n", []),
+        ("Registrant Email:\nAdmin Email: admin@example.net\n", []),
+        ("Admin Email: admin@example.net\n", []),
+        ("", []),
+    ],
+)
+async def test_only_the_email_of_the_owner_is_the_registrant(
+    enricher, raw_whois, graph, domain, owner, expected
+):
+    raw_whois[domain] = f"Domain Name: {domain}\n{ABUSE}{owner}"
+
+    [record] = await run_pipeline(enricher, domain)
+
+    assert [to for _, label, to in graph.edges if label == "REGISTERED_BY"] == expected
+    assert (record.email is None) == (not expected)
+
+
+@pytest.mark.asyncio
+async def test_owner_in_the_format_of_a_national_zone(enricher, raw_whois, graph):
+    raw_whois["example.com.ua"] = """\
+domain: example.com.ua
+% Registrar:
+abuse-email: abuse@example.net
+% Registrant:
+e-mail: owner@example.com
+% Administrative Contacts:
+e-mail: admin@example.net
+"""
+
+    await run_pipeline(enricher, "example.com.ua")
 
     [email] = [to for _, label, to in graph.edges if label == "REGISTERED_BY"]
     assert email == "owner@example.com"

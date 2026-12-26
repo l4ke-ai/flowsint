@@ -49,55 +49,6 @@ def is_valid_domain(url_or_domain: str) -> bool:
         return False
 
 
-def is_root_domain(domain: str) -> bool:
-    """
-    Determine if a domain is a root domain or subdomain.
-
-    Args:
-        domain: The domain string to check
-
-    Returns:
-        True if it's a root domain (e.g., example.com), False if it's a subdomain (e.g., sub.example.com)
-    """
-    try:
-        # Remove protocol if present
-        if "://" in domain:
-            parsed = urlparse(domain)
-            domain = parsed.hostname or domain
-
-        # Split by dots
-        parts = domain.split(".")
-
-        # Handle common country code TLDs that have 2 parts (e.g., .co.uk, .com.au, .org.uk)
-        common_cc_tlds = [
-            ".co.uk",
-            ".com.au",
-            ".org.uk",
-            ".net.uk",
-            ".gov.uk",
-            ".ac.uk",
-            ".co.nz",
-            ".com.sg",
-            ".co.jp",
-            ".co.kr",
-            ".com.br",
-            ".com.mx",
-        ]
-
-        # Check if the domain ends with a common country code TLD
-        for cc_tld in common_cc_tlds:
-            if domain.endswith(cc_tld):
-                # For country code TLDs, we need exactly 3 parts (e.g., example.co.uk)
-                return len(parts) == 3
-
-        # For regular TLDs, a root domain has 2 parts (e.g., example.com)
-        # A subdomain has 3 or more parts (e.g., sub.example.com, www.sub.example.com)
-        return len(parts) == 2
-    except Exception:
-        # If we can't parse it, assume it's not a root domain
-        return False
-
-
 def is_valid_number(phone: str, region: str = "FR") -> bool:
     """
     Validates a phone number. Raises InvalidPhoneNumberError if invalid.
