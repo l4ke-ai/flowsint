@@ -12,23 +12,6 @@ from flowsint_enrichers import ENRICHER_REGISTRY
 
 HERE = Path(__file__).parent
 
-# Enrichers still without behaviour tests: https://github.com/l4ke-ai/flowsint/issues/25
-# Only remove names from here. A new enricher comes with its tests.
-PENDING = {
-    "cidr_to_ips",
-    "domain_to_asn",
-    "domain_to_subdomains",
-    "ip_to_asn",
-    "ip_to_ports",
-    "n8n_connector",
-    "org_to_asn",
-    "username_to_socials_maigret",
-    "username_to_socials_sherlock",
-    "website_to_crawler",
-    "website_to_links",
-    "website_to_webtrackers",
-}
-
 
 def registered():
     return {e["name"] for e in ENRICHER_REGISTRY.list()}
@@ -44,13 +27,8 @@ def with_tests():
 
 
 def test_every_enricher_has_tests():
-    missing = registered() - with_tests() - PENDING
+    missing = registered() - with_tests()
     assert not missing, f"add tests/enrichers/test_<name>.py for: {sorted(missing)}"
-
-
-def test_pending_list_is_up_to_date():
-    stale = PENDING & with_tests() | PENDING - registered()
-    assert not stale, f"remove from PENDING: {sorted(stale)}"
 
 
 def test_every_enricher_module_is_loaded():
