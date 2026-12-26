@@ -1,14 +1,9 @@
-# Русская версия: собирает frontend из исходников этого форка вместо готового
-# образа ghcr.io/reconurge/flowsint-app (он английский).
-#
-# Запуск:
-#   docker compose -f docker-compose.prod.yml -f docker-compose.ru.yml up -d --build
-#
-# API и celery остаются на готовом образе: переводится только интерфейс,
-# а схемы типов и описания обогатителей локализуются на клиенте.
+# Compatibility override. Production now builds all application services from
+# this fork by default, including the Russian frontend, API and Celery worker.
+# Existing commands using both files continue to work.
 services:
   app:
-    image: flowsint-app-ru:local
+    image: flowsint-app:local
     build:
       context: ./flowsint-app
       dockerfile: Dockerfile

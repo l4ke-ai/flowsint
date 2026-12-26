@@ -1,0 +1,17 @@
+# Connect the passport adapter to a separately deployed RussianDocsOCR service.
+# See docs/ru-passport-enricher.md. This file does not install the OCR service.
+services:
+  api:
+    environment:
+      - RUDOCS_URL=${RUDOCS_URL:-http://rudocs:8002}
+      - RUDOCS_API_KEY=${RUDOCS_API_KEY:-}
+      - RUDOCS_INPUT_DIR=/data/docs
+    volumes:
+      - ./docs-input:/data/docs:ro
+  celery:
+    environment:
+      - RUDOCS_URL=${RUDOCS_URL:-http://rudocs:8002}
+      - RUDOCS_API_KEY=${RUDOCS_API_KEY:-}
+      - RUDOCS_INPUT_DIR=/data/docs
+    volumes:
+      - ./docs-input:/data/docs:ro

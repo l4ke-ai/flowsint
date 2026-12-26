@@ -50,18 +50,15 @@ Flowsint пока находится на ранней стадии разраб
 #### 2. Выполните команду установки
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make prod
 ```
 
-> **Важно про язык интерфейса.** `make prod` скачивает готовые образы с GitHub Container Registry, а они собраны из оригинального репозитория и показывают **английский** интерфейс. Чтобы запустить русский интерфейс из этого форка, соберите frontend из исходников:
->
-> ```bash
-> docker compose -f docker-compose.prod.yml -f docker-compose.ru.yml up -d --build
-> ```
->
-> Файл [`docker-compose.ru.yml`](./docker-compose.ru.yml) заменяет только образ `app`; API, celery и базы остаются на готовых образах. На Windows (cmd/PowerShell) команда та же.
+`make prod` собирает русский интерфейс, API и Celery из исходников этого
+форка. PostgreSQL, Redis и Neo4j используют стандартные образы. Первая сборка
+требует интернета для установки зависимостей. Для обновления после `git pull`
+повторите `make prod`.
 
 ### Windows
 
@@ -75,7 +72,7 @@ Make не нужен. Работает и в **командной строке (
 #### 2. Клонируйте репозиторий и подготовьте файлы окружения
 
 ```bat
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 
 copy .env.example .env
@@ -92,10 +89,10 @@ copy .env flowsint-app\.env
 #### 3. Запустите
 
 ```bat
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Команда скачивает готовые образы с GitHub Container Registry — локальная сборка не нужна.
+Команда собирает `app`, `api` и `celery` из исходников этого форка.
 
 ### Первый вход
 
@@ -109,11 +106,11 @@ docker compose -f docker-compose.prod.yml up -d
 Та же схема работает на сервере без доработок: фронтенд отдаёт интерфейс **и** внутренне проксирует все вызовы API, поэтому клиентам не нужна дополнительная настройка.
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make check-env  # создаёт .env со сгенерированными секретами
 # Отредактируйте .env — см. раздел «Перед открытием доступа из сети» ниже
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 После этого любой пользователь сети сможет открыть Flowsint по адресу `http://<ip-сервера>:5173`.
