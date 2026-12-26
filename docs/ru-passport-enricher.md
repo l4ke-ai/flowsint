@@ -31,20 +31,30 @@ Param `min_confidence` (0–1) is set per run in the UI.
 
 ## Running the service
 
-RussianDocsOCR 4.13.0 does not build from its own Dockerfile (its `.dockerignore`
-omits `ocr_postprocessing/`, and `Pillow==13.0.0` has no wheel for the Python 3.10
-base image). `docker/rudocs/Dockerfile` in the outer repository works around both:
-Python 3.12, upstream pins unchanged, CPU only, no web UI, models (~418 MB)
-downloaded and checksum-verified at build time.
+The OCR service is a separate dependency; `make prod` installs the Flowsint
+adapter but does not install OCR models. Obtain and deploy the service from
+[RussianDocsOCR](https://github.com/protei300/RussianDocsOCR), following that
+project's version-specific setup and security instructions. No files from an
+unpublished outer repository are required by this adapter.
 
-`docker-compose.local.yml` defines the `rudocs` service (`PROCESSING_MODE=memory`, bound to
-`127.0.0.1:8002`) and mounts `docs-input/` read-only at `/data/docs` into api and celery:
+Set `RUDOCS_URL` to a service address reachable from the API/worker containers
+and set `RUDOCS_API_KEY` to the service's key (or use Vault). A host's
+`localhost` is not the containers' `localhost`. For a service container on the
+same `flowsint_network_prod` Docker network with alias `rudocs`, use
+`http://rudocs:8002`. Configure the OCR service with `PROCESSING_MODE=memory`.
+
+Create a local `docs-input/` directory and use the supplied read-only mounts:
 
 ```bash
-export RUDOCS_API_KEY=$(openssl rand -hex 16) RUDOCS_JWT_SECRET=$(openssl rand -hex 16)
-docker compose -f docker-compose.prod.yml -f ../docker-compose.local.yml build rudocs
-docker compose -f docker-compose.prod.yml -f ../docker-compose.local.yml up -d rudocs
+mkdir -p docs-input
+chmod 700 docs-input
+docker compose -f docker-compose.prod.yml -f docker-compose.ocr.yml up -d --build
 ```
+
+The environment variables may be set in the repository's `.env`. With no OCR
+service configured, the rest of Flowsint runs normally; passport recognition
+will report that the service is unavailable. Verify recognition using the
+upstream anonymised sample and the opt-in tests below before using the adapter.
 
 `/health` answers `ok` even when the models failed to load; the real check is a
 `/api/v1/recognize` call (503 "runtime is not ready" means the models are unreadable).

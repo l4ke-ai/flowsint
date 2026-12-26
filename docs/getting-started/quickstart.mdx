@@ -22,20 +22,25 @@ last_updated_at: "2026-05-15"
 Клонируйте репозиторий и выполните команду запуска.
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make prod
 ```
 
 Некоторым обогатителям нужны API-ключи. Подробнее — в [этом разделе](/docs/getting-started/enrichers#api-keys).
 
-Приложение должно автоматически открыться по адресу http://localhost:5173.
+После запуска откройте http://localhost:5173.
 
-> Образы, которые скачивает `make prod`, собраны из оригинального репозитория и показывают английский интерфейс. Русский интерфейс этого форка собирается из исходников:
->
-> ```bash
-> docker compose -f docker-compose.prod.yml -f docker-compose.ru.yml up -d --build
-> ```
+`make prod` собирает русский frontend, API и Celery из исходников этого форка.
+Без Make подготовьте `.env` по README и выполните:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Стандартные образы используются только для PostgreSQL, Redis и Neo4j.
+Паспортный обогатитель входит в API/worker, но для распознавания нужен отдельно
+настроенный OCR-сервис: см. [инструкцию](../../ru-passport-enricher.md).
 
 ### Создайте первое расследование
 
