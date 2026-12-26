@@ -100,3 +100,25 @@ async def test_failure_does_not_log_the_key(enricher, http, log_records, failure
     await run_pipeline(enricher, "example.com")
 
     assert KEY not in str(log_records)
+
+
+@pytest.mark.asyncio
+async def test_shared_owner_is_linked_to_both_domains(
+    enricher, http, graph, monkeypatch
+):
+    pauses = []
+    monkeypatch.setattr("time.sleep", pauses.append)
+    for name in ("example.com", "example.org"):
+        record = {"domain_name": name, "registrant_contact": CONTACT}
+        http.reply(
+            f"{API}?key={KEY}&history={name}",
+            json={"status": 1, "whois_records": [record]},
+        )
+
+    await run_pipeline(enricher, "example.com", "example.org")
+
+    assert {
+        end for start, label, end in graph.edges if label == "IS_REGISTRANT_CONTACT"
+    } == {"example.com", "example.org"}
+    # The API limits the rate of requests.
+    assert pauses == [1]

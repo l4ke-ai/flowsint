@@ -59,7 +59,6 @@ async def test_api_failure_is_logged(enricher, http, log_records):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_each_person_is_linked_only_to_their_own_company(
     enricher, graph, monkeypatch
 ):

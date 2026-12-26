@@ -89,7 +89,6 @@ async def test_connection_error_does_not_log_the_key(enricher, http, log_records
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_subdomains_are_linked_only_to_their_own_website(enricher, http, graph):
     http.reply(f"{API}?key={KEY}&domain={SITE}", json=reply("blog.example.com"))
     http.reply(API, json=reply())

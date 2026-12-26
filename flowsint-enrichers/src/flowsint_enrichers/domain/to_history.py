@@ -41,6 +41,7 @@ class DomainToHistoryEnricher(Enricher):
             vault=vault,
             params=params,
         )
+        self._api_called = False
 
     @classmethod
     def required_params(cls) -> bool:
@@ -78,9 +79,11 @@ class DomainToHistoryEnricher(Enricher):
         self._extracted_organizations = []  # Store extracted organizations for testing
         api_key = self.get_secret("WHOXY_API_KEY", os.getenv("WHOXY_API_KEY"))
 
-        for i, domain in enumerate(data):
-            if i > 0:
+        for domain in data:
+            # scan() is called for each domain, the pause is needed between calls.
+            if self._api_called:
                 time.sleep(1)
+            self._api_called = True
             infos_data = self.__get_infos_from_whoxy(domain.domain, api_key)
             if infos_data and "whois_records" in infos_data:
                 # Process each WHOIS record

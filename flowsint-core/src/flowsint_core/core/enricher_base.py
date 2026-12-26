@@ -115,6 +115,11 @@ class Enricher(ABC):
     InputType = NotImplemented
     OutputType = NotImplemented
 
+    # Inputs are processed one at a time, so that a result cannot be linked to
+    # an input it was not found by. Set to True if scan() needs all of them at
+    # once, for example to send them in one request.
+    takes_all_inputs: bool = False
+
     def __init__(
         self,
         sketch_id: Optional[str] = None,
@@ -432,14 +437,39 @@ class Enricher(ABC):
     ) -> List[Dict[str, Any]]:
         return results
 
+    async def process_inputs(self, inputs: List[Any]) -> List[Dict[str, Any]]:
+        """Run scan() and postprocess(), separately for each input.
+
+        A failed input does not stop the others. The error is raised only if
+        every input has failed.
+        """
+        if self.takes_all_inputs or len(inputs) == 1:
+            return self.postprocess(await self.scan(inputs), inputs)
+
+        results: List[Dict[str, Any]] = []
+        errors: List[Exception] = []
+        for item in inputs:
+            try:
+                results.extend(self.postprocess(await self.scan([item]), [item]))
+            except Exception as e:
+                errors.append(e)
+                Logger.error(
+                    self.sketch_id,
+                    {
+                        "message": f"Enricher {self.name()} failed for {getattr(item, 'nodeLabel', item)}: {e}"
+                    },
+                )
+        if errors and len(errors) == len(inputs):
+            raise errors[-1]
+        return results
+
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         if self.name() != "enricher_orchestrator":
             Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
         try:
             await self.async_init()
             preprocessed = self.preprocess(values)
-            results = await self.scan(preprocessed)
-            processed = self.postprocess(results, preprocessed)
+            processed = await self.process_inputs(preprocessed)
 
             # Flush any pending batch operations
             self._graph_service.flush()
