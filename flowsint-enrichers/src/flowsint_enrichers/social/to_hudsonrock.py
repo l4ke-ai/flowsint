@@ -34,7 +34,8 @@ class HudsonRockToUsername(Enricher):
         for username in data:
             try:
                 api_request = requests.get(
-                    f"https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username?username={username.value}",
+                    "https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username",
+                    params={"username": username.value},
                     timeout=30,
                 )
 

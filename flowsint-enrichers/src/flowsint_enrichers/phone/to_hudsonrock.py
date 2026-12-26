@@ -35,7 +35,8 @@ class HudsonRockToPhone(Enricher):
             phonenum_value = phone_obj.number
             try:
                 api_request = requests.get(
-                    f"https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username?username={phonenum_value}",
+                    "https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username",
+                    params={"username": phonenum_value},
                     timeout=30,
                 )
 
@@ -126,7 +127,7 @@ class HudsonRockToPhone(Enricher):
                         phone_obj, device, "ASSOCIATED_WITH_DEVICE"
                     )
                     self.log_graph_message(
-                        f"(HudsonRockToPhone) {phone_obj.email} -> found device '{device.device_id}'"
+                        f"(HudsonRockToPhone) {phone_obj.number} -> found device '{device.device_id}'"
                     )
 
             except Exception as e:

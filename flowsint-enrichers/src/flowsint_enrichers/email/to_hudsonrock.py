@@ -35,7 +35,8 @@ class HudsonRockToEmail(Enricher):
             email_value = email_obj.email
             try:
                 api_request = requests.get(
-                    f"https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email?email={email_value}",
+                    "https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email",
+                    params={"email": email_value},
                     timeout=30,
                 )
 
