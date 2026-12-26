@@ -28,6 +28,7 @@ class GraphNode(BaseModel):
 
     id: Optional[str]
     nodeLabel: str
+    nodeKey: Optional[str] = None
     nodeType: str
     nodeSize: Optional[int] = None
     nodeColor: Optional[str] = None

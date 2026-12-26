@@ -189,6 +189,7 @@ def entity_to_type(entity: ExtractedEntity, key: str) -> FlowsintType:
 
     provenance = {
         "source": SOURCE,
+        "nodeKey": f"himera:{key}:entity:{entity.entity_id}",
         "himera_report": key,
         "himera_records": entity.record_ids,
         "himera_pages": entity.pages,
