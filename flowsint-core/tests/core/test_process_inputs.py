@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from flowsint_core.core.enricher_base import Enricher
-from flowsint_core.core.logger import Logger
+from flowsint_core.core.logger import LoggerSingleton
 from flowsint_types.domain import Domain
 
 
@@ -49,14 +49,16 @@ class Mirror(Enricher):
 @pytest.fixture
 def log(monkeypatch):
     records: List[tuple[str, str]] = []
-    for level in ("info", "warn", "error", "completed"):
-        monkeypatch.setattr(
-            Logger,
-            level,
-            lambda sketch_id, content, level=level: records.append(
-                (level, content["message"])
-            ),
-        )
+    monkeypatch.setattr(
+        LoggerSingleton,
+        "_log",
+        lambda self, sketch, level, content: records.append(
+            (level.value, content["message"])
+        ),
+    )
+    monkeypatch.setattr(
+        "flowsint_core.tasks.event.emit_status_event_task.apply", lambda **kwargs: None
+    )
     return records
 
 
@@ -71,7 +73,7 @@ async def test_results_are_linked_only_to_their_own_input(log):
 
     assert [r.domain for r in results] == ["www.one.com", "www.two.com"]
     assert enricher.links == [(ONE, "www.one.com"), (TWO, "www.two.com")]
-    assert ("completed", "Enricher mirror finished.") in log
+    assert log[-1] == ("COMPLETED", "Enricher mirror finished.")
 
 
 @pytest.mark.asyncio
@@ -83,9 +85,13 @@ async def test_failed_input_is_logged_and_does_not_stop_the_others(log):
 
     assert [r.domain for r in results] == ["www.two.com"]
     assert enricher.links == [(TWO, "www.two.com")]
-    assert [m for level, m in log if level == "error"] == [
+    assert [m for level, m in log if level == "FAILED"] == [
         "Enricher mirror failed for one.com: no answer for one.com"
     ]
+    assert log[-1] == (
+        "WARNING",
+        "Enricher mirror finished with errors, the result is partial.",
+    )
 
 
 @pytest.mark.asyncio
@@ -96,11 +102,10 @@ async def test_run_fails_if_every_input_has_failed(log, inputs):
 
     assert await enricher.execute(inputs) == []
 
-    assert log[-1] == (
-        "error",
-        f"Enricher mirror errored: no answer for {inputs[-1]}",
-    )
-    assert "completed" not in [level for level, _ in log]
+    assert log[-2:] == [
+        ("FAILED", f"Enricher mirror errored: no answer for {inputs[-1]}"),
+        ("FAILED", "Enricher mirror failed."),
+    ]
 
 
 @pytest.mark.asyncio
@@ -111,3 +116,10 @@ async def test_enricher_can_take_all_inputs_at_once(log):
     await enricher.execute([ONE, TWO])
 
     assert enricher.calls == [[ONE, TWO]]
+
+
+@pytest.mark.asyncio
+async def test_empty_result_is_not_a_failure(log):
+    assert await Mirror().execute([]) == []
+
+    assert log[-1] == ("COMPLETED", "Enricher mirror finished, nothing found.")
