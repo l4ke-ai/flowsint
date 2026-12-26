@@ -129,6 +129,15 @@ docker compose -f docker-compose.prod.yml up -d
 
 В сеть открыт только порт `5173`. PostgreSQL, Redis, Neo4j и API привязаны на сервере к `127.0.0.1` и доступны только через прокси фронтенда.
 
+**Инструменты в Docker (необязательно).** Обогатители `domain_to_dns`, `domain_to_tls`, `cidr_to_ips`, `ip_to_ports`, `tech_detect`, поиск поддоменов через subfinder и все обогатители ASN запускают свои инструменты в контейнерах. Для этого процессу `celery` нужен доступ к сокету Docker, по умолчанию его нет. Чтобы его дать, добавьте в `.env` номер группы сокета и пересоздайте контейнер:
+
+```bash
+echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env
+docker compose -f docker-compose.prod.yml up -d celery
+```
+
+Доступ к сокету равен правам root на хосте. Не включайте его, если к Flowsint есть доступ у людей, которым вы не доверяете.
+
 Чтобы зафиксировать конкретную версию вместо `latest`, задайте `FLOWSINT_VERSION` в `.env` (например, `FLOWSINT_VERSION=1.2.10`).
 
 **HTTPS (рекомендуется за пределами доверенной локальной сети):** поставьте перед портом 5173 любой обратный прокси. Пример с [Caddy](https://caddyserver.com/):

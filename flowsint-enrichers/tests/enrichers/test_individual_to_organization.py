@@ -155,3 +155,16 @@ async def test_company_without_a_name_is_not_a_failure(enricher, http, log_recor
 
     assert await run_pipeline(enricher, "Jeanne Exemple") == []
     assert not failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_director_that_is_a_company_is_not_a_person(enricher, http):
+    found = company("EXEMPLE SAS", ("JEANNE", "EXEMPLE"))
+    found["dirigeants"].append(
+        {"denomination": "AUDIT EXEMPLE", "type_dirigeant": "personne morale"}
+    )
+    http.reply(API, json={"results": [found]})
+
+    [org] = await run_pipeline(enricher, "Jeanne Exemple")
+
+    assert [person.full_name for person in org.dirigeants] == ["JEANNE EXEMPLE"]

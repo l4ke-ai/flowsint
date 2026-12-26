@@ -120,6 +120,10 @@ services:
       ]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    group_add:
+      # Enrichers that run tools in Docker need the group of the socket. The
+      # default is the container's own group, which changes nothing.
+      - "${DOCKER_GID:-1001}"
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-flowsint}:${POSTGRES_PASSWORD:-flowsint}@postgres:5432/${POSTGRES_DB:-flowsint}
       - SSRF_ALLOWED_PRIVATE_HOSTS=${SSRF_ALLOWED_PRIVATE_HOSTS:-}

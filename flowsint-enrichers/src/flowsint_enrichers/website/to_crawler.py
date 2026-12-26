@@ -128,6 +128,7 @@ class WebsiteToCrawler(Enricher):
                             "message": f"No emails or phones found for website {str(website.url)}."
                         },
                     )
+                    continue
                 elif not website_result["emails"]:
                     Logger.info(
                         self.sketch_id,

@@ -131,6 +131,10 @@ class IndividualToOrgEnricher(Enricher):
             # Extract dirigeants and convert to Individual objects
             dirigeants = []
             for dirigeant_data in company.get("dirigeants", []):
+                # A director can be a company: it has no "nom", and as a person
+                # it would be a nameless node shared by all such companies
+                if not dirigeant_data.get("nom"):
+                    continue
                 dirigeant = Individual(
                     first_name=dirigeant_data.get("prenoms", ""),
                     last_name=dirigeant_data.get("nom", ""),
