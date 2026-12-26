@@ -119,7 +119,6 @@ async def test_successful_run_logs_no_failure(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_devices_are_linked_only_to_the_input_they_were_found_by(
     enricher, graph, monkeypatch, values
 ):

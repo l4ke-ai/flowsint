@@ -111,7 +111,6 @@ async def test_records_without_a_name_stay_separate(enricher, http, field, value
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_people_are_linked_only_to_the_input_they_were_found_by(
     enricher, graph, monkeypatch, field, values
 ):
