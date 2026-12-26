@@ -72,6 +72,26 @@ async def test_hidden_registrant_gives_only_the_whois_node(enricher, raw_whois, 
     assert graph.edges == [("example.com", "HAS_WHOIS", "example.com")]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "owner",
+    [
+        "REDACTED FOR PRIVACY",
+        "DATA REDACTED",
+        "Privacy Protect LLC",
+        "Statutory Masking / Anonymised",
+    ],
+)
+async def test_hidden_owner_creates_no_organization(enricher, raw_whois, graph, owner):
+    raw_whois["example.com"] = RAW.replace("Example LLC", owner)
+
+    [record] = await run_pipeline(enricher, "example.com")
+
+    assert record.organization is None
+    assert "Organization" not in {type(node).__name__ for node in graph.nodes}
+    assert ("example.com", "HAS_WHOIS", "example.com") in graph.edges
+
+
 ABUSE = "Registrar Abuse Contact Email: abuse@example.net\n"
 
 
