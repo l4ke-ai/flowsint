@@ -227,6 +227,8 @@ function CollapsibleSection({
   )
 }
 
+const isWebAddress = (value: string) => /^https?:\/\//.test(value) && URL.canParse(value)
+
 function PropertyRow({
   label,
   copyValue,
@@ -603,7 +605,7 @@ const DetailsPanel = memo(() => {
                     )
                   ) : typeof value === 'number' ? (
                     <StatusCodeBadge statusCode={value} />
-                  ) : typeof value === 'string' && value.startsWith('https://') ? (
+                  ) : typeof value === 'string' && isWebAddress(value) ? (
                     <a
                       href={value}
                       target="_blank"

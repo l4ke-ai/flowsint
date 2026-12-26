@@ -2663,5 +2663,12 @@
   "Unexpected error during merging.": "Не удалось объединить узлы.",
   "How many subdomains of each domain to add. Names closest to the domain come first.": "Сколько поддоменов каждого домена добавить. Сначала идут имена, ближайшие к домену.",
   "Name of the relationship from the input to the output, e.g. RESOLVES_TO": "Название связи от входного узла к результату, например RESOLVES_TO",
-  "The blockchain to search. Etherscan serves the chains marked as paid only on a paid plan.": "Сеть для поиска. Сети с пометкой paid Etherscan отдаёт только на платном тарифе."
+  "The blockchain to search. Etherscan serves the chains marked as paid only on a paid plan.": "Сеть для поиска. Сети с пометкой paid Etherscan отдаёт только на платном тарифе.",
+  "search engine": "Поисковик",
+  "search query": "Поисковый запрос",
+  "searched at": "Время поиска",
+  "snippet": "Фрагмент",
+  "published at": "Дата публикации",
+  "publisher": "Издание",
+  "query in text": "Запрос есть в тексте"
 }
