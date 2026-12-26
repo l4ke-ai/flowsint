@@ -12,7 +12,8 @@ connect outside the machine fails. Tests in `integration/` are opt-in.
 ## Testing an enricher
 
 Each registered enricher has `enrichers/test_<enricher name>.py`;
-`test_coverage.py` fails otherwise. Enrichers not covered yet are listed there
+`test_coverage.py` fails otherwise. Near-identical enrichers can share a module
+that lists their names in `COVERS`, as `test_dehashed.py` does. Enrichers not covered yet are listed there
 in `PENDING`: remove the name when adding the tests.
 
 Fixtures from `conftest.py`:
