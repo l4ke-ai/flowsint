@@ -51,18 +51,21 @@ Flowsint пока находится на ранней стадии разраб
 #### 2. Выполните команду установки
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make prod
 ```
 
-> **Важно про язык интерфейса.** `make prod` скачивает готовые образы с GitHub Container Registry, а они собраны из оригинального репозитория и показывают **английский** интерфейс. Чтобы запустить русский интерфейс из этого форка, соберите frontend из исходников:
->
-> ```bash
-> docker compose -f docker-compose.prod.yml -f docker-compose.ru.yml up -d --build
-> ```
->
-> Файл [`docker-compose.ru.yml`](./docker-compose.ru.yml) заменяет только образ `app`; API, celery и базы остаются на готовых образах. На Windows (cmd/PowerShell) команда та же.
+Команда собирает интерфейс, API и celery из кода этого форка. Первая сборка занимает несколько минут, готовые образы исходного проекта не используются: в них английский интерфейс и нет обогатителей форка.
+
+#### Обновление
+
+```bash
+git pull
+make prod
+```
+
+Данные при обновлении сохраняются: они лежат в томах Docker, а не в образах.
 
 ### Windows
 
@@ -76,13 +79,13 @@ Make не нужен. Работает и в **командной строке (
 #### 2. Клонируйте репозиторий и подготовьте файлы окружения
 
 ```bat
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 
 copy .env.example .env
 ```
 
-Open `.env` and fill in `AUTH_SECRET` and `MASTER_VAULT_KEY_V1`. The file gives a command that generates each one. Then copy it:
+Откройте `.env` и заполните `AUTH_SECRET` и `MASTER_VAULT_KEY_V1`: команда для каждого значения указана в самом файле. Затем скопируйте его:
 
 ```bat
 copy .env flowsint-api\.env
@@ -93,10 +96,10 @@ copy .env flowsint-app\.env
 #### 3. Запустите
 
 ```bat
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Команда скачивает готовые образы с GitHub Container Registry — локальная сборка не нужна.
+Команда собирает образы из исходников. Для обновления выполните `git pull` и повторите её.
 
 ### Первый вход
 
@@ -110,11 +113,11 @@ docker compose -f docker-compose.prod.yml up -d
 Та же схема работает на сервере без доработок: фронтенд отдаёт интерфейс **и** внутренне проксирует все вызовы API, поэтому клиентам не нужна дополнительная настройка.
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make check-env  # создаёт .env со сгенерированными секретами
 # Отредактируйте .env — см. раздел «Перед открытием доступа из сети» ниже
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 После этого любой пользователь сети сможет открыть Flowsint по адресу `http://<ip-сервера>:5173`.
@@ -138,7 +141,9 @@ docker compose -f docker-compose.prod.yml up -d celery
 
 Доступ к сокету равен правам root на хосте. Не включайте его, если к Flowsint есть доступ у людей, которым вы не доверяете.
 
-Чтобы зафиксировать конкретную версию вместо `latest`, задайте `FLOWSINT_VERSION` в `.env` (например, `FLOWSINT_VERSION=1.2.10`).
+Чтобы зафиксировать конкретную версию, перейдите на нужный тег или коммит (`git checkout <тег>`) и повторите сборку.
+
+**Распознавание паспортов РФ (необязательно).** Обогатителю `file_to_ru_passport` нужен локальный сервис OCR, он запускается отдельно: [docs/ru-passport-enricher.md](./docs/ru-passport-enricher.md).
 
 **HTTPS (рекомендуется за пределами доверенной локальной сети):** поставьте перед портом 5173 любой обратный прокси. Пример с [Caddy](https://caddyserver.com/):
 
@@ -352,8 +357,7 @@ extra_hosts:
 
 Если `LLM_MODEL` не задан, чат не включается, а в логе появляется предупреждение.
 
-Для проверки изменений запустите dev-стек из исходников. Готовые production-образы
-должны быть пересобраны с поддержкой нового провайдера. Ключ OpenRouter и запись
+Для проверки изменений запустите dev-стек из исходников. Ключ OpenRouter и запись
 в Vault для Ollama не требуются. Автоматического переключения в облако нет.
 Эта настройка относится к общему LLM-слою, а не к отдельному импортёру Himera.
 
