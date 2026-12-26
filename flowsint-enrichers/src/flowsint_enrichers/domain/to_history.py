@@ -312,11 +312,12 @@ class DomainToHistoryEnricher(Enricher):
                 self.create_node(domain_obj)
 
                 # Create relationship between original domain and found domain
-                original_domain_obj = Domain(domain=original_domain_name)
-                domain_obj_rel = Domain(domain=domain_name)
-                self.create_relationship(
-                    original_domain_obj, domain_obj_rel, "HAS_RELATED_DOMAIN"
-                )
+                if domain_name != original_domain_name:
+                    original_domain_obj = Domain(domain=original_domain_name)
+                    domain_obj_rel = Domain(domain=domain_name)
+                    self.create_relationship(
+                        original_domain_obj, domain_obj_rel, "HAS_RELATED_DOMAIN"
+                    )
 
             # Create individual node if not already processed
             individual_id = (

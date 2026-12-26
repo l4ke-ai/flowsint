@@ -423,19 +423,10 @@ class OrgToDomainsEnricher(Enricher):
         # Track processed input organizations to ensure they're created
         processed_input_orgs: Set[str] = set()
 
-        # Process extracted individuals (already filtered and extracted during scan)
-        for individual_info in self._extracted_individuals:
-            individual = individual_info["individual"]
-            contact_type = individual_info["contact_type"]
-            domain_name = individual_info["domain_name"]
-            org_name = individual_info["org_name"]
-
-            Logger.info(
-                self.sketch_id,
-                {
-                    "message": f"[WHOXY] Processing individual: {individual.full_name} ({contact_type}) for {domain_name}"
-                },
-            )
+        # Every found domain is linked, even if all of its contacts are hidden
+        for extracted_info in self._extracted_data:
+            org_name = extracted_info["org"].name
+            domain_name = extracted_info["domain"].domain
 
             # Create organization node if not already processed
             if org_name not in processed_input_orgs:
@@ -464,6 +455,19 @@ class OrgToDomainsEnricher(Enricher):
                     org_obj_domain, domain_obj_org, "HAS_REGISTERED_DOMAIN"
                 )
 
+        # Process extracted individuals (already filtered and extracted during scan)
+        for individual_info in self._extracted_individuals:
+            individual = individual_info["individual"]
+            contact_type = individual_info["contact_type"]
+            domain_name = individual_info["domain_name"]
+
+            Logger.info(
+                self.sketch_id,
+                {
+                    "message": f"[WHOXY] Processing individual: {individual.full_name} ({contact_type}) for {domain_name}"
+                },
+            )
+
             # Create individual node if not already processed
             individual_id = (
                 f"{individual.first_name}_{individual.last_name}_{individual.full_name}"
@@ -477,10 +481,6 @@ class OrgToDomainsEnricher(Enricher):
                     },
                 )
                 self.create_node(individual)
-
-                # Create relationship between individual and organization
-                org_obj_ind = Organization(name=org_name)
-                self.create_relationship(individual, org_obj_ind, "WORKS_FOR")
 
             # The node is created once, but the contact is linked to every domain
             domain_obj_ind = Domain(domain=domain_name)
@@ -549,7 +549,6 @@ class OrgToDomainsEnricher(Enricher):
             organization = organization_info["organization"]
             contact_type = organization_info["contact_type"]
             domain_name = organization_info["domain_name"]
-            org_name = organization_info["org_name"]
 
             Logger.info(
                 self.sketch_id,
@@ -557,33 +556,6 @@ class OrgToDomainsEnricher(Enricher):
                     "message": f"[WHOXY] Processing organization: {organization.name} ({contact_type}) for {domain_name}"
                 },
             )
-
-            # Create input organization node if not already processed
-            if org_name not in processed_input_orgs:
-                processed_input_orgs.add(org_name)
-                Logger.info(
-                    self.sketch_id,
-                    {"message": f"[WHOXY] Creating organization node: {org_name}"},
-                )
-                org_obj = Organization(name=org_name)
-                self.create_node(org_obj)
-
-            # Create domain node if not already processed
-            if domain_name not in processed_domains:
-                processed_domains.add(domain_name)
-                Logger.info(
-                    self.sketch_id,
-                    {"message": f"[WHOXY] Creating domain node: {domain_name}"},
-                )
-                domain_obj = Domain(domain=domain_name)
-                self.create_node(domain_obj)
-
-                # Create relationship between input organization and domain
-                org_obj_domain2 = Organization(name=org_name)
-                domain_obj_org2 = Domain(domain=domain_name)
-                self.create_relationship(
-                    org_obj_domain2, domain_obj_org2, "HAS_REGISTERED_DOMAIN"
-                )
 
             # Create extracted organization node if not already processed
             if organization.name not in processed_organizations:

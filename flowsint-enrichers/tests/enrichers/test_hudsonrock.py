@@ -1,6 +1,6 @@
 """The three HudsonRock enrichers differ only in the input type and the URL."""
 
-import json
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 import requests
@@ -104,13 +104,7 @@ async def test_timeout_is_logged_as_a_failure(enricher, http, log_records, value
 
 
 @pytest.mark.asyncio
-async def test_successful_run_logs_no_failure(
-    request, enricher, http, log_records, values
-):
-    if "phone_to" in request.node.callspec.id:
-        request.applymarker(
-            pytest.mark.xfail(strict=True, reason="#34: reads phone_obj.email")
-        )
+async def test_successful_run_logs_no_failure(enricher, http, log_records, values):
     http.reply(API, json=reply(stealer("PC-1")))
 
     await run_pipeline(enricher, values[0])
@@ -120,19 +114,30 @@ async def test_successful_run_logs_no_failure(
 
 @pytest.mark.asyncio
 async def test_devices_are_linked_only_to_the_input_they_were_found_by(
-    enricher, graph, monkeypatch, values
+    enricher, http, graph, cls, values
 ):
     first, second = values
-
-    def get(url, **kwargs):
-        response = requests.Response()
-        response.status_code = 200
-        found = [stealer("PC-1")] if url.endswith(f"={second}") else []
-        response._content = json.dumps(reply(*found)).encode()
-        return response
-
-    monkeypatch.setattr("requests.get", get)
+    field = "email" if cls is HudsonRockToEmail else "username"
+    url = f"{API}search-by-{field}?{field}="
+    http.reply(url + quote(first, safe=""), json=reply())
+    http.reply(url + quote(second, safe=""), json=reply(stealer("PC-1")))
 
     [device] = await run_pipeline(enricher, first, second)
 
     assert graph.edges == [(second, "ASSOCIATED_WITH_DEVICE", device.device_id)]
+
+
+@pytest.mark.asyncio
+async def test_value_is_encoded_in_the_query(enricher, http, cls, values):
+    value = {
+        HudsonRockToEmail: "ann+shop@example.com",
+        HudsonRockToPhone: values[0],
+        HudsonRockToUsername: "ann&page=2",
+    }[cls]
+    http.reply(API, json=reply())
+
+    await run_pipeline(enricher, value)
+
+    [request] = http.requests
+    [sent] = parse_qs(urlsplit(request.url).query).values()
+    assert sent == [value]

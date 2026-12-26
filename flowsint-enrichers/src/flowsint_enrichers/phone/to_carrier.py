@@ -66,7 +66,8 @@ class PhoneToCarrier(Enricher):
             phonenum_value = phone_obj.number
             try:
                 api_request = requests.get(
-                    f"https://api.veriphone.io/v2/verify?key={api_key}&phone={phonenum_value}",
+                    "https://api.veriphone.io/v2/verify",
+                    params={"key": api_key, "phone": phonenum_value},
                     timeout=30,
                 )
 
