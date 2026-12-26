@@ -27,6 +27,36 @@ class LoggerProtocol(Protocol):
         ...
 
 
+def merged_attributes(
+    target: Dict[str, Any], others: List[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """Data of a stored node completed with the attributes of others.
+
+    The dialog of the interface shows the same result, see mergeProperties there.
+    """
+    result = _by_attribute(target)
+    for other in map(_by_attribute, others):
+        for name, theirs in other.items():
+            if not name.startswith(("nodeProperties.", "nodeMetadata.")):
+                continue
+            own = result.get(name, {})
+            if all(value in (None, "", []) for value in own.values()):
+                result[name] = theirs
+            elif isinstance(own.get(name), list) and isinstance(theirs.get(name), list):
+                extra = [item for item in theirs[name] if item not in own[name]]
+                result[name] = {name: own[name] + extra}
+    return {key: value for values in result.values() for key, value in values.items()}
+
+
+def _by_attribute(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    # A nested attribute is stored as "nodeProperties.address.city" and belongs
+    # to one node as a whole: a city of one and a street of another are no address
+    result: Dict[str, Dict[str, Any]] = {}
+    for key, value in data.items():
+        result.setdefault(".".join(key.split(".")[:2]), {})[key] = value
+    return result
+
+
 class GraphService:
     """
     High-level service for graph operations.
@@ -332,19 +362,59 @@ class GraphService:
             sketch_id=self._sketch_id,
         )
 
-    def merge_nodes(
-        self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: str | None = None,
-    ) -> str | None:
-        """Merge multiple nodes into one, transferring all relationships."""
-        return self._repository.merge_nodes(
-            old_node_ids=old_node_ids,
-            new_node_data=new_node_data,
-            new_node_id=new_node_id,
+    def merge_nodes(self, node_ids: List[str], target_id: str) -> str | None:
+        """Merge nodes of one type into the target, with all their relationships.
+
+        The target keeps its own values. It takes from the others, in the given
+        order, the attributes it does not have, and the items missing in its lists.
+        """
+        merged_ids = [id for id in dict.fromkeys(node_ids) if id != target_id]
+        if target_id not in node_ids or not merged_ids:
+            raise ValueError("Merging needs the node to keep and at least one more")
+        self._add_missing_keys()
+        found = {
+            node["id"]: node["data"]
+            for node in self._repository.get_nodes_by_ids(
+                [target_id, *merged_ids], self._sketch_id
+            )
+        }
+        if len(found) != len(merged_ids) + 1:
+            raise ValueError("Some of the nodes are not in the sketch")
+        if len({data.get("nodeType") for data in found.values()}) > 1:
+            raise ValueError("Cannot merge entities of different types")
+
+        before = found[target_id]
+        others = [found[id] for id in merged_ids]
+        after = merged_attributes(before, others)
+        key = self._key_after_merge(before, after, others)
+        merged = self._repository.merge_nodes(
+            merged_ids=merged_ids,
+            target_id=target_id,
+            properties={
+                name: after.get(name)
+                for name in {*before, *after}
+                if after.get(name) != before.get(name)
+            },
             sketch_id=self._sketch_id,
         )
+        if merged and key:
+            self._repository.set_node_keys({target_id: key}, self._sketch_id)
+        return merged
+
+    def _key_after_merge(
+        self, before: Dict[str, Any], after: Dict[str, Any], others: List[Dict]
+    ) -> Optional[str]:
+        """The new key of a node that took data of others, None if it stays."""
+        own = before.get("nodeKey")
+        nameless = not own or own.startswith(NEW_KEY)
+        if not nameless and own != self._key_of(before):
+            return None  # given from outside, for example by an import
+        key = self._key_of(after)
+        if not key and nameless:
+            # Then enrichers that found one of the others find this node
+            keys = [str(other.get("nodeKey") or NEW_KEY) for other in others]
+            key = next((key for key in keys if not key.startswith(NEW_KEY)), None)
+        return key if key != own else None
 
     def batch_create_nodes(self, nodes: List[GraphDict]) -> Dict[str, Any]:
         """Create multiple nodes in a single batch transaction."""

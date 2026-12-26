@@ -672,46 +672,10 @@ class TestGetNodesByIds:
 
 
 class TestMergeNodes:
-    def test_merge_nodes_create_new_node(self):
-        mock_connection = MagicMock()
-        mock_connection.query.side_effect = [
-            [{"newElementId": "new-elem-1"}],  # Create query
-            None,  # Copy relationships
-            None,  # Delete old nodes
-        ]
-        repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
-
-        result = repo.merge_nodes(
-            old_node_ids=["old-1", "old-2"],
-            new_node_data={"type": "domain"},
-            new_node_id=None,
-            sketch_id="sketch-1",
-        )
-
-        assert result == "new-elem-1"
-
-    def test_merge_nodes_reuse_existing_node(self):
-        mock_connection = MagicMock()
-        mock_connection.query.side_effect = [
-            [{"newElementId": "old-1"}],  # Update existing
-            None,  # Copy relationships
-            None,  # Delete old nodes
-        ]
-        repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
-
-        result = repo.merge_nodes(
-            old_node_ids=["old-1", "old-2"],
-            new_node_data={"type": "domain"},
-            new_node_id="old-1",  # Reusing old-1
-            sketch_id="sketch-1",
-        )
-
-        assert result == "old-1"
-
     def test_merge_nodes_no_connection(self):
         repo = repo_without_connection()
 
-        result = repo.merge_nodes(["old-1"], {}, None, "sketch-1")
+        result = repo.merge_nodes(["old-1"], "new", {}, "sketch-1")
 
         assert result is None
 
@@ -719,7 +683,7 @@ class TestMergeNodes:
         mock_connection = MagicMock()
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
-        result = repo.merge_nodes([], {}, None, "sketch-1")
+        result = repo.merge_nodes([], "new", {}, "sketch-1")
 
         assert result is None
 

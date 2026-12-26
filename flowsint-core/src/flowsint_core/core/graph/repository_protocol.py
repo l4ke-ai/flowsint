@@ -98,12 +98,12 @@ class GraphRepositoryProtocol(Protocol):
     # Merge operations
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
-        """Merge multiple nodes into one. Returns new element ID."""
+        """Move relationships to the target and delete the merged nodes."""
         ...
 
     # Batch operations

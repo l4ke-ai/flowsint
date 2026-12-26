@@ -38,7 +38,6 @@ WRITES = {
     "create_relationship_by_element_id": lambda r: r.create_relationship_by_element_id(
         "1", "2", HOSTILE, "s1"
     ),
-    "merge_nodes": lambda r: r.merge_nodes(["1", "2"], {"type": HOSTILE}, None, "s1"),
 }
 
 
