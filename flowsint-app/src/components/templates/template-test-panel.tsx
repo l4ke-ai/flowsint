@@ -12,7 +12,7 @@ import type { TemplateData } from './template-schema'
 import { t } from '@/i18n'
 export interface TestResult {
   success: boolean
-  data?: unknown
+  data?: { raw_results?: unknown; results?: unknown }
   error?: string
   duration?: number
   url?: string

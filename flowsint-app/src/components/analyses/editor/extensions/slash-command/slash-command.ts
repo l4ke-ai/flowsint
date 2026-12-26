@@ -71,13 +71,6 @@ const slashCommandItems: SlashCommandItem[] = [
     command: (editor) => editor.chain().focus().toggleOrderedList().run()
   },
   {
-    title: t('Task List'),
-    description: t('Create a task checklist'),
-    category: 'Lists',
-    icon: 'ListTodo',
-    command: (editor) => editor.chain().focus().toggleTaskList().run()
-  },
-  {
     title: t('Blockquote'),
     description: t('Add a quote block'),
     category: 'Blocks',

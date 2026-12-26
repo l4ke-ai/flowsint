@@ -34,7 +34,7 @@ export function useCreateOnPaste(sketchId: string) {
 
         await createNode(nodeWithTempId, sketchId, addNode, replaceNode)
       } catch (e) {
-        toast.error(e.message)
+        toast.error(e instanceof Error ? e.message : String(e))
       }
     },
     [sketchId, addNode, replaceNode]
@@ -64,7 +64,7 @@ export function useCreateOnPaste(sketchId: string) {
         }
         await createNode(nodeWithTempId, sketchId, addNode, replaceNode)
       } catch (e) {
-        toast.error(e.message)
+        toast.error(e instanceof Error ? e.message : String(e))
       }
     },
     [sketchId, addNode, replaceNode]

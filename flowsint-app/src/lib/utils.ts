@@ -289,22 +289,6 @@ export function capitalizeFirstLetter(string: string) {
   return string.charAt(0).toUpperCase() + string.slice(1)
 }
 
-export const getAllNodeTypes = (actionItems: any[]) => {
-  const types: string[] = []
-  actionItems.forEach((item) => {
-    if (item.children) {
-      item.children.forEach((child: GraphNode) => {
-        if (child.data.type && !types.includes(child.data.type)) {
-          types.push(child.data.type)
-        }
-      })
-    } else if (item.type && !types.includes(item.type)) {
-      types.push(item.type)
-    }
-  })
-  return types.sort()
-}
-
 export const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
 
 interface Dictionary {

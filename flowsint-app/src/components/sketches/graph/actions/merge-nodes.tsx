@@ -54,12 +54,10 @@ export function MergeDialog() {
     if (!selectedNodes.every((n) => n.nodeType === selectedNodes[0].nodeType))
       return toast.error(t('Cannot merge entities of different types.'))
     const entitiesToMerge = selectedNodes.map((node) => node.id)
-    // Extract only id and data to avoid circular references from neighbors/links
     const body = JSON.stringify({
       oldNodes: entitiesToMerge,
       newNode: {
-        id: preview.id,
-        data: preview.data
+        id: preview.id
       }
     })
     return toast.promise(
