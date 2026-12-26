@@ -49,11 +49,12 @@ async def test_company_without_details_or_name(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-async def test_no_match_is_an_empty_result(enricher, http, graph):
+async def test_no_match_is_an_empty_result(enricher, http, graph, log_records):
     http.reply(API, json={"results": []})
 
     assert await run_pipeline(enricher, "Exemple") == []
     assert graph.nodes == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio

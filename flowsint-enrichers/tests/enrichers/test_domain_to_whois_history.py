@@ -73,11 +73,12 @@ async def test_hidden_owner_creates_no_organization(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-async def test_no_records_is_an_empty_result(enricher, http, graph):
+async def test_no_records_is_an_empty_result(enricher, http, graph, log_records):
     http.reply(API, json={"recordsCount": 0, "records": []})
 
     assert await run_pipeline(enricher, "example.com") == []
     assert graph.nodes == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio
@@ -122,3 +123,11 @@ async def test_repeated_contact_keeps_all_of_its_links(enricher, http, graph):
     labels = [node.nodeLabel for node in graph.nodes]
     for label in ("Ann Lee", "Example LLC", "ann@example.net"):
         assert labels.count(label) == 1
+
+
+@pytest.mark.asyncio
+async def test_refusal_with_status_200_is_logged(enricher, http, log_records):
+    http.reply(API, json={"code": 403, "messages": "Out of credits"})
+
+    assert await run_pipeline(enricher, "example.com") == []
+    assert any("Out of credits" in message for message in failures(log_records))

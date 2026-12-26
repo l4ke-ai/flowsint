@@ -209,3 +209,14 @@ async def test_shared_domain_is_linked_to_both_inputs(
     await run_pipeline(enricher, *map(make_input, values))
 
     assert [linked_domains(graph, value) for value in values] == [["example.com"]] * 2
+
+
+@pytest.mark.asyncio
+async def test_nothing_found_is_not_a_failure(
+    enricher, http, graph, log_records, field, make_input, values
+):
+    http.reply(API, json={"status": 1, "total_results": 0})
+
+    assert await run_pipeline(enricher, make_input(values[0])) == []
+    assert graph.nodes == []
+    assert not failures(log_records)

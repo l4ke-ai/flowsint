@@ -33,9 +33,8 @@ class WhoisXmlTool(Tool):
             )
             resp.raise_for_status()
             data = resp.json()
-            records_count = data.get("recordsCount", 0)
-            if records_count == 0:
-                raise ValueError("No WHOIS history records found.")
+            if "records" not in data:
+                raise ValueError(f"Unexpected answer: {data.get('messages')}")
             return data
         except requests.exceptions.RequestException as e:
             raise RuntimeError(f"WhoisXML API request failed: {str(e)}")

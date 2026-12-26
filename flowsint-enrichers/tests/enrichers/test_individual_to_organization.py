@@ -56,11 +56,12 @@ async def test_single_word_is_not_searched(enricher, http, log_records):
 
 
 @pytest.mark.asyncio
-async def test_no_match_is_an_empty_result(enricher, http, graph):
+async def test_no_match_is_an_empty_result(enricher, http, graph, log_records):
     http.reply(API, json={"results": []})
 
     assert await run_pipeline(enricher, "Jeanne Exemple") == []
     assert graph.edges == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio

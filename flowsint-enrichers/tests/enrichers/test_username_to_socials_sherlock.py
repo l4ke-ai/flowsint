@@ -21,7 +21,8 @@ def sherlock(monkeypatch):
         if isinstance(report, str):
             Path(output).write_text(report)
         code = report if isinstance(report, int) else 0
-        return subprocess.CompletedProcess(command, code, "", "sherlock stderr")
+        stdout = "progress\nsherlock stdout" if code else ""
+        return subprocess.CompletedProcess(command, code, stdout, "sherlock stderr")
 
     monkeypatch.setattr("subprocess.run", run)
     return reports
@@ -67,7 +68,7 @@ async def test_no_accounts_is_an_empty_result(enricher, sherlock, graph, log_rec
 @pytest.mark.parametrize(
     "outcome, message",
     [
-        (1, "sherlock stderr"),
+        (1, "sherlock stdout sherlock stderr"),
         (0, "did not produce"),
         (subprocess.TimeoutExpired("sherlock", 100), "timed out"),
         (FileNotFoundError("sherlock"), "Unexpected error"),

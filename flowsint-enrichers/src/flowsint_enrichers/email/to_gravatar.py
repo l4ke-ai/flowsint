@@ -43,16 +43,19 @@ class EmailToGravatarEnricher(Enricher):
                 email_hash = hashlib.md5(email.email.lower().encode()).hexdigest()
                 # Query Gravatar API
                 gravatar_url = f"https://www.gravatar.com/avatar/{email_hash}?d=404"
-                Logger.warn(
+                Logger.info(
                     self.sketch_id,
                     {"message": f"email url: {gravatar_url}"},
                 )
                 response = requests.head(gravatar_url, timeout=10)
+                # 404 is the answer for "no avatar"
+                if response.status_code != 404:
+                    response.raise_for_status()
 
                 if response.status_code == 200:
                     # Gravatar found, get profile info
                     profile_url = f"https://www.gravatar.com/{email_hash}.json"
-                    Logger.warn(
+                    Logger.info(
                         self.sketch_id,
                         {"message": f"Gravatar url: {profile_url}"},
                     )

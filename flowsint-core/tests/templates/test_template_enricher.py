@@ -661,6 +661,45 @@ class TestTemplateEnricherErrorHandling:
         assert len(results) == 1
 
 
+class TestTemplateEnricherLogs:
+    """A failure must not look like an ordinary message in the scan log."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "reply, level",
+        [
+            ({"status_code": 403}, "error"),
+            ({"status_code": 404}, "warn"),
+            ({"text": "not json"}, "error"),
+        ],
+    )
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_level(self, logger, httpx_mock, reply, level):
+        from flowsint_types import Ip
+
+        httpx_mock.add_response(**reply)
+        enricher = TemplateEnricher(template=create_test_template(), sketch_id="test")
+
+        assert await enricher.scan([Ip(address="8.8.8.8")]) == []
+
+        assert getattr(logger, level).call_count == 1
+        other = {"error", "warn"} - {level}
+        assert not getattr(logger, other.pop()).called
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_timeout_is_an_error(self, logger, httpx_mock):
+        from flowsint_types import Ip
+
+        httpx_mock.add_exception(httpx.TimeoutException("timeout"))
+        template = create_test_template(retry=TemplateRetryConfig(max_retries=0))
+        enricher = TemplateEnricher(template=template, sketch_id="test")
+
+        await enricher.scan([Ip(address="8.8.8.8")])
+
+        assert logger.error.call_count == 1
+
+
 class TestTemplateEnricherFromYaml:
     """Tests loading enrichers from YAML files."""
 

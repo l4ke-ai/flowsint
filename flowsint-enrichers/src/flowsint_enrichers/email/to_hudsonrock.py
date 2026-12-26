@@ -53,7 +53,7 @@ class HudsonRockToEmail(Enricher):
                     response_json = api_request.json()
                 except Exception:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(HudsonRockToEmail) Failed to parse JSON for {email_value}: {api_request.text}"
                         },
@@ -61,7 +61,7 @@ class HudsonRockToEmail(Enricher):
                     continue
 
                 if response_json["total_user_services"] == 0:
-                    Logger.error(
+                    Logger.info(
                         self.sketch_id,
                         {
                             "message": f"(HudsonRockToEmail) did not find anything for the email: '{email_value}'."

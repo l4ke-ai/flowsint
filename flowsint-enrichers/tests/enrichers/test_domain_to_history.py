@@ -160,3 +160,11 @@ async def test_every_role_and_shared_detail_of_a_contact_is_linked(
     phones = {start for start, label, _ in graph.edges if label == "HAS_PHONE"}
     assert phones == {"Ann Lee", "Dana Fox"}
     assert [n.nodeLabel for n in graph.nodes].count("Ann Lee") == 1
+
+
+@pytest.mark.asyncio
+async def test_nothing_found_is_not_a_failure(enricher, http, log_records):
+    http.reply(API, json={"status": 1, "total_results": 0, "whois_records": []})
+
+    assert await run_pipeline(enricher, "example.com") == []
+    assert not failures(log_records)

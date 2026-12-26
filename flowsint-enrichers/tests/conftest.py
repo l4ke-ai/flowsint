@@ -42,13 +42,19 @@ def log_records(monkeypatch):
     whatever PostgreSQL and Redis the environment points at.
     """
     records = []
+    lost = []  # Without a sketch id the user never sees the message
+
+    def record(self, log_id, sketch_id, level, content):
+        # domain_to_tls logs a bare string.
+        message = content["message"] if isinstance(content, dict) else content
+        records.append((level.value, message))
+        if sketch_id == "None":
+            lost.append(message)
+
     logger = "flowsint_core.core.logger.LoggerSingleton."
     monkeypatch.setattr(
         logger + "_emit_event",
-        lambda self, log_id, sketch_id, level, content: records.append(
-            # domain_to_tls logs a bare string.
-            (level.value, content["message"] if isinstance(content, dict) else content)
-        ),
+        record,
     )
     monkeypatch.setattr(logger + "_flush_batch", lambda self, force=False: None)
     monkeypatch.setattr(
@@ -58,6 +64,7 @@ def log_records(monkeypatch):
     yield records
     # Otherwise the batch worker sends them to PostgreSQL after the test.
     LoggerSingleton()._log_queue.queue.clear()
+    assert not lost
 
 
 @pytest.fixture(autouse=True)
