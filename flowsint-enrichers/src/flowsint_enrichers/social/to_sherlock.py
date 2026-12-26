@@ -1,5 +1,6 @@
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import List
 
 from flowsint_core.core.enricher_base import Enricher
@@ -33,41 +34,44 @@ class SherlockEnricher(Enricher):
         results: List[OutputType] = []
 
         for username in data:
-            output_file = Path(f"/tmp/sherlock_{username.value}.txt")
             try:
-                # Running the Sherlock command to perform the scan
-                result = subprocess.run(
-                    ["sherlock", username.value, "-o", str(output_file)],
-                    capture_output=True,
-                    text=True,
-                    timeout=100,
-                )
-
-                if result.returncode != 0:
-                    Logger.error(
-                        self.sketch_id,
-                        {
-                            "message": f"Sherlock failed for {username.value}: {result.stderr.strip()}"
-                        },
+                # A directory of this run only: simultaneous runs must not share
+                # a report.
+                with TemporaryDirectory(prefix="sherlock_") as directory:
+                    output_file = Path(directory) / "report.txt"
+                    # Running the Sherlock command to perform the scan
+                    result = subprocess.run(
+                        ["sherlock", username.value, "-o", str(output_file)],
+                        capture_output=True,
+                        text=True,
+                        timeout=100,
                     )
-                    continue
 
-                if not output_file.exists():
-                    Logger.error(
-                        self.sketch_id,
-                        {
-                            "message": f"Sherlock did not produce any output file for {username.value}."
-                        },
-                    )
-                    continue
+                    if result.returncode != 0:
+                        Logger.error(
+                            self.sketch_id,
+                            {
+                                "message": f"Sherlock failed for {username.value}: {result.stderr.strip()}"
+                            },
+                        )
+                        continue
 
-                found_accounts = {}
-                with open(output_file, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and line.startswith("http"):
-                            platform = line.split("/")[2]  # Example: twitter.com
-                            found_accounts[platform] = line
+                    if not output_file.exists():
+                        Logger.error(
+                            self.sketch_id,
+                            {
+                                "message": f"Sherlock did not produce any output file for {username.value}."
+                            },
+                        )
+                        continue
+
+                    found_accounts = {}
+                    with open(output_file, "r", encoding="utf-8") as f:
+                        for line in f:
+                            line = line.strip()
+                            if line and line.startswith("http"):
+                                platform = line.split("/")[2]  # Example: twitter.com
+                                found_accounts[platform] = line
 
                 # Create Social objects for each found account
                 for platform, url in found_accounts.items():
