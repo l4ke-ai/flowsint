@@ -13,8 +13,12 @@ def sherlock(monkeypatch):
     reports: dict[str, object] = {}
 
     def run(command, **kwargs):
-        program, username, option, output = command
-        assert (program, option) == ("sherlock", "-o")
+        program, username, *options, output = command
+        # The site list Sherlock downloads by default crashes this version
+        assert (program, options) == (
+            "sherlock",
+            ["--local", "--timeout", "10", "-o"],
+        )
         report = reports[username]
         if isinstance(report, Exception):
             raise report

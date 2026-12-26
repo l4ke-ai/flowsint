@@ -1,6 +1,7 @@
 import pytest
 
 from flowsint_enrichers.organization.to_infos import OrgToInfosEnricher
+from flowsint_types.individual import Individual
 from tests.fakes import failures, run_pipeline
 
 API = "https://recherche-entreprises.api.gouv.fr/search"
@@ -65,3 +66,17 @@ async def test_api_failure_is_logged(enricher, http, log_records, reply):
 
     assert await run_pipeline(enricher, "Exemple") == []
     assert failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_director_that_is_a_company_is_not_a_nameless_person(
+    enricher, http, graph
+):
+    auditor = {"denomination": "AUDIT EXEMPLE", "type_dirigeant": "personne morale"}
+    company = {**COMPANY, "dirigeants": [auditor, *COMPANY["dirigeants"]]}
+    http.reply(API, json={"results": [company]})
+
+    await run_pipeline(enricher, "Exemple")
+
+    people = [node.nodeLabel for node in graph.nodes if isinstance(node, Individual)]
+    assert people == ["JEANNE EXEMPLE"]

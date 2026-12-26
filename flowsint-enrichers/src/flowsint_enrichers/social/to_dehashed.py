@@ -134,7 +134,9 @@ class UsernameToDehashed(Enricher):
                 if api_balance:
                     Logger.info(
                         self.sketch_id,
-                        f"(UsernameToDehashed) Your remaining API balance is {api_balance}.",
+                        {
+                            "message": f"(UsernameToDehashed) Your remaining API balance is {api_balance}."
+                        },
                     )
 
                 for entry in dehashed_entries:

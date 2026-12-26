@@ -134,7 +134,9 @@ class IpToIntelligence(Enricher):
                 if api_balance:
                     Logger.info(
                         self.sketch_id,
-                        f"(EmailToDehashed) Your remaining API balance is {api_balance}.",
+                        {
+                            "message": f"(IpToIntelligence) Your remaining API balance is {api_balance}."
+                        },
                     )
 
                 response_json.get("took")

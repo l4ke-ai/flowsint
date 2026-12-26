@@ -45,8 +45,8 @@ def log_records(monkeypatch):
     lost = []  # Without a sketch id the user never sees the message
 
     def record(self, log_id, sketch_id, level, content):
-        # domain_to_tls logs a bare string.
-        message = content["message"] if isinstance(content, dict) else content
+        # A bare string would be lost: an event must be a dict.
+        message = content["message"]
         records.append((level.value, message))
         if sketch_id == "None":
             lost.append(message)

@@ -134,7 +134,9 @@ class DomainToDehashed(Enricher):
                 if api_balance:
                     Logger.info(
                         self.sketch_id,
-                        f"(DomainToDehashed) Your remaining API balance is {api_balance}.",
+                        {
+                            "message": f"(DomainToDehashed) Your remaining API balance is {api_balance}."
+                        },
                     )
 
                 for entry in dehashed_entries:
