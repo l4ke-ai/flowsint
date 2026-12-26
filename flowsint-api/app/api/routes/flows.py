@@ -246,6 +246,7 @@ async def launch_flow(
                 str(current_user.id),
                 flow.name,
             ],
+            kwargs={"node_ids": payload.node_ids},
         )
         return {"id": task.id}
 

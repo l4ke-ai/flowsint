@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from flowsint_core.core.services import (
     PermissionDeniedError,
     create_enricher_service,
     create_enricher_template_service,
+    create_next_step_service,
 )
 from flowsint_core.core.services.type_registry_service import (
     create_type_registry_service,
@@ -31,6 +33,27 @@ class launchEnricherPayload(BaseModel):
     # enricher, so constraining the shape here would only reject values the
     # enricher would have accepted.
     params: Optional[Dict[str, Any]] = None
+
+
+class NextStepsPayload(BaseModel):
+    node_id: str
+    sketch_id: str
+
+
+class NextStep(BaseModel):
+    name: str
+    # The model gives it, the rules do not
+    reason: Optional[str]
+    missing_keys: List[str]
+    runs: int
+    found: int
+    failed_here: bool
+
+
+class NextSteps(BaseModel):
+    source: Literal["ai", "rules"]
+    ai_error: Optional[Literal["not_configured", "failed"]]
+    steps: List[NextStep]
 
 
 router = APIRouter()
@@ -52,6 +75,40 @@ def get_enrichers(
         category, current_user.id, ENRICHER_REGISTRY
     )
     return enrichers
+
+
+@router.post("/next-steps", response_model=NextSteps)
+async def get_next_steps(
+    payload: NextStepsPayload,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Suggest which enrichers to launch on the node. Launches nothing."""
+    enricher_service = create_enricher_service(db)
+    user_id: UUID = current_user.id
+    try:
+        # The advice is of use only to those who can launch
+        sketch = enricher_service.get_sketch_for_launch(payload.sketch_id, user_id)
+        resolver = create_type_registry_service(db).build_type_resolver(user_id)
+        suggestions: Dict[str, Any] = await create_next_step_service(db).suggest(
+            sketch_id=sketch.id,
+            node_id=payload.node_id,
+            user_id=user_id,
+            graph=create_graph_service(
+                sketch_id=payload.sketch_id, type_resolver=resolver
+            ),
+            get_enrichers=lambda type_: enricher_service.get_all_enrichers(
+                # The graph keeps "domain", a template belongs to "Domain"
+                type_[:1].upper() + type_[1:],
+                user_id,
+                ENRICHER_REGISTRY,
+            ),
+        )
+        return suggestions
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except PermissionDeniedError:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 @router.post("/{enricher_name}/launch")
@@ -110,7 +167,7 @@ async def launch_enricher(
             # a message already in flight still binds cleanly against the new
             # task. (Workers still have to roll out before the API either way —
             # a worker predating `params` rejects the keyword.)
-            kwargs={"params": payload.params or {}},
+            kwargs={"params": payload.params or {}, "node_ids": payload.node_ids},
         )
         return {"id": task.id}
 

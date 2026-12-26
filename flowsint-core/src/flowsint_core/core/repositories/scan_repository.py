@@ -8,9 +8,29 @@ from sqlalchemy.orm import defer
 from ..models import Scan, Sketch
 from .base import BaseRepository
 
+# Enough to see the habits of the user, few enough to read at once
+HISTORY_LENGTH = 1000
+
 
 class ScanRepository(BaseRepository[Scan]):
     model = Scan
+
+    def get_history(self, user_id: UUID) -> List[Scan]:
+        """The latest scans the user can see, in the order of launches."""
+        inv_ids = self._get_accessible_investigation_ids(user_id)
+        if not inv_ids:
+            return []
+
+        latest = (
+            self._db.query(Scan)
+            .join(Sketch, Sketch.id == Scan.sketch_id)
+            .filter(Sketch.investigation_id.in_(inv_ids))
+            .options(defer(Scan.details), defer(Scan.error))  # type: ignore[arg-type]
+            .order_by(Scan.started_at.desc())
+            .limit(HISTORY_LENGTH)
+            .all()
+        )
+        return latest[::-1]
 
     def get_accessible_by_user(self, user_id: UUID) -> List[Scan]:
         inv_ids = self._get_accessible_investigation_ids(user_id)
