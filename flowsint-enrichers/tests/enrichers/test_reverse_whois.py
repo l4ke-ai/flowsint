@@ -160,20 +160,47 @@ async def test_http_error_does_not_log_the_key(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: only the first domain is linked")
 async def test_contact_is_linked_to_every_domain(
-    enricher, http, graph, field, make_input, values
+    request, enricher, http, graph, field, make_input, values
 ):
     http.reply(API, json=reply("example.com", "example.org"))
 
     await run_pipeline(enricher, make_input(values[0]))
 
-    contact_of = [
-        end
-        for start, label, end in graph.edges
-        if (start, label) == ("Carl Poe", "IS_REGISTRANT_CONTACT")
-    ]
-    assert contact_of == ["example.com", "example.org"]
+    contacts = ["Carl Poe"]
+    if "org_to" in request.node.callspec.id:
+        contacts.append("Poe Hosting")
+    for contact in contacts:
+        assert [
+            end
+            for start, label, end in graph.edges
+            if (start, label) == (contact, "IS_REGISTRANT_CONTACT")
+        ] == ["example.com", "example.org"]
+    labels = [node.nodeLabel for node in graph.nodes]
+    assert [labels.count(contact) for contact in contacts] == [1] * len(contacts)
+
+
+@pytest.mark.asyncio
+async def test_every_role_and_shared_detail_of_a_contact_is_linked(
+    enricher, http, graph, field, make_input, values
+):
+    answer = reply("example.com")
+    [found] = answer["search_result"]
+    found["administrative_contact"] = CONTACT
+    found["technical_contact"] = CONTACT | {"full_name": "Dana Fox"}
+    http.reply(API, json=answer)
+
+    await run_pipeline(enricher, make_input(values[0]))
+
+    assert set(graph.edges) >= {
+        ("Carl Poe", "IS_REGISTRANT_CONTACT", "example.com"),
+        ("Carl Poe", "IS_ADMINISTRATIVE_CONTACT", "example.com"),
+        ("Dana Fox", "IS_TECHNICAL_CONTACT", "example.com"),
+        ("Dana Fox", "HAS_EMAIL", "carl@example.net"),
+        ("Dana Fox", "LIVES_AT", "1 Main St, Almaty, Kazakhstan"),
+    }
+    phones = [start for start, label, _ in graph.edges if label == "HAS_PHONE"]
+    assert {"Carl Poe", "Dana Fox"} <= set(phones)
 
 
 @pytest.mark.asyncio

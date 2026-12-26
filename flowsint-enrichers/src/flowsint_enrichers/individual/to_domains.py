@@ -317,12 +317,18 @@ class IndividualToDomainsEnricher(Enricher):
             return
 
         individual_id = f"{contact_individual.first_name}_{contact_individual.last_name}_{contact_individual.full_name}"
-        if individual_id in processed_individuals:
-            return
+        # The node is created once, but the contact is linked to every domain
+        if individual_id not in processed_individuals:
+            processed_individuals.add(individual_id)
 
-        processed_individuals.add(individual_id)
-        # Create individual node
-        self.create_node(contact_individual)
+            # Create individual node
+            self.create_node(contact_individual)
+
+            # Create relationship between contact individual and main individual
+            main_individual = Individual(
+                first_name="", last_name="", full_name=individual_name
+            )
+            self.create_relationship(contact_individual, main_individual, "WORKS_FOR")
 
         # Create relationship between individual and domain
         domain_obj_contact = Domain(domain=domain_name)
@@ -330,22 +336,16 @@ class IndividualToDomainsEnricher(Enricher):
             contact_individual, domain_obj_contact, f"IS_{contact_type}_CONTACT"
         )
 
-        # Create relationship between contact individual and main individual
-        main_individual = Individual(
-            first_name="", last_name="", full_name=individual_name
-        )
-        self.create_relationship(contact_individual, main_individual, "WORKS_FOR")
-
         # Process email addresses
         if contact_individual.email_addresses:
             for email_obj in contact_individual.email_addresses:
                 email_str = email_obj.email
-                if email_str and email_str not in processed_emails:
-                    processed_emails.add(email_str)
-
+                if email_str:
                     # Create email node
                     email_obj = Email(email=email_str)
-                    self.create_node(email_obj)
+                    if email_str not in processed_emails:
+                        processed_emails.add(email_str)
+                        self.create_node(email_obj)
 
                     # Create relationship between individual and email
                     self.create_relationship(contact_individual, email_obj, "HAS_EMAIL")
@@ -354,12 +354,12 @@ class IndividualToDomainsEnricher(Enricher):
         if contact_individual.phone_numbers:
             for phone_obj in contact_individual.phone_numbers:
                 phone_str = phone_obj.number
-                if phone_str and phone_str not in processed_phones:
-                    processed_phones.add(phone_str)
-
+                if phone_str:
                     # Create phone node
                     phone_obj = Phone(number=phone_str)
-                    self.create_node(phone_obj)
+                    if phone_str not in processed_phones:
+                        processed_phones.add(phone_str)
+                        self.create_node(phone_obj)
 
                     # Create relationship between individual and phone
                     self.create_relationship(contact_individual, phone_obj, "HAS_PHONE")
@@ -376,8 +376,8 @@ class IndividualToDomainsEnricher(Enricher):
                 # Create address node
                 self.create_node(address)
 
-                # Create relationship between individual and address
-                self.create_relationship(contact_individual, address, "LIVES_AT")
+            # Create relationship between individual and address
+            self.create_relationship(contact_individual, address, "LIVES_AT")
 
 
 # Make types available at module level for easy access
