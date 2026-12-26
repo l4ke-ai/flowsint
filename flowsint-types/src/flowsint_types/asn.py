@@ -1,5 +1,6 @@
 import re
-from typing import List, Optional, Self
+from ipaddress import ip_network
+from typing import Any, List, Optional, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -36,6 +37,21 @@ class ASN(FlowsintType):
         description="List of announced CIDR blocks",
         title="CIDR Blocks",
     )
+
+    @field_validator("cidrs", mode="before")
+    @classmethod
+    def convert_cidrs(cls, v: Any) -> Any:
+        """Accept networks typed as text, skip those that are not networks."""
+        items = [v] if isinstance(v, str) else v
+        if not isinstance(items, list):
+            return v
+        return [
+            CIDR(network=ip_network(item.strip(), strict=False))
+            if isinstance(item, str)
+            else item
+            for item in items
+            if not isinstance(item, str) or CIDR.detect(item)
+        ]
 
     @field_validator("asn_str")
     @classmethod
