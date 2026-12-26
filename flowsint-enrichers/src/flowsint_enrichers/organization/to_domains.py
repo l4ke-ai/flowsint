@@ -478,42 +478,48 @@ class OrgToDomainsEnricher(Enricher):
                 )
                 self.create_node(individual)
 
-                # Create relationship between individual and domain
-                domain_obj_ind = Domain(domain=domain_name)
-                self.create_relationship(
-                    individual, domain_obj_ind, f"IS_{contact_type.upper()}_CONTACT"
-                )
-
                 # Create relationship between individual and organization
                 org_obj_ind = Organization(name=org_name)
                 self.create_relationship(individual, org_obj_ind, "WORKS_FOR")
+
+            # The node is created once, but the contact is linked to every domain
+            domain_obj_ind = Domain(domain=domain_name)
+            self.create_relationship(
+                individual, domain_obj_ind, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             # Process email addresses
             if individual.email_addresses:
                 for email_obj in individual.email_addresses:
                     email_str = email_obj.email
-                    if email_str and email_str not in processed_emails:
-                        processed_emails.add(email_str)
-                        Logger.info(
-                            self.sketch_id,
-                            {"message": f"[WHOXY] Creating email node: {email_str}"},
-                        )
+                    if email_str:
                         email_obj = Email(email=email_str)
-                        self.create_node(email_obj)
+                        if email_str not in processed_emails:
+                            processed_emails.add(email_str)
+                            Logger.info(
+                                self.sketch_id,
+                                {
+                                    "message": f"[WHOXY] Creating email node: {email_str}"
+                                },
+                            )
+                            self.create_node(email_obj)
                         self.create_relationship(individual, email_obj, "HAS_EMAIL")
 
             # Process phone numbers
             if individual.phone_numbers:
                 for phone_obj in individual.phone_numbers:
                     phone_str = phone_obj.number
-                    if phone_str and phone_str not in processed_phones:
-                        processed_phones.add(phone_str)
-                        Logger.info(
-                            self.sketch_id,
-                            {"message": f"[WHOXY] Creating phone node: {phone_str}"},
-                        )
+                    if phone_str:
                         phone_obj = Phone(number=phone_str)
-                        self.create_node(phone_obj)
+                        if phone_str not in processed_phones:
+                            processed_phones.add(phone_str)
+                            Logger.info(
+                                self.sketch_id,
+                                {
+                                    "message": f"[WHOXY] Creating phone node: {phone_str}"
+                                },
+                            )
+                            self.create_node(phone_obj)
                         self.create_relationship(individual, phone_obj, "HAS_PHONE")
 
             # Process physical address from contact data
@@ -532,7 +538,7 @@ class OrgToDomainsEnricher(Enricher):
                         },
                     )
                     self.create_node(address)
-                    self.create_relationship(individual, address, "LIVES_AT")
+                self.create_relationship(individual, address, "LIVES_AT")
 
             self.log_graph_message(
                 f"Processed individual {individual.full_name} ({contact_type}) for domain {domain_name}"
@@ -590,13 +596,13 @@ class OrgToDomainsEnricher(Enricher):
                 )
                 self.create_node(organization)
 
-                # Create relationship between extracted organization and domain
-                domain_obj_extracted = Domain(domain=domain_name)
-                self.create_relationship(
-                    organization,
-                    domain_obj_extracted,
-                    f"IS_{contact_type.upper()}_CONTACT",
-                )
+            # Create relationship between extracted organization and domain
+            domain_obj_extracted = Domain(domain=domain_name)
+            self.create_relationship(
+                organization,
+                domain_obj_extracted,
+                f"IS_{contact_type.upper()}_CONTACT",
+            )
 
             self.log_graph_message(
                 f"Processed organization {organization.name} ({contact_type}) for domain {domain_name}"

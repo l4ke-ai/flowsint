@@ -292,13 +292,16 @@ class EmailToDomainsEnricher(Enricher):
         individual_id = (
             f"{individual.first_name}_{individual.last_name}_{individual.full_name}"
         )
-        if individual_id in processed_individuals:
-            return
+        # The node is created once, but the contact is linked to every domain
+        if individual_id not in processed_individuals:
+            processed_individuals.add(individual_id)
 
-        processed_individuals.add(individual_id)
+            # Create individual node
+            self.create_node(individual)
 
-        # Create individual node
-        self.create_node(individual)
+            # Create relationship between individual and email
+            email_obj_ind = Email(email=email_address)
+            self.create_relationship(individual, email_obj_ind, "WORKS_FOR")
 
         # Create relationship between individual and domain
         domain_obj_ind = Domain(domain=domain_name)
@@ -306,20 +309,16 @@ class EmailToDomainsEnricher(Enricher):
             individual, domain_obj_ind, f"IS_{contact_type}_CONTACT"
         )
 
-        # Create relationship between individual and email
-        email_obj_ind = Email(email=email_address)
-        self.create_relationship(individual, email_obj_ind, "WORKS_FOR")
-
         # Process email addresses
         if individual.email_addresses:
             for email_obj in individual.email_addresses:
                 email_str = email_obj.email
-                if email_str and email_str not in processed_emails:
-                    processed_emails.add(email_str)
-
+                if email_str:
                     # Create email node
                     email_node = Email(email=email_str)
-                    self.create_node(email_node)
+                    if email_str not in processed_emails:
+                        processed_emails.add(email_str)
+                        self.create_node(email_node)
 
                     # Create relationship between individual and email
                     self.create_relationship(individual, email_node, "HAS_EMAIL")
@@ -328,12 +327,12 @@ class EmailToDomainsEnricher(Enricher):
         if individual.phone_numbers:
             for phone_obj in individual.phone_numbers:
                 phone_str = phone_obj.number
-                if phone_str and phone_str not in processed_phones:
-                    processed_phones.add(phone_str)
-
+                if phone_str:
                     # Create phone node
                     phone_node = Phone(number=phone_str)
-                    self.create_node(phone_node)
+                    if phone_str not in processed_phones:
+                        processed_phones.add(phone_str)
+                        self.create_node(phone_node)
 
                     # Create relationship between individual and phone
                     self.create_relationship(individual, phone_node, "HAS_PHONE")
@@ -350,8 +349,8 @@ class EmailToDomainsEnricher(Enricher):
                 # Create address node
                 self.create_node(address)
 
-                # Create relationship between individual and address
-                self.create_relationship(individual, address, "LIVES_AT")
+            # Create relationship between individual and address
+            self.create_relationship(individual, address, "LIVES_AT")
 
 
 InputType = EmailToDomainsEnricher.InputType
