@@ -43,10 +43,20 @@ class MaigretEnricher(Enricher):
         output_file = Path(directory) / f"report_{username}_simple.json"
         try:
             result = subprocess.run(
-                ["maigret", username, "-J", "simple", "-fo", directory],
+                # --timeout is in seconds per site, the default is 30
+                [
+                    "maigret",
+                    username,
+                    "--timeout",
+                    "10",
+                    "-J",
+                    "simple",
+                    "-fo",
+                    directory,
+                ],
                 capture_output=True,
                 text=True,
-                timeout=100,
+                timeout=300,
             )
             if result.returncode != 0:
                 # The reason can be in either stream.

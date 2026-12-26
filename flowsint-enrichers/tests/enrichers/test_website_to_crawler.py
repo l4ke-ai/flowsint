@@ -42,15 +42,13 @@ async def test_other_sites_are_not_crawled(enricher, http):
 
 
 @pytest.mark.asyncio
-async def test_page_without_contacts_adds_only_the_website(
+async def test_page_without_contacts_is_an_empty_result(
     enricher, http, graph, log_records
 ):
     http.reply(SITE, text="<p>Hello</p>")
 
-    await run_pipeline(enricher, SITE)
-
-    assert [node.nodeLabel for node in graph.nodes] == [SITE]
-    assert graph.edges == []
+    assert await run_pipeline(enricher, SITE) == []
+    assert graph.nodes == []
     assert not failures(log_records)
 
 
