@@ -1,5 +1,6 @@
 import inspect
 import ipaddress
+import json
 import re
 from typing import Any, Dict, List, Optional, Type
 from urllib.parse import urlparse
@@ -180,6 +181,28 @@ def get_label_color(label: str) -> str:
 Primitive = (str, int, float, bool)
 
 
+# Marks a list item that Neo4j cannot store: its lists hold only simple values
+_JSON = "json:"
+
+
+def _to_text(item: Any) -> str:
+    if isinstance(item, str) and item == from_text(item):
+        return item
+    if isinstance(item, dict):
+        item = {key: value for key, value in item.items() if value is not None}
+    return _JSON + json.dumps(item, ensure_ascii=False, sort_keys=True)
+
+
+def from_text(item: Any) -> Any:
+    """The list item that flatten() was given."""
+    if not isinstance(item, str) or not item.startswith(_JSON):
+        return item
+    try:
+        return json.loads(item[len(_JSON) :])
+    except ValueError:  # a text of the user that only looks like ours
+        return item
+
+
 def flatten(
     data: Any, prefix: str = "", *, remove_empty: bool = False, separator: str = "."
 ) -> Dict[str, Any]:
@@ -203,13 +226,19 @@ def flatten(
                 flattened[new_key] = value
 
             elif isinstance(value, list):
-                if all(isinstance(item, Primitive) for item in value):
+                if all(
+                    isinstance(item, Primitive) and item == from_text(item)
+                    for item in value
+                ):
                     if remove_empty:
                         value = [item for item in value if item != ""]
                         if not value:
                             continue
                     flattened[new_key] = value
-                # else ignore (Neo4j incompatible)
+                else:
+                    flattened[new_key] = [
+                        _to_text(item) for item in value if item is not None
+                    ]
 
             elif isinstance(value, dict):
                 flattened.update(
@@ -233,6 +262,8 @@ def unflatten(data: Dict[str, Any], *, separator: str = ".") -> Dict[str, Any]:
                 current[part] = {}
             current = current[part]
 
+        if isinstance(value, list):
+            value = [from_text(item) for item in value]
         current[parts[-1]] = value
 
     return result
@@ -255,8 +286,6 @@ def get_inline_relationships(
 
 def to_json_serializable(obj: Any) -> Any:
     """Convert any object to a JSON-serializable format."""
-    import json
-
     from pydantic import BaseModel
 
     try:
