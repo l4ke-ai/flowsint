@@ -22,7 +22,10 @@ def maigret(monkeypatch):
 
         def run(self, command, **kwargs):
             program, username, *options, directory = command
-            assert (program, options) == ("maigret", ["-J", "simple", "-fo"])
+            assert (program, options) == (
+                "maigret",
+                ["--timeout", "10", "-J", "simple", "-fo"],
+            )
             self.directories.append(Path(directory))
             report = self.reports.get(username)
             if isinstance(report, Exception):

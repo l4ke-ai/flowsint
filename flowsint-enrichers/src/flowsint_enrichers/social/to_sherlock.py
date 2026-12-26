@@ -42,10 +42,21 @@ class SherlockEnricher(Enricher):
                     output_file = Path(directory) / "report.txt"
                     # Running the Sherlock command to perform the scan
                     result = subprocess.run(
-                        ["sherlock", username.value, "-o", str(output_file)],
+                        [
+                            "sherlock",
+                            username.value,
+                            # The site list of this version: the one Sherlock
+                            # downloads otherwise may be too new for it
+                            "--local",
+                            # Seconds per site, the default is 60
+                            "--timeout",
+                            "10",
+                            "-o",
+                            str(output_file),
+                        ],
                         capture_output=True,
                         text=True,
-                        timeout=100,
+                        timeout=300,
                     )
 
                     if result.returncode != 0:
