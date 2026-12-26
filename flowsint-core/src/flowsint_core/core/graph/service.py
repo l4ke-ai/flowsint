@@ -6,6 +6,7 @@ integrating repository and logging functionality.
 """
 
 from typing import Any, Dict, List, Optional, Protocol
+from uuid import uuid4
 
 from pydantic import BaseModel
 
@@ -14,7 +15,7 @@ from flowsint_types import FlowsintType
 from .repository import Neo4jGraphRepository
 from .repository_protocol import GraphRepositoryProtocol
 from .serializer import GraphSerializer, TypeResolver
-from .types import GraphData, GraphDict, GraphNode
+from .types import NEW_KEY, GraphData, GraphDict, GraphNode
 
 
 class LoggerProtocol(Protocol):
@@ -67,6 +68,7 @@ class GraphService:
         self._logger = logger
         self._enable_batching = enable_batching
         self._type_resolver = type_resolver
+        self._keys_checked = False
 
     @property
     def sketch_id(self) -> str:
@@ -77,6 +79,40 @@ class GraphService:
     def repository(self) -> GraphRepositoryProtocol:
         """Get the underlying repository."""
         return self._repository
+
+    def _key_of(self, data: Dict[str, Any]) -> Optional[str]:
+        """The key that follows from the data of a stored node.
+
+        None if the data does not identify the entity.
+        """
+        if data.get("nodeProperties.himera_verification") == "unverified":
+            return str(data.get("nodeLabel"))
+        try:
+            node = GraphSerializer.neo4j_dict_to_graph_node(
+                {"id": "", "data": data}, type_resolver=self._type_resolver
+            )
+        except Exception:  # unknown type or data that does not fit the type
+            return str(data.get("nodeLabel"))
+        entity: FlowsintType = node.nodeProperties
+        key: Optional[str] = entity.compute_key()
+        return key
+
+    def _add_missing_keys(self) -> None:
+        """Give keys to the nodes written before nodes had them.
+
+        Nothing else changes. A node that its data does not identify stays
+        without a key: the first entity with its label takes it over.
+        """
+        if self._keys_checked:
+            return
+        self._keys_checked = True
+        keys = {
+            node["id"]: self._key_of(node["data"])
+            for node in self._repository.get_nodes_without_key(self._sketch_id)
+        }
+        self._repository.set_node_keys(
+            {id: key for id, key in keys.items() if key}, self._sketch_id
+        )
 
     def create_node(self, node_obj: GraphNode) -> str | None:
         """
@@ -94,6 +130,7 @@ class GraphService:
                 "create_node method takes a GraphNode as input. If you want to insert a node from a FlowsintType, please use create_node_from_flowsint_type method."
             )
 
+        self._add_missing_keys()
         neo4j_node_dict: GraphDict = GraphSerializer.graph_node_to_neo4j_dict(node_obj)
 
         if self._enable_batching:
@@ -102,13 +139,16 @@ class GraphService:
                 node_obj=neo4j_node_dict,
                 sketch_id=self._sketch_id,
             )
+            return None
         else:
             return self._repository.create_node(
                 node_obj=neo4j_node_dict,
                 sketch_id=self._sketch_id,
             )
 
-    def create_node_from_flowsint_type(self, node_obj: FlowsintType) -> str | None:
+    def create_node_from_flowsint_type(
+        self, node_obj: FlowsintType, keep_label: bool = False
+    ) -> str | None:
         """
         Create or update a node in the graph.
 
@@ -117,6 +157,7 @@ class GraphService:
 
         Args:
             node_obj: a FlowsintType object
+            keep_label: do not replace the label the node has in the graph
         """
 
         if isinstance(node_obj, GraphNode):
@@ -124,9 +165,12 @@ class GraphService:
                 "create_node_from_flowsint_type method takes a FlowsintType as input. If you want to insert a node from a GraphNode, please use create_node method."
             )
 
+        self._add_missing_keys()
         neo4j_node_dict: GraphDict = GraphSerializer.flowsint_type_to_neo4j_dict(
             node_obj
         )
+        if keep_label:
+            del neo4j_node_dict["nodeLabel"]
 
         if self._enable_batching:
             self._repository.add_to_batch(
@@ -134,6 +178,7 @@ class GraphService:
                 node_obj=neo4j_node_dict,
                 sketch_id=self._sketch_id,
             )
+            return None
         else:
             return self._repository.create_node(
                 node_obj=neo4j_node_dict,
@@ -155,7 +200,14 @@ class GraphService:
         )
 
     def get_nodes_by_ids_for_task(self, node_ids: List[str]) -> List[BaseModel]:
+        """The nodes as inputs of an enricher: each one with its key."""
+        self._add_missing_keys()
         nodes = self.get_nodes_by_ids(node_ids)
+        new_keys = {}
+        for node in nodes:
+            if not node.nodeKey and node.id:
+                node.nodeKey = new_keys[node.id] = f"{NEW_KEY}{uuid4()}"
+        self._repository.set_node_keys(new_keys, self._sketch_id)
         return [GraphSerializer.graph_node_to_flowsint_type(node) for node in nodes]
 
     def create_relationship(
@@ -177,6 +229,7 @@ class GraphService:
             **properties: Additional relationship properties
         """
 
+        self._add_missing_keys()
         neo4j_rel_dict: GraphDict = GraphSerializer.graph_edge_to_neo4j_dict(
             from_obj, to_obj, rel_label
         )
@@ -198,7 +251,7 @@ class GraphService:
         from_element_id: str,
         to_element_id: str,
         rel_label: str = "IS_RELATED_TO",
-    ):
+    ) -> Any:
         return self._repository.create_relationship_by_element_id(
             from_element_id=from_element_id,
             to_element_id=to_element_id,
@@ -218,13 +271,29 @@ class GraphService:
         return GraphData(nodes=nodes, edges=edges)
 
     def update_node(self, element_id: str, updates: Dict[str, Any]) -> str | None:
+        """Update a node by its element ID.
+
+        The key follows the data: a domain renamed to b.com is the node of b.com.
+        """
         flatten_updates = GraphSerializer.flatten(updates)
-        """Update a node by its element ID."""
-        return self._repository.update_node(
+        for name in ("nodeKey", "nodeProperties.nodeKey"):
+            flatten_updates.pop(name, None)
+        self._add_missing_keys()
+        new_key = None
+        for found in self._repository.get_nodes_by_ids([element_id], self._sketch_id):
+            before = found["data"]
+            # A key given from outside, for example by an import, stays
+            if before.get("nodeKey") == (old_key := self._key_of(before)):
+                key = self._key_of({**before, **flatten_updates})
+                new_key = key if key != old_key else None
+        updated_id = self._repository.update_node(
             element_id=element_id,
             updates=flatten_updates,
             sketch_id=self._sketch_id,
         )
+        if updated_id and new_key:
+            self._repository.set_node_keys({element_id: new_key}, self._sketch_id)
+        return updated_id
 
     def update_nodes_positions(self, positions: List[Dict[str, Any]]) -> int:
         """Update positions (x, y) for multiple nodes in batch."""
@@ -279,6 +348,7 @@ class GraphService:
 
     def batch_create_nodes(self, nodes: List[GraphDict]) -> Dict[str, Any]:
         """Create multiple nodes in a single batch transaction."""
+        self._add_missing_keys()
         return self._repository.batch_create_nodes(
             nodes=nodes,
             sketch_id=self._sketch_id,
@@ -308,7 +378,7 @@ class GraphService:
         if self._enable_batching:
             self._repository.flush_batch()
 
-    def query(self, cypher: str, parameters: Dict[str, Any] = None) -> list:
+    def query(self, cypher: str, parameters: Optional[Dict[str, Any]] = None) -> list:
         """
         Execute a custom Cypher query.
 
@@ -319,7 +389,7 @@ class GraphService:
         Returns:
             List of result records
         """
-        return self._repository.query(cypher, parameters)
+        return self._repository.query(cypher, parameters or {})
 
     def set_batch_size(self, size: int) -> None:
         """
@@ -330,11 +400,11 @@ class GraphService:
         """
         self._repository.set_batch_size(size)
 
-    def __enter__(self):
+    def __enter__(self) -> "GraphService":
         """Context manager entry."""
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         """Context manager exit - auto-flush batch."""
         if exc_type is None:
             self.flush()
@@ -368,7 +438,7 @@ def create_graph_service(
     return GraphService(
         sketch_id=sketch_id,
         repository=repository,
-        logger=Logger,
+        logger=Logger,  # type: ignore[arg-type]  # a singleton instance
         enable_batching=enable_batching,
         type_resolver=type_resolver,
     )

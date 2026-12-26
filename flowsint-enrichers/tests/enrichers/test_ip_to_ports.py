@@ -96,7 +96,6 @@ async def test_tool_failure_is_logged_without_the_key(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#20: the label does not include the address")
 async def test_same_port_of_two_addresses_is_two_nodes(make_enricher, docker, graph):
     docker.reply(IMAGE, line(443))
 
@@ -104,4 +103,4 @@ async def test_same_port_of_two_addresses_is_two_nodes(make_enricher, docker, gr
         make_enricher(IpToPortsEnricher, params=ACTIVE), "192.0.2.1", "192.0.2.2"
     )
 
-    assert len({node.nodeLabel for node in graph.nodes}) == 2
+    assert len({node.nodeKey for node in graph.nodes}) == 2

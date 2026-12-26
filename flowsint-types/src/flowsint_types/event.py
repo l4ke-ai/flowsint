@@ -14,6 +14,8 @@ class Event(FlowsintType):
     ("source_claim") rather than a verified fact.
     """
 
+    identity_fields = ("title", "date")
+
     title: str = Field(
         ...,
         description="Short description of the event or claim",
@@ -39,7 +41,7 @@ class Event(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         return cls(title=line.strip())
 
     @classmethod

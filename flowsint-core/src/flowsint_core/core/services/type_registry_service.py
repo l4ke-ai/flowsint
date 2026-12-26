@@ -22,7 +22,8 @@ def local_type_resolver(type_name: str) -> Type[FlowsintType] | None:
     """
     from flowsint_types import TYPE_REGISTRY
 
-    return TYPE_REGISTRY.get_lowercase(type_name)
+    model: Optional[Type[FlowsintType]] = TYPE_REGISTRY.get_lowercase(type_name)
+    return model
 
 
 def _build_pydantic_model_from_schema(name: str, schema: dict) -> Type[FlowsintType]:
@@ -36,7 +37,8 @@ def _build_pydantic_model_from_schema(name: str, schema: dict) -> Type[FlowsintT
         default = ... if prop in required else None
         fields[prop] = (annotation, default)
 
-    return create_model(name, __base__=FlowsintType, **fields)
+    model: Type[FlowsintType] = create_model(name, __base__=FlowsintType, **fields)
+    return model
 
 
 class TypeRegistryService(BaseService):
@@ -44,7 +46,9 @@ class TypeRegistryService(BaseService):
     Service for type registry operations and schema extraction.
     """
 
-    def __init__(self, db: Session, custom_type_repo: CustomTypeRepository, **kwargs):
+    def __init__(
+        self, db: Session, custom_type_repo: CustomTypeRepository, **kwargs: Any
+    ):
         super().__init__(db, **kwargs)
         self._custom_type_repo = custom_type_repo
 
@@ -55,7 +59,7 @@ class TypeRegistryService(BaseService):
         """
         from flowsint_types import TYPE_REGISTRY
 
-        model = TYPE_REGISTRY.get_lowercase(type_name)
+        model: Optional[Type[FlowsintType]] = TYPE_REGISTRY.get_lowercase(type_name)
         if model:
             return model
 
@@ -97,7 +101,10 @@ class TypeRegistryService(BaseService):
                 print(f"Warning: Type {type_name} not found.")
                 return None
             print(f"Warning: Type {type_name} found in cutsom types.")
-            return self._extract_input_schema(custom_type, label_key="nodeLabel")
+            return self._extract_input_schema(
+                _build_pydantic_model_from_schema(custom_type.name, custom_type.schema),
+                label_key="nodeLabel",
+            )
 
     def detect_type(self, text: str) -> Dict[str, Any]:
         """Detect the type of a given text input.
@@ -139,7 +146,7 @@ class TypeRegistryService(BaseService):
 
         fields = []
         for prop, info in properties.items():
-            if prop == "nodeLabel":
+            if prop in ("nodeLabel", "nodeKey"):
                 continue
             is_primary = info.get("primary", False)
             field = {
@@ -405,12 +412,12 @@ class TypeRegistryService(BaseService):
             "fields": [
                 self._resolve_field(prop, details=info, schema=schema)
                 for prop, info in details.get("properties", {}).items()
-                if prop != "nodeLabel"
+                if prop not in ("nodeLabel", "nodeKey")
             ],
         }
 
     def _resolve_field(
-        self, prop: str, details: dict, schema: dict = None
+        self, prop: str, details: dict, schema: Optional[dict] = None
     ) -> Dict[str, Any]:
         """Resolve a field definition from schema."""
         field = {

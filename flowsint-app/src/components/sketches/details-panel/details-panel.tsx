@@ -495,7 +495,9 @@ const DetailsPanel = memo(() => {
     )
   }
 
-  const propertiesFields = Object.entries(formData.nodeProperties)
+  const propertiesFields = Object.entries(formData.nodeProperties).filter(
+    ([key]) => key !== 'nodeKey'
+  )
   const metadataFields = Object.entries(formData.nodeMetadata).filter(([key]) => key !== 'notes')
 
   // ── Render ──────────────────────────────────────────────────────────────────

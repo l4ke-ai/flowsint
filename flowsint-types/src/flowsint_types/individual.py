@@ -402,6 +402,12 @@ class Individual(FlowsintType):
 
         return validated_ips if validated_ips else None
 
+    def compute_key(self) -> Optional[str]:
+        """A name does not identify a person, a name with a birth date does."""
+        if self.full_name and self.birth_date:
+            return f"{self.full_name}|{self.birth_date}"
+        return None
+
     @model_validator(mode="after")
     def compute_label(self) -> Self:
         # Use full_name if available, otherwise concatenate first and last name
@@ -417,7 +423,7 @@ class Individual(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an individual from a raw string (full name).
 
         Splits the string on space to extract first_name and last_name.

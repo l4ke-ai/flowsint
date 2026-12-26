@@ -102,7 +102,9 @@ class FakeGraph:
         self.nodes: list[Any] = []
         self.edges: list[tuple[str, str, str]] = []
 
-    def create_node_from_flowsint_type(self, node_obj: Any) -> None:
+    def create_node_from_flowsint_type(
+        self, node_obj: Any, keep_label: bool = False
+    ) -> None:
         # Raises on anything the real service could not store.
         GraphSerializer.flowsint_type_to_neo4j_dict(node_obj)
         self.nodes.append(node_obj)
