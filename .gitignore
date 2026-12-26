@@ -180,3 +180,6 @@ cython_debug/
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/flowsint-enricher-builder/
+
+# Passport scans for docker-compose.rudocs.yml
+/docs-input/

@@ -75,10 +75,9 @@ open-browser-dev:
 	 echo "Frontend ready at http://localhost:5173"
 
 prod:
-	@echo "Starting PROD environment (pre-built images)..."
+	@echo "Building and starting PROD environment (a few minutes the first time)..."
 	$(MAKE) check-env
-	$(COMPOSE_PROD) pull
-	$(MAKE) up-prod
+	$(COMPOSE_PROD) up -d --build
 	@echo ""
 	@echo "Production started!"
 	@echo "  Frontend: http://localhost:5173"
@@ -261,7 +260,7 @@ help:
 	@echo "  make infra-dev    - Start only infra (postgres/redis/neo4j)"
 	@echo ""
 	@echo "Production (pre-built GHCR images):"
-	@echo "  make prod         - Pull images and start PROD environment"
+	@echo "  make prod         - Build and start PROD environment"
 	@echo "  make up-prod      - Start PROD containers"
 	@echo "  make logs-prod    - Follow PROD logs"
 	@echo ""
