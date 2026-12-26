@@ -283,11 +283,17 @@ class LoggerSingleton:
         """Log a success message."""
         self._log(sketch_id, EventLevel.SUCCESS, message)
 
-    def completed(self, sketch_id: Union[str, UUID], message: Dict) -> None:
-        """Log a completed message."""
-        self._log(sketch_id, EventLevel.COMPLETED, message)
+    def completed(
+        self,
+        sketch_id: Union[str, UUID],
+        message: Dict,
+        outcome: EventLevel = EventLevel.COMPLETED,
+    ) -> None:
+        """Log the end of a run, whatever its outcome is."""
+        self._log(sketch_id, outcome, message)
 
-        # Also publish to status channel for graph refresh
+        # Also publish to status channel for graph refresh. The event is always
+        # COMPLETED: a failed run may have written a part of its data too.
         try:
             import uuid
 

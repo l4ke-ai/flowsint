@@ -15,6 +15,7 @@ class FakeEnricher:
         self._name = name
         self._outputs = outputs
         self.calls: List[List[Any]] = []
+        self.errors: List[str] = []
 
     def name(self) -> str:
         return self._name
