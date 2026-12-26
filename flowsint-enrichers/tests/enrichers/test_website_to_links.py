@@ -167,8 +167,8 @@ async def test_unreachable_website_is_logged_as_a_failure(
     else:
         http.fail(SITE)
 
-    await run_pipeline(enricher, SITE)
-
+    # An empty record would look like a partial result
+    assert await run_pipeline(enricher, SITE) == []
     assert failures(log_records)
 
 

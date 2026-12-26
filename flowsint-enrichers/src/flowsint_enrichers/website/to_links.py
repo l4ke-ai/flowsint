@@ -185,17 +185,6 @@ class WebsiteToLinks(Enricher):
                 main_domain = self.extract_domain(str(website.url))
                 if self._graph_service:
                     self._create_website(website, self._to_domain(main_domain))
-
-                # Add empty result for failed website
-                results.append(
-                    {
-                        "website": str(website.url),
-                        "main_domain": main_domain,
-                        "internal_urls": [],
-                        "external_urls": [],
-                        "external_domains": [],
-                    }
-                )
                 continue
 
         return results
