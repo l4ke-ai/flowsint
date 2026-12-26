@@ -624,7 +624,9 @@ const DetailsPanel = memo(() => {
                         placeholder={
                           (value as string[] | undefined)?.length === 0
                             ? t('Empty')
-                            : t('Enter {{field}}', { field: t(key.replace(/_/g, ' ')).toLowerCase() })
+                            : t('Enter {{field}}', {
+                                field: t(key.replace(/_/g, ' ')).toLowerCase()
+                              })
                         }
                       />
                     ) : (
