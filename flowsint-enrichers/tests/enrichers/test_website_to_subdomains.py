@@ -80,7 +80,6 @@ async def test_the_website_is_not_its_own_subdomain(enricher, http):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#28: the key is in the URL quoted by the error")
 async def test_connection_error_does_not_log_the_key(enricher, http, log_records):
     http.fail(API)
 

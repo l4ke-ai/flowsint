@@ -10,6 +10,7 @@ from flowsint_types import FlowsintType
 from ..utils import resolve_type
 from .graph import GraphService, create_graph_service
 from .logger import Logger
+from .redaction import remember_secret
 from .url_safety import validate_url_safe
 from .vault import VaultProtocol
 
@@ -183,6 +184,7 @@ class Enricher(ABC):
                         secret = self.vault.get_secret(param_name)
 
                     if secret is not None:
+                        remember_secret(secret)
                         resolved[param_name] = secret
                     elif param.get("required", False):
                         raise Exception(
@@ -363,7 +365,10 @@ class Enricher(ABC):
         """
         value = self.params.get(key_name, default)
         # If the value is None, return the default instead (allows fallback to env vars)
-        return value if value is not None else default
+        secret = value if value is not None else default
+        # The default is usually a key from the environment.
+        remember_secret(secret)
+        return secret
 
     def preprocess(self, values: List) -> List:
         """
