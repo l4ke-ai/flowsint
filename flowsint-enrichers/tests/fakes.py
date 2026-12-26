@@ -16,10 +16,16 @@ class FakeHttp:
         self._unexpected = unexpected
 
     def reply(
-        self, url_prefix: str, *, json: Any = None, text: str = "", status: int = 200
+        self,
+        url_prefix: str,
+        *,
+        json: Any = None,
+        text: str = "",
+        status: int = 200,
+        headers: dict[str, str] | None = None,
     ) -> None:
         body = text if json is None else jsonlib.dumps(json)
-        self._routes.append((url_prefix, (status, body)))
+        self._routes.append((url_prefix, (status, body, headers or {})))
 
     def fail(self, url_prefix: str, error: type[Exception] = requests.ConnectionError):
         self._routes.append((url_prefix, error))
@@ -37,7 +43,8 @@ class FakeHttp:
                     f"Max retries exceeded with url: {request.path_url}"
                 )
             response = requests.Response()
-            response.status_code, body = answer
+            response.status_code, body, headers = answer
+            response.headers.update(headers)
             response._content = body.encode()
             response._content_consumed = True  # type: ignore[attr-defined]
             response.encoding = "utf-8"
@@ -97,6 +104,11 @@ class FakeGraph:
 
     def log_graph_message(self, message: str) -> None:
         pass
+
+
+def failures(log_records: list[tuple[str, str]]) -> list[str]:
+    """Messages the user sees as errors in the scan log."""
+    return [message for level, message in log_records if level == "FAILED"]
 
 
 async def run_pipeline(enricher: Any, *values: Any) -> list[Any]:

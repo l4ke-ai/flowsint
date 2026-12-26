@@ -44,7 +44,8 @@ def log_records(monkeypatch):
     monkeypatch.setattr(
         "flowsint_core.core.logger.LoggerSingleton._log",
         lambda self, sketch_id, level, content: records.append(
-            (level.value, content["message"])
+            # domain_to_tls logs a bare string.
+            (level.value, content["message"] if isinstance(content, dict) else content)
         ),
     )
     monkeypatch.setattr(
