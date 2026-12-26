@@ -5,7 +5,6 @@ import pytest
 from flowsint_enrichers.ip.to_domain import ReverseResolveEnricher
 from tests.fakes import failures, run_pipeline
 
-CRT_SH = "https://crt.sh/"
 PTR = {"192.0.2.1": "one.example.com", "192.0.2.2": "two.example.com"}
 
 
@@ -30,54 +29,22 @@ async def test_reverse_dns_name_is_linked(enricher, graph, http):
 
 
 @pytest.mark.asyncio
-async def test_certificate_logs_are_used_without_a_ptr_record(enricher, graph, http):
-    http.reply(
-        CRT_SH, json=[{"name_value": "192.0.2.9"}, {"name_value": "example.org"}]
-    )
-
-    results = await run_pipeline(enricher, "192.0.2.9")
-
-    assert [d.domain for d in results] == ["example.org"]
-    assert graph.edges == [("192.0.2.9", "REVERSE_RESOLVES_TO", "example.org")]
-
-
-@pytest.mark.asyncio
-async def test_no_certificates_is_an_empty_result(enricher, graph, http, log_records):
-    http.reply(CRT_SH, json=[])
-
+async def test_no_ptr_record_is_an_empty_result(enricher, graph, http, log_records):
     assert await run_pipeline(enricher, "192.0.2.9") == []
     assert graph.edges == []
     assert not failures(log_records)
+    # crt.sh finds an address as text: "192.0.2.9.example.org" for 192.0.2.9
+    assert http.requests == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "names, expected",
-    [
-        (["*.example.org"], ["example.org"]),
-        (["example.org\nwww.example.org"], ["example.org", "www.example.org"]),
-        (["*.example.org\nexample.org"], ["example.org"]),
-        (["192.0.2.9\nexample.org"], ["example.org"]),
-        (["Example Org", "ann@example.net", None, "example.org"], ["example.org"]),
-        (["example.org", "example.com"], ["example.org"]),
-    ],
-)
-async def test_certificate_names(enricher, http, graph, names, expected):
-    http.reply(CRT_SH, json=[{"name_value": name} for name in names])
+async def test_resolver_failure_is_logged(enricher, monkeypatch, log_records):
+    def fail(address):
+        raise socket.gaierror("resolver is down")
 
-    results = await run_pipeline(enricher, "192.0.2.9")
+    monkeypatch.setattr(socket, "gethostbyaddr", fail)
 
-    assert [d.domain for d in results] == expected
-    assert [to for _, _, to in graph.edges] == expected
-
-
-@pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the failure is not reported")
-async def test_certificate_service_failure_is_reported(enricher, http, log_records):
-    http.reply(CRT_SH, status=503)
-
-    await run_pipeline(enricher, "192.0.2.9")
-
+    assert await run_pipeline(enricher, "192.0.2.1") == []
     assert failures(log_records)
 
 
