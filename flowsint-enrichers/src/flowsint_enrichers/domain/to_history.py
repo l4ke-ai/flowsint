@@ -326,30 +326,32 @@ class DomainToHistoryEnricher(Enricher):
                 processed_individuals.add(individual_id)
                 self.create_node(individual)
 
-                # Create relationship between individual and domain
-                domain_obj_contact = Domain(domain=domain_name)
-                self.create_relationship(
-                    individual, domain_obj_contact, f"IS_{contact_type.upper()}_CONTACT"
-                )
+            # The node is created once, but every role of the contact is linked
+            domain_obj_contact = Domain(domain=domain_name)
+            self.create_relationship(
+                individual, domain_obj_contact, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             # Process email addresses
             if individual.email_addresses:
                 for email_obj in individual.email_addresses:
                     email_str = email_obj.email
-                    if email_str and email_str not in processed_emails:
-                        processed_emails.add(email_str)
+                    if email_str:
                         email_node = Email(email=email_str)
-                        self.create_node(email_node)
+                        if email_str not in processed_emails:
+                            processed_emails.add(email_str)
+                            self.create_node(email_node)
                         self.create_relationship(individual, email_node, "HAS_EMAIL")
 
             # Process phone numbers
             if individual.phone_numbers:
                 for phone_obj in individual.phone_numbers:
                     phone_str = phone_obj.number
-                    if phone_str and phone_str not in processed_phones:
-                        processed_phones.add(phone_str)
+                    if phone_str:
                         phone_node = Phone(number=phone_str)
-                        self.create_node(phone_node)
+                        if phone_str not in processed_phones:
+                            processed_phones.add(phone_str)
+                            self.create_node(phone_node)
                         self.create_relationship(individual, phone_node, "HAS_PHONE")
 
             # Process physical address from contact data
@@ -362,7 +364,7 @@ class DomainToHistoryEnricher(Enricher):
                 if address_id not in processed_addresses:
                     processed_addresses.add(address_id)
                     self.create_node(address)
-                    self.create_relationship(individual, address, "LIVES_AT")
+                self.create_relationship(individual, address, "LIVES_AT")
 
             self.log_graph_message(
                 f"Processed individual {individual.full_name} ({contact_type}) for domain {domain_name}"
@@ -385,11 +387,11 @@ class DomainToHistoryEnricher(Enricher):
                 processed_organizations.add(organization.name)
                 self.create_node(organization)
 
-                # Create relationship between organization and domain
-                domain_obj_org = Domain(domain=domain_name)
-                self.create_relationship(
-                    organization, domain_obj_org, f"IS_{contact_type.upper()}_CONTACT"
-                )
+            # Create relationship between organization and domain
+            domain_obj_org = Domain(domain=domain_name)
+            self.create_relationship(
+                organization, domain_obj_org, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             self.log_graph_message(
                 f"Processed organization {organization.name} ({contact_type}) for domain {domain_name}"

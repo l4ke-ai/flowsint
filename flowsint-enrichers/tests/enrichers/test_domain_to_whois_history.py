@@ -49,6 +49,7 @@ async def test_former_owner_is_linked_to_the_domain(enricher, http, graph):
         ("Example LLC", "HAS_DOMAIN", "example.com"),
         ("example.com - Example LLC", "REGISTERED_BY", "ann@example.net"),
         ("Ann Lee", "IS_REGISTRANT_CONTACT", "example.com"),
+        ("Ann Lee", "HAS_EMAIL", "ann@example.net"),
         ("example.com", "REGISTERED_IN", "1 Main St, Almaty, KAZAKHSTAN"),
     }
 
@@ -96,3 +97,29 @@ async def test_http_error_does_not_log_the_key(enricher, http, log_records):
     await run_pipeline(enricher, "example.com")
 
     assert KEY not in str(log_records)
+
+
+@pytest.mark.asyncio
+async def test_repeated_contact_keeps_all_of_its_links(enricher, http, graph):
+    answer = reply(CONTACT, CONTACT | {"organization": "Sample LLC"}, CONTACT)
+    first, second, third = answer["records"]
+    first["administrativeContact"] = CONTACT
+    second["technicalContact"] = CONTACT | {"name": "Dana Fox"}
+    third["domainName"] = "example.org"
+    http.reply(API, json=answer)
+
+    await run_pipeline(enricher, "example.com")
+
+    assert set(graph.edges) >= {
+        ("Ann Lee", "IS_REGISTRANT_CONTACT", "example.com"),
+        ("Ann Lee", "IS_ADMINISTRATIVE_CONTACT", "example.com"),
+        ("Dana Fox", "IS_TECHNICAL_CONTACT", "example.com"),
+        ("Dana Fox", "HAS_EMAIL", "ann@example.net"),
+        ("example.com - Example LLC", "REGISTERED_BY", "ann@example.net"),
+        ("example.com - Sample LLC", "REGISTERED_BY", "ann@example.net"),
+        ("Example LLC", "HAS_DOMAIN", "example.org"),
+        ("example.org", "REGISTERED_IN", "1 Main St, Almaty, KAZAKHSTAN"),
+    }
+    labels = [node.nodeLabel for node in graph.nodes]
+    for label in ("Ann Lee", "Example LLC", "ann@example.net"):
+        assert labels.count(label) == 1
