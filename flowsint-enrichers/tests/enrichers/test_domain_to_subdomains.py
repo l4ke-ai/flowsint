@@ -56,7 +56,6 @@ async def test_certificates_are_used_when_the_tool_finds_nothing(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: only the end of the name is compared")
 @pytest.mark.parametrize("source", ["subfinder", "crt.sh"])
 async def test_similar_domain_is_not_a_subdomain(enricher, docker, http, source):
     found = "notexample.com"

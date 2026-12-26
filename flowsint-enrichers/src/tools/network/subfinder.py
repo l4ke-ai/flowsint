@@ -62,8 +62,7 @@ class SubfinderTool(DockerTool):
         for sub in result.split("\n"):
             if (
                 is_valid_domain(sub)
-                and sub.endswith(domain)
-                and sub != domain
+                and sub.endswith(f".{domain}")
                 and not sub.startswith(".")
             ):
                 subdomains.add(sub)
