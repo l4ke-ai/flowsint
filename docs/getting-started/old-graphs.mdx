@@ -1,0 +1,82 @@
+---
+title: "Проверка старых графов"
+description: "Каким узлам и связям нельзя доверять, если граф собран до 26 декабря 2026 года."
+category: "Начало работы"
+order: 7
+author: "Flowsint Team"
+tags: ["graph", "enrichers"]
+---
+
+До 26 декабря 2026 года некоторые обогатители создавали неверные узлы и связи. Ошибки исправлены, но собранные графы не изменились. Проверьте их, прежде чем опираться на эти данные.
+
+Flowsint ничего не удаляет сам: по графу не всегда видно, какая связь ложная.
+
+### Что проверить
+
+| Обогатитель | Связь или узел | Что могло быть неверно | Видно в графе |
+|---|---|---|---|
+| Любой, запущенный сразу на нескольких узлах | связи от этих узлов | результат одного узла привязан к другому | нет |
+| `domain_to_subdomains` | `HAS_SUBDOMAIN` | `notexample.com` считался поддоменом `example.com` | да |
+| `domain_to_root_domain` | `HAS_SUBDOMAIN` | общая зона вроде `com.ua` считалась корневым доменом и соединяла чужие сайты | нет |
+| `ip_to_domain` | `REVERSE_RESOLVES_TO` | два имени склеены в несуществующий домен | нет |
+| `domain_to_whois` | `REGISTERED_BY` | почта регистратора записана как почта владельца | нет |
+| `domain_to_whois_history` | `REGISTERED_BY` | скрытый владелец стал организацией `REDACTED FOR PRIVACY`, общей для чужих доменов | да |
+| `domain_to_history` | `HAS_RELATED_DOMAIN` | домен связан сам с собой | да |
+| `individual_to_organization` | `WORKS_FOR` | человек связан с любой найденной по имени компанией | нет |
+| `email_to_domains`, `individual_to_domains`, `org_to_domains` | `WORKS_FOR` | контакт из WHOIS записан как сотрудник | частично |
+| `website_to_links` | `BELONGS_TO_DOMAIN` | страница чужого сайта приписана исходному домену | да |
+| `website_to_text`, `website_to_domain` | `HAS_INNER_TEXT`, `HAS_DOMAIN` | текст или домен другого сайта, если один из адресов не открылся | нет |
+| `username_to_socials_maigret` | `HAS_SOCIAL_ACCOUNT` | при сбое взят отчёт прошлого запуска | нет |
+| `org_to_infos` | человек | руководитель-компания стал человеком без имени | да |
+| `*_to_device_hudsonrock` | `ASSOCIATED_WITH_DEVICE` | разные компьютеры без имени стали одним узлом `Not Found` | да |
+| `ip_to_ports` | `HAS_PORT` | одинаковый порт разных адресов — один узел | да |
+| Любой | люди, сообщения, файлы | тёзки или записи с одинаковой подписью слиты в один узел | нет |
+
+### Найти заметные случаи
+
+Запросы только читают данные. Откройте Neo4j Browser (`http://localhost:7474`) и подставьте ID графа из адреса страницы:
+
+```cypher
+:param sketch => "ID графа";
+```
+
+```cypher
+MATCH (a {sketch_id: $sketch})-[r]->(b)
+WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL AND r.deleted_at IS NULL
+WITH a, r, b, CASE
+  WHEN a = b THEN "связь с самим собой"
+  WHEN type(r) = "HAS_SUBDOMAIN" AND NOT b.nodeLabel ENDS WITH "." + a.nodeLabel
+    THEN "не поддомен этого домена"
+  WHEN type(r) = "BELONGS_TO_DOMAIN"
+    AND NOT "." + split(split(split(a.nodeLabel, "://")[-1], "/")[0], ":")[0]
+      ENDS WITH "." + b.nodeLabel
+    THEN "сайт другого домена"
+  WHEN type(r) = "WORKS_FOR" AND b.nodeType <> "organization"
+    THEN "WORKS_FOR не с организацией"
+  WHEN b.nodeType = "organization" AND toUpper(b.nodeLabel) CONTAINS "REDACTED"
+    THEN "скрытый владелец"
+  WHEN b.nodeType = "device" AND toLower(b.nodeLabel) = "not found"
+    THEN "устройство без имени"
+  WHEN type(r) = "HAS_PORT" AND COUNT { ()-[:HAS_PORT]->(b) } > 1
+    THEN "порт нескольких адресов"
+END AS reason
+WHERE reason IS NOT NULL
+RETURN reason, a.nodeLabel AS from, type(r) AS relation, b.nodeLabel AS to
+ORDER BY reason, from
+```
+
+Люди без имени обычно ни с чем не связаны, их показывает отдельный запрос:
+
+```cypher
+MATCH (n:individual {sketch_id: $sketch})
+WHERE n.deleted_at IS NULL AND trim(coalesce(n.nodeLabel, "")) = ""
+RETURN elementId(n) AS id, n.created_at AS created
+```
+
+Пустой ответ не значит, что граф верен: случаи, где в таблице стоит «нет», запрос не находит. Найденную связь тоже проверьте: устройство без имени, например, могло принадлежать только одному человеку.
+
+### Что делать дальше
+
+1. **Надёжнее всего собрать граф заново.** Создайте новый граф, добавьте исходные узлы и запустите обогатители. Старый граф останется для сравнения.
+2. **Если граф нужно исправить на месте,** сначала сохраните его через экспорт. Затем удалите неверную связь или узел в интерфейсе и запустите обогатитель снова. Повторный запуск добавляет верные данные, но ложные связи сам не убирает.
+3. **Если узел объединил разные сущности,** удалите его и запустите обогатители на каждом исходном узле. Разделить такой узел автоматически нельзя.
