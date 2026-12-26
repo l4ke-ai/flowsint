@@ -13,14 +13,17 @@ connect outside the machine fails. Tests in `integration/` are opt-in.
 
 Each registered enricher has `enrichers/test_<enricher name>.py`;
 `test_coverage.py` fails otherwise. Near-identical enrichers can share a module
-that lists their names in `COVERS`, as `test_dehashed.py` does. Enrichers not covered yet are listed there
-in `PENDING`: remove the name when adding the tests.
+that lists their names in `COVERS`, as `test_dehashed.py` does.
+
+Bugs found by a test are marked `xfail(strict=True)` with the issue number.
+Once the bug is fixed the test fails until the mark is removed.
 
 Fixtures from `conftest.py`:
 
 - `make_enricher(cls, secrets, params)`: enricher with a fake vault, writing to `graph`;
 - `http`: replies to `requests` and `safe_get` (`http.reply(...)`, `http.fail(...)`);
-- `docker`: output of Docker based tools (`docker.reply(image, output)`);
+- `docker`: output of Docker based tools (`docker.reply(image, output)`; the output
+  can be a function of the command);
 - `graph`: `graph.nodes` and `graph.edges` the enricher wrote;
 - `log_records`: `(level, message)` of every log call.
 
