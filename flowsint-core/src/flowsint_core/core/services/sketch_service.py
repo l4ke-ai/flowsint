@@ -299,32 +299,21 @@ class SketchService(BaseService):
         user_id: UUID,
         old_node_ids: List[str],
         new_node_id: str,
-        node_data: Dict[str, Any],
     ) -> Dict[str, Any]:
-        from flowsint_core.utils import flatten
-
         self._get_sketch_with_permission(sketch_id, user_id, ["update"])
 
-        if not old_node_ids:
-            raise ValidationError("oldNodes cannot be empty")
-
-        node_type = node_data.get("type", "Node")
-        properties = {
-            "type": node_type.lower(),
-            "label": node_data.get("label", "Merged Node"),
-        }
-        flattened_data = flatten(node_data)
-        properties.update(flattened_data)
-
         try:
+            resolver = (
+                self._type_registry.build_type_resolver(user_id)
+                if self._type_registry
+                else None
+            )
             graph_service = create_graph_service(
-                sketch_id=str(sketch_id), enable_batching=False
+                sketch_id=str(sketch_id), type_resolver=resolver
             )
-            new_node_element_id = graph_service.merge_nodes(
-                old_node_ids=old_node_ids,
-                new_node_data=properties,
-                new_node_id=new_node_id,
-            )
+            new_node_element_id = graph_service.merge_nodes(old_node_ids, new_node_id)
+        except ValueError as e:
+            raise ValidationError(str(e))
         except Exception as e:
             print(f"Node merge error: {e}")
             raise DatabaseError(f"Failed to merge nodes: {str(e)}")
