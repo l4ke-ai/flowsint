@@ -72,7 +72,6 @@ async def test_certificate_service_failure_is_reported(enricher, http, log_recor
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_each_address_is_linked_only_to_its_own_name(enricher, graph):
     await run_pipeline(enricher, "192.0.2.1", "192.0.2.2")
 

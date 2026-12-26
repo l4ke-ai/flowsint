@@ -45,6 +45,18 @@ async def test_inputs_are_sent_and_the_reply_is_returned(make_enricher, n8n):
 
 
 @pytest.mark.asyncio
+async def test_all_inputs_are_sent_in_one_request(make_enricher, n8n):
+    other = {"domain": "example.org"}
+
+    await run_pipeline(
+        make_enricher(N8nConnector, params={"webhook_url": n8n.url}), INPUT, other
+    )
+
+    [(_, payload)] = n8n.received
+    assert payload["inputs"] == [INPUT, other]
+
+
+@pytest.mark.asyncio
 async def test_token_is_not_logged(make_enricher, n8n, log_records):
     enricher = make_enricher(
         N8nConnector, {"auth_token": TOKEN}, {"webhook_url": n8n.url}

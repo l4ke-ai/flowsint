@@ -59,7 +59,6 @@ async def test_tool_failure_is_logged(enricher, docker, log_records, output):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: every input is linked to every result")
 async def test_each_domain_is_linked_only_to_its_own_sites(
     enricher, graph, monkeypatch
 ):

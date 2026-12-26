@@ -39,7 +39,6 @@ async def test_unavailable_page_is_reported(enricher, http, log_records):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: results are paired by position")
 async def test_text_is_not_attributed_to_a_page_that_failed(enricher, http, graph):
     http.reply(ONE, status=503)
     http.reply(TWO, text="Second")

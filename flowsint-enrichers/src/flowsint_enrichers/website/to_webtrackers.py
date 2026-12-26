@@ -44,6 +44,7 @@ class WebsiteToWebtrackersEnricher(Enricher):
 
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         results: List[OutputType] = []
+        self.tracker_website_mapping = []
 
         for website in data:
             try:

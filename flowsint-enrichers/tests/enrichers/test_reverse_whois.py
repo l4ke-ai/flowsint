@@ -177,7 +177,6 @@ async def test_contact_is_linked_to_every_domain(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: only the first input is linked")
 async def test_shared_domain_is_linked_to_both_inputs(
     enricher, http, graph, field, make_input, values
 ):
