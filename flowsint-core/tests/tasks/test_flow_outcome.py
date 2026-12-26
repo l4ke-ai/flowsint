@@ -102,6 +102,8 @@ def launch(monkeypatch, tmp_path, db_session, log, refreshes, runs):
                 [branch(f"branch-{n}", steps) for n, steps in enumerate(branches)],
                 [{"domain": "example.com"}],
                 str(uuid.uuid4()),
+                None,
+                "My flow",
             ],
             throw=throw,
         )
@@ -156,6 +158,8 @@ def test_outcome_of_a_flow(launch, log, tmp_path, branches, status, last_line):
 
     assert scan.status == EventLevel(status)
     assert bool(scan.error) == (status != "COMPLETED")
+    assert scan.name == "My flow"
+    assert scan.completed_at >= scan.started_at
     assert log[-1] == (status, last_line)
     # The data of an investigation must not outlive its sketch in a file
     assert list(tmp_path.iterdir()) == []
@@ -215,6 +219,7 @@ def test_flow_that_cannot_start_is_shown_as_failed(launch, log, refreshes):
     assert scan.status == EventLevel.FAILED
     level, message = log[-1]
     assert (level, "'unknown' not found" in message) == ("FAILED", True)
+    assert (scan.name, bool(scan.completed_at)) == ("My flow", True)
     assert len(refreshes) == 1
 
 
@@ -231,3 +236,5 @@ def test_enricher_that_cannot_start_is_shown_as_failed(
 
     assert log[-1][0] == "FAILED"
     assert len(refreshes) == 1
+    scan = db_session.query(Scan).one()
+    assert (scan.name, bool(scan.completed_at)) == ("unknown", True)

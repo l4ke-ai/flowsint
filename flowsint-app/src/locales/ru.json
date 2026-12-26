@@ -2649,5 +2649,15 @@
   "You can close this window: the analysis continues on the server.": "Окно можно закрыть — анализ продолжится на сервере.",
   "[RussianDocsOCR] Read name, birth date and passport number from a passport scan.": "[RussianDocsOCR] Читает ФИО, дату рождения и номер паспорта по скану паспорта.",
   "X-API-Key of the local RussianDocsOCR service (if it requires one).": "X-API-Key локального сервиса RussianDocsOCR (если он его требует).",
-  "Drop fields recognised with lower confidence (0-1). Default: 0.6": "Отбрасывать поля, распознанные с меньшей уверенностью (0–1). По умолчанию: 0.6"
+  "Drop fields recognised with lower confidence (0-1). Default: 0.6": "Отбрасывать поля, распознанные с меньшей уверенностью (0–1). По умолчанию: 0.6",
+  "Running": "Выполняется",
+  "Completed": "Выполнено",
+  "Partial result": "Частичный результат",
+  "Failed": "Сбой",
+  "Outcome unknown": "Итог неизвестен",
+  "Launched in an older version, which did not record failures.": "Запущено в старой версии, которая не отмечала сбои.",
+  "Unnamed scan": "Сканирование без названия",
+  "No scans yet.": "Сканирований пока нет.",
+  "Could not load the scans.": "Не удалось загрузить сканирования.",
+  "The scan did not state the reason. See the console.": "Причина не записана. Посмотрите консоль."
 }

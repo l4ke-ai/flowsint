@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from celery import Task, states
@@ -32,6 +33,7 @@ def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
         # A legacy Column(), see run_enricher
         scan.error = "\n".join(dict.fromkeys(enricher.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
     scan.details = to_json_serializable(results)
+    scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
 
 @celery.task(name="run_enricher", bind=True)
@@ -50,6 +52,7 @@ def run_enricher(
 
         scan = Scan(
             id=scan_id,
+            name=enricher_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
         )
@@ -102,6 +105,7 @@ def run_enricher(
             # Scan.error is a legacy Column(), not Mapped[], so the stubs read
             # it as Column[str] rather than str.
             failed_scan.error = error_logs  # type: ignore[assignment]
+            failed_scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
             session.commit()
 
         if sketch_id:
@@ -133,6 +137,7 @@ def run_template_enricher(
 
         scan = Scan(
             id=scan_id,
+            name=template_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
         )
@@ -185,6 +190,7 @@ def run_template_enricher(
         if failed_scan:
             failed_scan.status = EventLevel.FAILED
             failed_scan.error = error_logs  # type: ignore[assignment]
+            failed_scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
             session.commit()
 
         if sketch_id:
