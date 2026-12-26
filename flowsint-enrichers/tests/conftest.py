@@ -2,6 +2,7 @@ import socket
 
 import pytest
 
+from flowsint_core.core.logger import LoggerSingleton
 from tests.fakes import FakeDocker, FakeGraph, FakeHttp, FakeVault
 from tests.logger import TestLogger
 
@@ -41,18 +42,22 @@ def log_records(monkeypatch):
     whatever PostgreSQL and Redis the environment points at.
     """
     records = []
+    logger = "flowsint_core.core.logger.LoggerSingleton."
     monkeypatch.setattr(
-        "flowsint_core.core.logger.LoggerSingleton._log",
-        lambda self, sketch_id, level, content: records.append(
+        logger + "_emit_event",
+        lambda self, log_id, sketch_id, level, content: records.append(
             # domain_to_tls logs a bare string.
             (level.value, content["message"] if isinstance(content, dict) else content)
         ),
     )
+    monkeypatch.setattr(logger + "_flush_batch", lambda self, force=False: None)
     monkeypatch.setattr(
         "flowsint_core.tasks.event.emit_status_event_task.apply",
         lambda *args, **kwargs: None,
     )
-    return records
+    yield records
+    # Otherwise the batch worker sends them to PostgreSQL after the test.
+    LoggerSingleton()._log_queue.queue.clear()
 
 
 @pytest.fixture(autouse=True)

@@ -90,7 +90,6 @@ async def test_failure_is_logged(enricher, http, log_records, answer):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#28: the key is in the URL quoted by the error")
 async def test_http_error_does_not_log_the_key(enricher, http, log_records):
     http.reply(API, status=403)
 

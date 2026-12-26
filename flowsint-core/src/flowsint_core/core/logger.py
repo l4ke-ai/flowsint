@@ -21,6 +21,7 @@ from ..tasks.event import emit_event_task
 from .enums import EventLevel
 from .models import Log
 from .postgre_db import get_db
+from .redaction import redact
 
 
 class LoggerSingleton:
@@ -215,6 +216,9 @@ class LoggerSingleton:
             level: Log level
             content: Log content/message
         """
+        # Here, in the caller's context: the batch worker does not know the secrets
+        content = redact(content)
+
         # Capture timestamp and sequence at the time of logging (not insertion)
         sequence = self._get_next_sequence()
         timestamp = datetime.now(timezone.utc)
@@ -269,7 +273,12 @@ class LoggerSingleton:
             from ..tasks.event import emit_status_event_task
 
             emit_status_event_task.apply(
-                args=[temp_log_id, str(sketch_id), EventLevel.COMPLETED, message]
+                args=[
+                    temp_log_id,
+                    str(sketch_id),
+                    EventLevel.COMPLETED,
+                    redact(message),
+                ]
             )
         except Exception as e:
             import logging
