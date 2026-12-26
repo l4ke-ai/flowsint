@@ -58,15 +58,18 @@ class FakeHttp:
 
 
 class FakeDocker:
-    """Docker client whose containers print prepared output."""
+    """Docker client whose containers print prepared output.
+
+    The output is text, an exception to raise, or a function of the command.
+    """
 
     def __init__(self, unexpected: list[str]) -> None:
         self.runs: list[dict[str, Any]] = []
-        self._outputs: dict[str, str | Exception] = {}
+        self._outputs: dict[str, Any] = {}
         self._unexpected = unexpected
         self.images = self.containers = self
 
-    def reply(self, image: str, output: str | Exception) -> None:
+    def reply(self, image: str, output: Any) -> None:
         self._outputs[image] = output
 
     def pull(self, image: str) -> None:
@@ -80,7 +83,8 @@ class FakeDocker:
             raise RuntimeError(f"no fake output for {image}")
         if isinstance(output, Exception):
             raise output
-        return output.encode()
+        text: str = output(kwargs["command"]) if callable(output) else output
+        return text.encode()
 
 
 class FakeVault:
