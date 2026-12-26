@@ -58,6 +58,7 @@ def create_test_template(
     is_array: bool = False,
     array_path: Optional[str] = None,
     timeout: float = 30.0,
+    relationship: Optional[str] = None,
 ) -> Template:
     """Helper to create test templates."""
     return Template(
@@ -66,7 +67,10 @@ def create_test_template(
         version=1.0,
         input=TemplateInput(type=input_type, key=input_key),
         output=TemplateOutput(
-            type=output_type, is_array=is_array, array_path=array_path
+            type=output_type,
+            is_array=is_array,
+            array_path=array_path,
+            relationship=relationship,
         ),
         request=TemplateHttpRequest(
             method=method,
@@ -471,6 +475,61 @@ class TestTemplateEnricherLinks:
         links = await self.links(mock_graph_service, "8.8.8.8", "9.9.9.9")
 
         assert links == [("9.9.9.9", "1.1.1.1"), ("9.9.9.9", "2.2.2.2")]
+
+
+class TestTemplateEnricherRelationship:
+    """How the link between the input and a result is called."""
+
+    @staticmethod
+    async def names(graph, httpx_mock, reply, **template):
+        httpx_mock.add_response(json=reply)
+        enricher = TemplateEnricher(
+            template=create_test_template(**template), sketch_id="test"
+        )
+        await enricher.execute(["8.8.8.8"])
+        return [
+            call.kwargs["rel_label"]
+            for call in graph.create_relationship.call_args_list
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "template, reply, name",
+        [
+            ({"relationship": "RESOLVES_TO"}, {"ip": "1.1.1.1"}, "RESOLVES_TO"),
+            ({}, {"ip": "1.1.1.1"}, "IS_RELATED_TO"),
+            (
+                {"output_type": "SocialAccount", "response_map": {"username": "u"}},
+                {"u": "ann"},
+                "HAS_SOCIAL_ACCOUNT",
+            ),
+        ],
+    )
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_name(
+        self, _, __, httpx_mock, mock_graph_service, template, reply, name
+    ):
+        names = await self.names(mock_graph_service, httpx_mock, reply, **template)
+
+        assert names == [name]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_node_is_not_linked_to_itself(
+        self, _, __, httpx_mock, mock_graph_service
+    ):
+        reply = {"ip": "8.8.8.8", "city": "X"}
+
+        assert await self.names(mock_graph_service, httpx_mock, reply) == []
+
+    @pytest.mark.parametrize(
+        "name", ["resolves_to", "A B", "1A", "", "СВЯЗЬ", "A`", "A\n", "A" * 65]
+    )
+    def test_wrong_name_is_refused(self, name):
+        with pytest.raises(ValueError, match="relationship"):
+            create_test_template(relationship=name)
 
 
 class TestTemplateEnricherVaultIntegration:
