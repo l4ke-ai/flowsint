@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from celery import Task, states
@@ -24,6 +25,7 @@ def run_flow(
     serialized_objects: List[dict],
     sketch_id: str | None,
     owner_id: Optional[str] = None,
+    flow_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     session = SessionLocal()
 
@@ -35,6 +37,7 @@ def run_flow(
 
         scan = Scan(
             id=scan_id,
+            name=flow_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
         )
@@ -80,6 +83,7 @@ def run_flow(
             failed_scan.status = EventLevel.FAILED
             # A legacy Column(), see run_enricher
             failed_scan.error = error_logs  # type: ignore[assignment]
+            failed_scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
             session.commit()
 
         if sketch_id:

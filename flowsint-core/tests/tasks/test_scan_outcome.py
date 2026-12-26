@@ -117,6 +117,8 @@ def test_outcome_of_an_enricher(launch, domains, status, error):
 
     assert scan.status == status
     assert (scan.error is None) if error is None else (error in scan.error)
+    assert scan.name == "lookup"
+    assert scan.completed_at >= scan.started_at
     found = [item["domain"] for item in scan.details]
     assert found == [d for d in domains if d == "found.com"]
 
@@ -213,6 +215,8 @@ def test_outcome_of_a_template(
     scan = db_session.query(Scan).one()
     assert scan.status == status
     assert bool(scan.error) == (403 in codes)
+    assert scan.name == "example"
+    assert scan.completed_at
 
 
 def with_graph(enricher, graph):

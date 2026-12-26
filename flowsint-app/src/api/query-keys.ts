@@ -72,6 +72,7 @@ export const queryKeys = {
   // Scans
   scans: {
     list: ['scans', 'list'],
+    bySketch: (sketchId: string) => ['scans', 'list', sketchId],
     detail: (scanId: string) => ['scans', scanId]
   },
 
