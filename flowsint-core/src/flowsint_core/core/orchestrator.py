@@ -28,7 +28,7 @@ class FlowOrchestrator(Enricher):
 
     def __init__(
         self,
-        sketch_id: str,
+        sketch_id: Optional[str],
         scan_id: str,
         enricher_branches: List[FlowBranch],
         vault: Optional[VaultProtocol] = None,
@@ -355,7 +355,7 @@ class FlowOrchestrator(Enricher):
     # exists for callers outside the async enricher-execution path. Not
     # changing the signature here — that's a behavioral call about how
     # FlowOrchestrator is actually invoked, not a typing fix.
-    def scan(self, values: List[str]) -> Dict[str, Any]:  # type: ignore[override]
+    def scan(self, values: List[Any]) -> Dict[str, Any]:  # type: ignore[override]
         """
         Synchronous implementation of scan that runs the async version in an event loop
         """
@@ -367,7 +367,7 @@ class FlowOrchestrator(Enricher):
         finally:
             loop.close()
 
-    async def _async_scan(self, values: List[str]) -> Dict[str, Any]:
+    async def _async_scan(self, values: List[Any]) -> Dict[str, Any]:
         """
         The actual async implementation of the scan logic
         """
