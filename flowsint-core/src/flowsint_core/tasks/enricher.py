@@ -22,6 +22,19 @@ load_all_enrichers()
 
 db: Session = next(get_db())
 
+MAX_ERROR_LENGTH = 10_000
+
+
+def save_outcome(scan: Scan, results: List[Any], errors: List[str]) -> None:
+    """COMPLETED, WARNING for a partial result, FAILED if there are only errors."""
+    if not errors:
+        scan.status = EventLevel.COMPLETED
+    else:
+        scan.status = EventLevel.WARNING if results else EventLevel.FAILED
+        # A legacy Column(), see run_enricher
+        scan.error = "\n".join(dict.fromkeys(errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
+    scan.details = to_json_serializable(results)
+
 
 @celery.task(name="run_enricher", bind=True)
 def run_enricher(
@@ -73,8 +86,7 @@ def run_enricher(
         # The preprocess method in Enricher will handle these already-parsed objects
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        scan.status = EventLevel.COMPLETED
-        scan.details = to_json_serializable(results)
+        save_outcome(scan, results, enricher.errors)
         session.commit()
 
         return {"result": scan.details}
@@ -154,8 +166,7 @@ def run_template_enricher(
 
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        scan.status = EventLevel.COMPLETED
-        scan.details = to_json_serializable(results)
+        save_outcome(scan, results, enricher.errors)
         session.commit()
 
         return {"result": scan.details}

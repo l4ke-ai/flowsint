@@ -81,7 +81,7 @@ class OrgToInfosEnricher(Enricher):
 
             # Ensure we have a valid name
             if not name:
-                Logger.error(
+                Logger.warn(
                     self.sketch_id,
                     {"message": f"Organization has no valid name: {company}"},
                 )
