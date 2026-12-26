@@ -2,7 +2,8 @@
 
 **L4KE.AI** · [Организация](https://github.com/l4ke-ai) · [Pull requests](https://github.com/l4ke-ai/flowsint/pulls) · [CI](https://github.com/l4ke-ai/flowsint/actions)
 
-[![CI](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml/badge.svg)](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml)
+[![Tests](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml/badge.svg)](https://github.com/l4ke-ai/flowsint/actions/workflows/tests.yml)
+[![Lint & Typecheck](https://github.com/l4ke-ai/flowsint/actions/workflows/lint.yml/badge.svg)](https://github.com/l4ke-ai/flowsint/actions/workflows/lint.yml)
 
 `OSINT` · `APACHE-2.0`
 
