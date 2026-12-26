@@ -37,11 +37,11 @@ pytestmark = pytest.mark.parametrize(
 )
 
 
-def line(number="AS64500"):
+def line(number="AS64500", name="EXAMPLE"):
     return json.dumps(
         {
             "as_number": number,
-            "as_name": "EXAMPLE",
+            "as_name": name,
             "as_country": "US",
             "as_range": ["192.0.2.0/24"],
         }
@@ -64,6 +64,25 @@ async def test_asn_is_linked_to_the_input(
 
     assert (asn.asn_str, asn.name, asn.country) == ("AS64500", "EXAMPLE", "US")
     assert graph.edges == [(values[0], edge, "AS64500 - EXAMPLE")]
+
+
+@pytest.mark.asyncio
+async def test_every_asn_is_returned_with_its_own_data(
+    enricher, docker, graph, flag, edge, make_input, values
+):
+    lines = [line(), "noise", line(None), line("AS64501", "SECOND"), line()]
+    docker.reply(IMAGE, "\n".join(lines))
+
+    asns = await run_pipeline(enricher, make_input(values[0]))
+
+    assert [(a.asn_str, a.name) for a in asns] == [
+        ("AS64500", "EXAMPLE"),
+        ("AS64501", "SECOND"),
+    ]
+    assert graph.edges == [
+        (values[0], edge, "AS64500 - EXAMPLE"),
+        (values[0], edge, "AS64501 - SECOND"),
+    ]
 
 
 @pytest.mark.asyncio

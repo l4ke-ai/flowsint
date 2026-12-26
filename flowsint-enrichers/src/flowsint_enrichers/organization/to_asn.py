@@ -73,8 +73,8 @@ class OrgToAsnEnricher(Enricher):
         for org in data:
             try:
                 # Use asnmap tool to get ASN info, passing the API key
-                asn_data = asnmap.launch(org.name, type="org", api_key=api_key)
-                if asn_data and "as_number" in asn_data:
+                records = asnmap.launch_by_asn(org.name, type="org", api_key=api_key)
+                for asn_data in records:
                     # Create ASN object with correct field mapping
                     asn = ASN(
                         asn_str=asn_data["as_number"],
@@ -90,11 +90,11 @@ class OrgToAsnEnricher(Enricher):
                             "message": f"[ASNMAP] Found AS{asn.number} ({asn.name}) for organization {org.name}"
                         },
                     )
-                else:
+                if not records:
                     Logger.warn(
                         self.sketch_id,
                         {
-                            "message": f"[ASNMAP] No ASN data or missing 'as_number' field for organization {org.name}. Data keys: {list(asn_data.keys()) if asn_data else 'None'}"
+                            "message": f"[ASNMAP] No ASN data for organization {org.name}"
                         },
                     )
             except Exception as e:
