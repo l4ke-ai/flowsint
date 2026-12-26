@@ -3,7 +3,7 @@ import socket
 import pytest
 
 from flowsint_core.core.logger import LoggerSingleton
-from tests.fakes import FakeDocker, FakeGraph, FakeHttp, FakeVault
+from tests.fakes import FakeDocker, FakeGraph, FakeHttp, FakeMcp, FakeVault
 from tests.logger import TestLogger
 
 PUBLIC_IP = "93.184.216.34"
@@ -134,6 +134,14 @@ def docker(monkeypatch, offline):
     fake = FakeDocker(offline)
     monkeypatch.setattr("tools.dockertool.from_env", lambda: fake)
     return fake
+
+
+@pytest.fixture
+def mcp():
+    fake = FakeMcp()
+    fake.url = fake.start()
+    yield fake
+    fake.stop()
 
 
 @pytest.fixture
