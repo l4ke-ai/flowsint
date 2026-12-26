@@ -266,3 +266,17 @@ class TestMissingRequiredVaultSecret:
 
         # Secret should be accessible
         assert enricher.get_secret("WHOXY_API_KEY") == api_key
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    """Keep mocked HTTP tests independent of live DNS; retain SSRF checks."""
+    import socket
+
+    allowed = {"haveibeenpwned.com", "api.etherscan.io"}
+
+    def resolve(host, port, **kwargs):
+        assert host in allowed, f"Unexpected DNS lookup: {host}"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+    monkeypatch.setattr("flowsint_core.core.url_safety.socket.getaddrinfo", resolve)

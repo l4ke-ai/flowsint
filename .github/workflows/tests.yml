@@ -1,10 +1,12 @@
 name: Tests
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches:
       - main
+      - "fix/**"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,6 +27,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+
+      - name: Install all workspace test dependencies
+        run: uv sync --frozen --all-packages --all-groups
 
       # Same entrypoint as local development — keeps CI and `make test` in sync.
       - name: Run tests

@@ -110,3 +110,17 @@ async def test_scan_handles_no_tech_field(monkeypatch):
     enricher = TechDetectEnricher(sketch_id="s", scan_id="t", graph_service=None)
     results = await enricher.scan([Website(url="https://example.com/")])
     assert results == []
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    """Keep mocked HTTP tests independent of live DNS; retain SSRF checks."""
+    import socket
+
+    allowed = {"example.com"}
+
+    def resolve(host, port, **kwargs):
+        assert host in allowed, f"Unexpected DNS lookup: {host}"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+    monkeypatch.setattr("flowsint_core.core.url_safety.socket.getaddrinfo", resolve)
