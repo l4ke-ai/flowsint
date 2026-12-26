@@ -1,4 +1,6 @@
 import { t } from '@/i18n' // JSON Schema for template YAML validation - matches flowsint_core/templates/types.py
+export const RELATIONSHIP_PATTERN = '^[A-Z][A-Z0-9_]{0,63}$'
+
 export const templateSchema = {
   type: 'object',
   required: ['name', 'category', 'version', 'input', 'request', 'output', 'response'],
@@ -121,6 +123,11 @@ export const templateSchema = {
         array_path: {
           type: ['string', 'null'],
           description: t("Dot-notation path to array in response (e.g., 'data.results')")
+        },
+        relationship: {
+          type: ['string', 'null'],
+          pattern: RELATIONSHIP_PATTERN,
+          description: t('Name of the relationship from the input to the output, e.g. RESOLVES_TO')
         }
       }
     },
@@ -245,6 +252,8 @@ response:
 
 output:
   type: SocialAccount
+  # Name of the relationship from the input to the output
+  relationship: HAS_SOCIAL_ACCOUNT
 
 retry:
   max_retries: 3
@@ -287,6 +296,7 @@ export interface TemplateOutput {
   type: string
   is_array?: boolean
   array_path?: string | null
+  relationship?: string | null
 }
 
 export interface TemplateRetryConfig {
