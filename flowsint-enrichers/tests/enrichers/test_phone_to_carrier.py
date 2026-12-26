@@ -27,7 +27,8 @@ async def test_carrier_is_written_to_the_phone_node(enricher, http, graph):
     [node] = graph.nodes
     assert (node.number, node.carrier) == (PHONE, "Example Mobile")
     [request] = http.requests
-    assert parse_qs(urlsplit(request.url).query)["key"] == [KEY]
+    query = parse_qs(urlsplit(request.url).query)
+    assert query == {"key": [KEY], "phone": [PHONE]}
 
 
 @pytest.mark.asyncio

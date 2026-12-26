@@ -62,13 +62,23 @@ async def test_hidden_owner_creates_no_people_or_companies(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#34: links the queried domain to itself")
 async def test_domain_is_not_related_to_itself(enricher, http, graph):
     http.reply(API, json=reply(registrant_contact=CONTACT))
 
     await run_pipeline(enricher, "example.com")
 
     assert not [edge for edge in graph.edges if edge[0] == edge[2]]
+
+
+@pytest.mark.asyncio
+async def test_other_domain_in_the_history_is_related(enricher, http, graph):
+    answer = reply(registrant_contact=CONTACT)
+    answer["whois_records"][0]["domain_name"] = "example.org"
+    http.reply(API, json=answer)
+
+    await run_pipeline(enricher, "example.com")
+
+    assert ("example.com", "HAS_RELATED_DOMAIN", "example.org") in graph.edges
 
 
 @pytest.mark.asyncio

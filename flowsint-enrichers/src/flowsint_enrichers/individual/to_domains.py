@@ -283,7 +283,6 @@ class IndividualToDomainsEnricher(Enricher):
                         contact,
                         contact_type.upper(),
                         domain_name,
-                        individual.full_name,
                         processed_individuals,
                         processed_emails,
                         processed_phones,
@@ -301,7 +300,6 @@ class IndividualToDomainsEnricher(Enricher):
         contact: Dict[str, Any],
         contact_type: str,
         domain_name: str,
-        individual_name: str,
         processed_individuals: Set[str],
         processed_emails: Set[str],
         processed_phones: Set[str],
@@ -323,12 +321,6 @@ class IndividualToDomainsEnricher(Enricher):
 
             # Create individual node
             self.create_node(contact_individual)
-
-            # Create relationship between contact individual and main individual
-            main_individual = Individual(
-                first_name="", last_name="", full_name=individual_name
-            )
-            self.create_relationship(contact_individual, main_individual, "WORKS_FOR")
 
         # Create relationship between individual and domain
         domain_obj_contact = Domain(domain=domain_name)
