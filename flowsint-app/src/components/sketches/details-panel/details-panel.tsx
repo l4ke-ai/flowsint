@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/popover'
 import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { itemText } from '@/lib/item-text'
 import { FieldType, FormField, findActionItemByKey } from '@/lib/action-items'
 import { CopyButton } from '@/components/copy'
 import {
@@ -480,7 +482,7 @@ const DetailsPanel = memo(() => {
 
   const copyField = (value: any): string | undefined => {
     if (typeof value === 'string') return value
-    else if (Array.isArray(value) && value.length > 0) return value.join(',')
+    else if (Array.isArray(value) && value.length > 0) return value.map(itemText).join(',')
     else return undefined
   }
 
@@ -630,6 +632,15 @@ const DetailsPanel = memo(() => {
                         {Array.isArray(value) ? value.join(', ') : formatValue(value)}
                       </span>
                     )
+                  ) : Array.isArray(value) && value.length > 0 ? (
+                    // Not editable: a text field would replace the items with a string
+                    <div className="flex flex-col items-end gap-1 min-w-0">
+                      {value.map((item, index) => (
+                        <Badge key={index} variant="secondary" className="max-w-full truncate">
+                          {itemText(item)}
+                        </Badge>
+                      ))}
+                    </div>
                   ) : canEdit ? (
                     <PropertyInput
                       value={String(value || '')}

@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
+from flowsint_core.utils import from_text
 from flowsint_types import FlowsintType
 
 from .repository import Neo4jGraphRepository
@@ -43,7 +44,8 @@ def merged_attributes(
             if all(value in (None, "", []) for value in own.values()):
                 result[name] = theirs
             elif isinstance(own.get(name), list) and isinstance(theirs.get(name), list):
-                extra = [item for item in theirs[name] if item not in own[name]]
+                known = [_identity(item) for item in own[name]]
+                extra = [item for item in theirs[name] if _identity(item) not in known]
                 result[name] = {name: own[name] + extra}
     return {key: value for values in result.values() for key, value in values.items()}
 
@@ -55,6 +57,15 @@ def _by_attribute(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     for key, value in data.items():
         result.setdefault(".".join(key.split(".")[:2]), {})[key] = value
     return result
+
+
+def _identity(item: Any) -> Any:
+    # An email typed by hand is a string, one found by an enricher is an object
+    item = from_text(item)
+    if not isinstance(item, dict):
+        return item
+    data = {k: v for k, v in item.items() if k not in ("nodeLabel", "nodeKey")}
+    return next(iter(data.values())) if len(data) == 1 else data
 
 
 class GraphService:
