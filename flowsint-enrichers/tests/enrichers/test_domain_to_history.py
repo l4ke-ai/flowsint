@@ -122,3 +122,31 @@ async def test_shared_owner_is_linked_to_both_domains(
     } == {"example.com", "example.org"}
     # The API limits the rate of requests.
     assert pauses == [1]
+
+
+@pytest.mark.asyncio
+async def test_every_role_and_shared_detail_of_a_contact_is_linked(
+    enricher, http, graph
+):
+    http.reply(
+        API,
+        json=reply(
+            registrant_contact=CONTACT,
+            administrative_contact=CONTACT,
+            technical_contact=CONTACT | {"full_name": "Dana Fox"},
+        ),
+    )
+
+    await run_pipeline(enricher, "example.com")
+
+    assert set(graph.edges) >= {
+        ("Ann Lee", "IS_REGISTRANT_CONTACT", "example.com"),
+        ("Ann Lee", "IS_ADMINISTRATIVE_CONTACT", "example.com"),
+        ("Example LLC", "IS_ADMINISTRATIVE_CONTACT", "example.com"),
+        ("Dana Fox", "IS_TECHNICAL_CONTACT", "example.com"),
+        ("Dana Fox", "HAS_EMAIL", "ann@example.net"),
+        ("Dana Fox", "LIVES_AT", "1 Main St, Almaty, Kazakhstan"),
+    }
+    phones = {start for start, label, _ in graph.edges if label == "HAS_PHONE"}
+    assert phones == {"Ann Lee", "Dana Fox"}
+    assert [n.nodeLabel for n in graph.nodes].count("Ann Lee") == 1

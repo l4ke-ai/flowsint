@@ -1,3 +1,6 @@
+import re
+import unicodedata
+from collections import Counter
 from typing import Dict, List, Set, Union
 
 from tools.organizations.sirene import SireneTool
@@ -7,6 +10,31 @@ from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.individual import Individual
 from flowsint_types.organization import Organization
+
+
+def name_words(name: str) -> Counter[str]:
+    """Words of a name without case, accents and punctuation."""
+    plain = unicodedata.normalize("NFKD", name.casefold())
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return Counter(re.findall(r"\w+", plain))
+
+
+def is_director(person: Individual, org: Organization) -> bool:
+    """Whether the person has the name of one of the directors.
+
+    The registry lists all first names and can add a second last name in
+    brackets: "JEANNE MARIE", "EXEMPLE (MARTIN)". One last name and one first
+    name are enough, in any order.
+    """
+    words = name_words(person.full_name or "")
+    for director in org.dirigeants or []:
+        first_names = name_words(director.first_name or "")
+        for part in re.split(r"[()]", director.last_name or ""):
+            last_name = name_words(part)
+            rest = words - last_name
+            if last_name and last_name <= words and rest and rest <= first_names:
+                return True
+    return False
 
 
 @flowsint_enricher
@@ -312,18 +340,16 @@ class IndividualToOrgEnricher(Enricher):
             # Create individual node
             self.create_node(individual)
 
-        # Finally, create relationships between all individuals and all organizations
+        # The registry searches by text and also finds companies of other people:
+        # link the person only to those where a director has the same name
         for individual in original_input:
-            individual_id = individual.full_name
-            for org in results:
-                org_key = f"{org.name}_FR"
-
-                # Create relationship between individual and organization
+            own = [org for org in results if is_director(individual, org)]
+            for org in own:
                 self.create_relationship(individual, org, "WORKS_FOR")
 
-        self.log_graph_message(
-            f"Created {len(results)} organizations and {len(original_input)} individuals with relationships"
-        )
+            self.log_graph_message(
+                f"{individual.full_name}: found {len(results)} organizations, a director has the same name in {len(own)}"
+            )
 
         return results
 
