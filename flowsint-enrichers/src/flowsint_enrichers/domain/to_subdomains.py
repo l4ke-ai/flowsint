@@ -1,4 +1,4 @@
-from typing import List
+from typing import Any, Dict, List, Optional
 
 import requests
 from tools.network.subfinder import SubfinderTool
@@ -9,6 +9,9 @@ from flowsint_core.utils import is_valid_domain
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.domain import Domain
 
+# How many names the final message shows
+EXAMPLES = 5
+
 
 @flowsint_enricher
 class SubdomainEnricher(Enricher):
@@ -17,6 +20,19 @@ class SubdomainEnricher(Enricher):
     # Define types as class attributes - base class handles schema generation automatically
     InputType = Domain
     OutputType = Domain
+
+    def __init__(
+        self,
+        sketch_id: Optional[str] = None,
+        scan_id: Optional[str] = None,
+        **kwargs: Any,
+    ):
+        super().__init__(
+            sketch_id=sketch_id,
+            scan_id=scan_id,
+            params_schema=self.get_params_schema(),
+            **kwargs,
+        )
 
     @classmethod
     def name(cls) -> str:
@@ -29,6 +45,26 @@ class SubdomainEnricher(Enricher):
     @classmethod
     def key(cls) -> str:
         return "domain"
+
+    @classmethod
+    def get_params_schema(cls) -> List[Dict[str, Any]]:
+        """Declare parameters for this enricher."""
+        return [
+            {
+                "name": "max_subdomains",
+                "type": "select",
+                "description": "How many subdomains of each domain to add. "
+                "Names closest to the domain come first.",
+                "required": False,
+                "default": "2000",
+                "options": [
+                    {"label": "500", "value": "500"},
+                    {"label": "2000", "value": "2000"},
+                    {"label": "10000", "value": "10000"},
+                    {"label": "All", "value": "all"},
+                ],
+            }
+        ]
 
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         """Find subdomains using subfinder (Docker) or fallback to crt.sh."""
@@ -91,32 +127,43 @@ class SubdomainEnricher(Enricher):
         return subdomains
 
     def postprocess(
-        self, results: List[OutputType], original_input: List[InputType]
+        self, results: List[Any], original_input: List[InputType]
     ) -> List[OutputType]:
         output: List[OutputType] = []
+        limit = self.params.get("max_subdomains") or "2000"
         for domain_obj in results:
             if not self._graph_service:
                 continue
-            for subdomain in domain_obj["subdomains"]:
-                output.append(Domain(domain=subdomain))
-                Logger.info(
-                    self.sketch_id,
-                    {"message": f"{domain_obj['domain']} -> {subdomain}"},
-                )
-
-                # Create subdomain node
-                parent_domain_obj = Domain(domain=domain_obj["domain"])
+            found = sorted(
+                domain_obj["subdomains"], key=lambda name: (name.count("."), name)
+            )
+            kept = found if limit == "all" else found[: int(limit)]
+            parent_domain_obj = Domain(domain=domain_obj["domain"])
+            for subdomain in kept:
                 subdomain_obj = Domain(domain=subdomain)
+                output.append(subdomain_obj)
                 self.create_node(subdomain_obj)
-
-                # Create relationship from parent domain to subdomain
                 self.create_relationship(
                     parent_domain_obj, subdomain_obj, "HAS_SUBDOMAIN"
                 )
 
-            self.log_graph_message(
-                f"{domain_obj['domain']} -> {len(domain_obj['subdomains'])} subdomain(s) found."
+            # One message, a line for each of thousands of names slows the scan
+            examples = ", ".join(kept[:EXAMPLES]) + (
+                ", ..." if len(kept) > EXAMPLES else ""
             )
+            self.log_graph_message(
+                f"{domain_obj['domain']} -> {len(found)} subdomain(s) found"
+                + (f": {examples}" if kept else ".")
+            )
+            if len(kept) < len(found):
+                Logger.warn(
+                    self.sketch_id,
+                    {
+                        "message": f"Only {len(kept)} of {len(found)} subdomains of "
+                        f"{domain_obj['domain']} were added. Raise max_subdomains "
+                        "to add more."
+                    },
+                )
 
         return output
 

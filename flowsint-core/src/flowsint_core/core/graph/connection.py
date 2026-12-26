@@ -5,15 +5,18 @@ This module provides a singleton connection manager for Neo4j with proper
 connection pooling and transaction management.
 """
 
+import logging
 import os
 import re
 from threading import Lock
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
 from neo4j import Driver, GraphDatabase, ManagedTransaction
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 # Dynamic labels ($(...)) used by the repository need Neo4j 5.26.
 MIN_NEO4J_VERSION = (5, 26)
@@ -32,6 +35,7 @@ class Neo4jConnection:
     _lock: Lock = Lock()
     _driver: Optional[Driver] = None
     _server_checked: bool = False
+    _indexes: Set[Tuple[str, Tuple[str, ...]]] = set()
 
     def __new__(
         cls,
@@ -196,6 +200,23 @@ class Neo4jConnection:
 
         with self.get_driver().session() as session:
             return session.execute_write(_execute_batch)
+
+    def ensure_index(self, label: str, properties: Tuple[str, ...]) -> None:
+        """
+        Create an index of nodes if the database does not have it.
+
+        Args:
+            label: Node label as it is written in a query, already quoted
+            properties: Names of the indexed properties
+        """
+        if (label, properties) in self._indexes:
+            return
+        self._indexes.add((label, properties))
+        fields = ", ".join(f"n.{name}" for name in properties)
+        try:
+            self.query(f"CREATE INDEX IF NOT EXISTS FOR (n:{label}) ON ({fields})")
+        except Exception as e:  # writing works without it, only slower
+            logger.warning(f"No index of {label} on {fields}: {e}")
 
     def close(self) -> None:
         """Close the driver connection."""

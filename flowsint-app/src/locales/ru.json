@@ -2660,5 +2660,6 @@
   "No scans yet.": "Сканирований пока нет.",
   "Could not load the scans.": "Не удалось загрузить сканирования.",
   "The scan did not state the reason. See the console.": "Причина не записана. Посмотрите консоль.",
-  "Unexpected error during merging.": "Не удалось объединить узлы."
+  "Unexpected error during merging.": "Не удалось объединить узлы.",
+  "How many subdomains of each domain to add. Names closest to the domain come first.": "Сколько поддоменов каждого домена добавить. Сначала идут имена, ближайшие к домену."
 }
