@@ -134,6 +134,9 @@ class Scan(Base):
         ForeignKey("sketches.id", onupdate="CASCADE", ondelete="CASCADE"),
         nullable=True,
     )
+    # The enricher, template or flow that was launched. Empty in the scans of
+    # older versions, whose status is COMPLETED even if they failed.
+    name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Same legacy Column() style as Log.type above.
     status: Any = Column(SQLEnum(EventLevel), default=EventLevel.PENDING)
     started_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

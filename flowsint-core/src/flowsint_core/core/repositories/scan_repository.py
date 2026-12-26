@@ -3,6 +3,8 @@
 from typing import List
 from uuid import UUID
 
+from sqlalchemy.orm import defer
+
 from ..models import Scan, Sketch
 from .base import BaseRepository
 
@@ -23,6 +25,7 @@ class ScanRepository(BaseRepository[Scan]):
         )
 
     def get_accessible_by_sketch_id(self, user_id: UUID, sketch_id: UUID) -> List[Scan]:
+        """Scans of the sketch, the latest first, without loading their results."""
         inv_ids = self._get_accessible_investigation_ids(user_id)
         if not inv_ids:
             return []
@@ -31,6 +34,8 @@ class ScanRepository(BaseRepository[Scan]):
             self._db.query(Scan)
             .join(Sketch, Sketch.id == Scan.sketch_id)
             .filter(Sketch.investigation_id.in_(inv_ids), Sketch.id == sketch_id)
+            .options(defer(Scan.details))  # type: ignore[arg-type]
+            .order_by(Scan.started_at.desc())
             .all()
         )
 
