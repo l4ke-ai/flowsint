@@ -9,6 +9,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
@@ -117,7 +118,7 @@ class DomainToWhoisHistoryEnricher(Enricher):
                     email_str = registrant.get("email")
                     email = (
                         Email(email=email_str)
-                        if email_str and self.__is_valid_email(email_str)
+                        if self.__is_valid_email(email_str) and not is_hidden(email_str)
                         else None
                     )
 
@@ -183,10 +184,9 @@ class DomainToWhoisHistoryEnricher(Enricher):
         """Check if a value is redacted or privacy-protected."""
         if not value:
             return True
-        upper = value.upper()
-        return "REDACTED" in upper or "PRIVACY" in upper or "ANONYMISED" in upper
+        return is_hidden(value)
 
-    def __is_valid_email(self, email: str) -> bool:
+    def __is_valid_email(self, email: Optional[str]) -> bool:
         if not email:
             return False
         pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"

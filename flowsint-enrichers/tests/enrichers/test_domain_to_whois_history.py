@@ -15,7 +15,7 @@ CONTACT = {
     "postalCode": "050000",
     "country": "KAZAKHSTAN",
 }
-HIDDEN = {key: "REDACTED" for key in CONTACT}
+HIDDEN = [{key: value for key in CONTACT} for value in ("REDACTED", "Data Protected")]
 
 
 def reply(*contacts):
@@ -56,7 +56,7 @@ async def test_former_owner_is_linked_to_the_domain(enricher, http, graph):
 
 @pytest.mark.asyncio
 async def test_hidden_owner_creates_no_person_or_address(enricher, http, graph):
-    http.reply(API, json=reply(HIDDEN))
+    http.reply(API, json=reply(*HIDDEN))
 
     await run_pipeline(enricher, "example.com")
 
@@ -65,7 +65,7 @@ async def test_hidden_owner_creates_no_person_or_address(enricher, http, graph):
 
 @pytest.mark.asyncio
 async def test_hidden_owner_creates_no_organization(enricher, http, graph):
-    http.reply(API, json=reply(HIDDEN))
+    http.reply(API, json=reply(*HIDDEN))
 
     await run_pipeline(enricher, "example.com")
 

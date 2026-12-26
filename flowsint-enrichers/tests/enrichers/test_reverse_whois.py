@@ -102,15 +102,21 @@ async def test_domain_and_its_contact_are_linked(
 
 
 @pytest.mark.asyncio
-async def test_hidden_contact_creates_no_people(
-    enricher, http, graph, field, make_input, values
+@pytest.mark.parametrize("hidden", ["REDACTED FOR PRIVACY", "Data Protected"])
+@pytest.mark.parametrize("real", [False, True])
+async def test_only_a_real_contact_creates_a_person(
+    enricher, http, graph, field, make_input, values, hidden, real
 ):
-    hidden = {key: "REDACTED FOR PRIVACY" for key in CONTACT}
-    http.reply(API, json=reply("example.com", contact=hidden))
+    contact = {key: hidden for key in CONTACT}
+    if real:
+        contact["full_name"] = "Privacy Jones"
+    http.reply(API, json=reply("example.com", contact=contact))
 
     await run_pipeline(enricher, make_input(values[0]))
 
-    assert not [n for n in graph.nodes if "REDACTED" in n.nodeLabel]
+    labels = [node.nodeLabel for node in graph.nodes]
+    assert hidden not in labels
+    assert ("Privacy Jones" in labels) == real
 
 
 @pytest.mark.asyncio
