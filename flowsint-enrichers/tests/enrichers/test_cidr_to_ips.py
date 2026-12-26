@@ -59,3 +59,26 @@ async def test_tool_failure_is_logged_without_the_key(enricher, docker, log_reco
     assert await run_pipeline(enricher, "192.0.2.0/31") == []
     assert failures(log_records)
     assert KEY not in str(log_records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("network", ["10.0.0.0/15", "2001:db8::/111"])
+async def test_too_large_network_is_skipped_with_an_error(
+    enricher, docker, log_records, network
+):
+    docker.reply(IMAGE, "192.0.2.1\n")
+
+    [ip] = await run_pipeline(enricher, network, "192.0.2.1/32")
+
+    assert ip.address == "192.0.2.1"
+    assert len(docker.runs) == 1
+    [failure] = failures(log_records)
+    assert network in failure and "131072" in failure
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("network", ["10.0.0.0/16", "2001:db8::/112"])
+async def test_network_of_the_largest_size_is_expanded(enricher, docker, network):
+    docker.reply(IMAGE, "192.0.2.1\n")
+
+    assert len(await run_pipeline(enricher, network)) == 1
