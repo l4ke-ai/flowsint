@@ -13,7 +13,12 @@ import { useConfirm } from '@/components/use-confirm-dialog'
 
 import { YamlEditor } from './yaml-editor'
 import { AIChatPanel, type AIChatPanelHandle } from './ai-chat-panel'
-import { defaultTemplate, templateSchema, type TemplateData } from './template-schema'
+import {
+  defaultTemplate,
+  templateSchema,
+  RELATIONSHIP_PATTERN,
+  type TemplateData
+} from './template-schema'
 import { TemplateEditorHeader } from './template-editor-header'
 import { TemplateIOBar } from './template-io-bar'
 import { TemplateTestPanel, type TestResult } from './template-test-panel'
@@ -68,6 +73,10 @@ function validateTemplate(content: string): {
 
   if (parsed.output && !parsed.output.type) {
     errors.push('output.type is required')
+  }
+  const relationship = parsed.output?.relationship
+  if (relationship != null && !new RegExp(RELATIONSHIP_PATTERN).test(String(relationship))) {
+    errors.push('output.relationship must consist of capital Latin letters, digits and _')
   }
 
   if (parsed.response) {

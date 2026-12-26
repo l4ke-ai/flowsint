@@ -1,11 +1,22 @@
 """Pydantic schemas for enricher templates."""
 
+import re
 from datetime import datetime
 from typing import Any, Dict, Optional
 
 from pydantic import UUID4, BaseModel, Field, field_validator
 
+from flowsint_core.templates.types import RELATIONSHIP_PATTERN
+
 from .base import ORMBase
+
+
+def _check_relationship(content: Dict[str, Any]) -> None:
+    name = (content.get("output") or {}).get("relationship")
+    if name is not None and not re.fullmatch(RELATIONSHIP_PATTERN, str(name)):
+        raise ValueError(
+            "output.relationship must consist of capital Latin letters, digits and _"
+        )
 
 
 class EnricherTemplateCreate(BaseModel):
@@ -63,6 +74,7 @@ class EnricherTemplateCreate(BaseModel):
         # Validate output
         if "output" in v and "type" not in v.get("output", {}):
             raise ValueError("output.type is required")
+        _check_relationship(v)
 
         # Validate response
         response = v.get("response", {})
@@ -106,6 +118,7 @@ class EnricherTemplateUpdate(BaseModel):
                 f"Missing required fields in content: {', '.join(missing)}"
             )
 
+        _check_relationship(v)
         return v
 
 

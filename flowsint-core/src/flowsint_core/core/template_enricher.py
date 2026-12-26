@@ -532,7 +532,11 @@ class TemplateEnricher(Enricher):
             for output in results:
                 self.create_node(input)
                 self.create_node(output)
-                self.create_relationship(input, output, "HAS_SOCIAL_ACCOUNT")
+                # A lookup of an IP that returns the same IP only completes its node
+                if type(input) is not type(output) or input.nodeKey != output.nodeKey:
+                    self.create_relationship(
+                        input, output, self.template.output.relationship_name
+                    )
                 self.log_graph_message(
                     f"[{self.template.name.upper()}] {input.nodeLabel} -> {output.nodeLabel}"
                 )
