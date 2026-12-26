@@ -429,6 +429,50 @@ class TestTemplateEnricherArrayResponse:
         assert len(results) == 2
 
 
+class TestTemplateEnricherLinks:
+    """Every result is linked to the input it was found by."""
+
+    @staticmethod
+    async def links(mock_graph_service, *addresses):
+        template = create_test_template(is_array=True, array_path="results")
+        enricher = TemplateEnricher(template=template, sketch_id="test")
+        await enricher.execute(list(addresses))
+        return [
+            (call.kwargs["from_obj"].address, call.kwargs["to_obj"].address)
+            for call in mock_graph_service.create_relationship.call_args_list
+        ]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_all_results_of_one_input_are_linked(
+        self, mock_logger, base_logger, httpx_mock, mock_graph_service
+    ):
+        found = ["1.1.1.1", "2.2.2.2", "3.3.3.3"]
+        httpx_mock.add_response(json={"results": [{"ip": ip} for ip in found]})
+
+        links = await self.links(mock_graph_service, "8.8.8.8")
+
+        assert links == [("8.8.8.8", ip) for ip in found]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_failed_input_does_not_shift_the_links(
+        self, mock_logger, base_logger, httpx_mock, mock_graph_service
+    ):
+        api = "https://api.example.com"
+        httpx_mock.add_response(url=f"{api}/8.8.8.8", status_code=404)
+        httpx_mock.add_response(
+            url=f"{api}/9.9.9.9",
+            json={"results": [{"ip": "1.1.1.1"}, {"ip": "2.2.2.2"}]},
+        )
+
+        links = await self.links(mock_graph_service, "8.8.8.8", "9.9.9.9")
+
+        assert links == [("9.9.9.9", "1.1.1.1"), ("9.9.9.9", "2.2.2.2")]
+
+
 class TestTemplateEnricherVaultIntegration:
     """Tests for vault/secrets integration."""
 
