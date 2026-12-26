@@ -104,7 +104,7 @@ class DomainToDehashed(Enricher):
                     response_json = api_request.json()
                 except Exception as e:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(DomainToDehashed) Failed to parse JSON for {domain.domain}: {e}"
                         },
@@ -112,6 +112,15 @@ class DomainToDehashed(Enricher):
                     continue
 
                 dehashed_entries = response_json.get("entries", [])
+                if not dehashed_entries and api_request.status_code == 200:
+                    Logger.info(
+                        self.sketch_id,
+                        {
+                            "message": f"(DomainToDehashed) Nothing found for '{domain.domain}'."
+                        },
+                    )
+                    continue
+
                 if not dehashed_entries:
                     Logger.error(
                         self.sketch_id,
@@ -125,7 +134,9 @@ class DomainToDehashed(Enricher):
                 if api_balance:
                     Logger.info(
                         self.sketch_id,
-                        f"(DomainToDehashed) Your remaining API balance is {api_balance}.",
+                        {
+                            "message": f"(DomainToDehashed) Your remaining API balance is {api_balance}."
+                        },
                     )
 
                 for entry in dehashed_entries:

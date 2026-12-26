@@ -314,7 +314,7 @@ function NodeColorsSection() {
                 </Label>
               </div>
               <ColorPicker
-                value={localColors[itemType]}
+                value={localColors[itemType] ?? ''}
                 onChange={(color) => handleColorChange(itemType, color)}
                 triggerSize="sm"
                 align="end"

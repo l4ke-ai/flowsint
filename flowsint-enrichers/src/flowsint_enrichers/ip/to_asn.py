@@ -73,14 +73,11 @@ class IpToAsnEnricher(Enricher):
         for ip in data:
             try:
                 # Use asnmap tool to get ASN info, passing the API key
-                asn_data = asnmap.launch(ip.address, type="ip", api_key=api_key)
-                if asn_data and "as_number" in asn_data:
-                    # Parse ASN number from string like "AS16276" to integer 16276
-                    asn_string = asn_data["as_number"]
-                    asn_number = int(asn_string.replace("AS", "").replace("as", ""))
+                records = asnmap.launch_by_asn(ip.address, type="ip", api_key=api_key)
+                for asn_data in records:
                     # Create ASN object with correct field mapping
                     asn = ASN(
-                        number=asn_number,
+                        asn_str=asn_data["as_number"],
                         name=asn_data.get("as_name", ""),
                         country=asn_data.get("as_country", ""),
                         description=asn_data.get("as_name", ""),
@@ -93,12 +90,10 @@ class IpToAsnEnricher(Enricher):
                             "message": f"[ASNMAP] Found AS{asn.number} ({asn.name}) for IP {ip.address}"
                         },
                     )
-                else:
+                if not records:
                     Logger.warn(
                         self.sketch_id,
-                        {
-                            "message": f"[ASNMAP] No ASN data or missing 'as_number' field for IP {ip.address}. Data keys: {list(asn_data.keys()) if asn_data else 'None'}"
-                        },
+                        {"message": f"[ASNMAP] No ASN data for IP {ip.address}"},
                     )
             except Exception as e:
                 Logger.error(

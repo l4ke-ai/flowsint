@@ -1,6 +1,8 @@
 import json
+import re
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import List
 
 from flowsint_core.core.enricher_base import Enricher
@@ -10,6 +12,11 @@ from flowsint_types import Username
 from flowsint_types.social_account import SocialAccount
 
 false_positives = ["LeagueOfLegends"]
+
+
+def last_line(output: str) -> str:
+    """The last line without the terminal colors."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", output).strip().split("\n")[-1]
 
 
 @flowsint_enricher
@@ -32,15 +39,34 @@ class MaigretEnricher(Enricher):
     def key(cls) -> str:
         return "username"
 
-    def run_maigret(self, username: str) -> Path:
-        output_file = Path(f"/tmp/report_{username}_simple.json")
+    def run_maigret(self, username: str, directory: str) -> Path:
+        output_file = Path(directory) / f"report_{username}_simple.json"
         try:
-            subprocess.run(
-                ["maigret", username, "-J", "simple", "-fo", "/tmp"],
+            result = subprocess.run(
+                # --timeout is in seconds per site, the default is 30
+                [
+                    "maigret",
+                    username,
+                    "--timeout",
+                    "10",
+                    "-J",
+                    "simple",
+                    "-fo",
+                    directory,
+                ],
                 capture_output=True,
                 text=True,
-                timeout=100,
+                timeout=300,
             )
+            if result.returncode != 0:
+                # The reason can be in either stream.
+                output = f"{last_line(result.stdout)} {last_line(result.stderr)}"
+                Logger.error(
+                    self.sketch_id,
+                    {
+                        "message": f"Maigret failed for {username} with exit code {result.returncode}: {output}"
+                    },
+                )
         except Exception as e:
             Logger.error(
                 self.sketch_id,
@@ -140,8 +166,11 @@ class MaigretEnricher(Enricher):
             if not profile.value:
                 continue
             try:
-                output_file = self.run_maigret(profile.value)
-                parsed = self.parse_maigret_output(profile, output_file)
+                # A directory of this run only: a report left by another run
+                # must not be taken for the result of this one.
+                with TemporaryDirectory(prefix="maigret_") as directory:
+                    output_file = self.run_maigret(profile.value, directory)
+                    parsed = self.parse_maigret_output(profile, output_file)
                 results.extend(parsed)
             except Exception as e:
                 Logger.error(

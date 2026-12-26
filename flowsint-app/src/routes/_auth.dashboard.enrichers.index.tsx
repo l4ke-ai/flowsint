@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect, type HistoryState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,7 @@ function TemplatesPage() {
       const content = e.target?.result as string
       navigate({
         to: '/dashboard/enrichers/new' as string,
-        state: { importedContent: content }
+        state: { importedContent: content } as HistoryState
       })
     }
     reader.onerror = () => {
@@ -130,7 +130,7 @@ function TemplatesPage() {
             {t('Template enrichers are currently in')} <strong>{t('beta')}</strong>
             {t('. Feel free to')}{' '}
             <a
-              href="https://github.com/flowsint/flowsint/issues"
+              href="https://github.com/l4ke-ai/flowsint/issues"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium underline underline-offset-2"

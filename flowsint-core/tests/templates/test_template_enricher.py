@@ -58,6 +58,7 @@ def create_test_template(
     is_array: bool = False,
     array_path: Optional[str] = None,
     timeout: float = 30.0,
+    relationship: Optional[str] = None,
 ) -> Template:
     """Helper to create test templates."""
     return Template(
@@ -66,7 +67,10 @@ def create_test_template(
         version=1.0,
         input=TemplateInput(type=input_type, key=input_key),
         output=TemplateOutput(
-            type=output_type, is_array=is_array, array_path=array_path
+            type=output_type,
+            is_array=is_array,
+            array_path=array_path,
+            relationship=relationship,
         ),
         request=TemplateHttpRequest(
             method=method,
@@ -429,6 +433,105 @@ class TestTemplateEnricherArrayResponse:
         assert len(results) == 2
 
 
+class TestTemplateEnricherLinks:
+    """Every result is linked to the input it was found by."""
+
+    @staticmethod
+    async def links(mock_graph_service, *addresses):
+        template = create_test_template(is_array=True, array_path="results")
+        enricher = TemplateEnricher(template=template, sketch_id="test")
+        await enricher.execute(list(addresses))
+        return [
+            (call.kwargs["from_obj"].address, call.kwargs["to_obj"].address)
+            for call in mock_graph_service.create_relationship.call_args_list
+        ]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_all_results_of_one_input_are_linked(
+        self, mock_logger, base_logger, httpx_mock, mock_graph_service
+    ):
+        found = ["1.1.1.1", "2.2.2.2", "3.3.3.3"]
+        httpx_mock.add_response(json={"results": [{"ip": ip} for ip in found]})
+
+        links = await self.links(mock_graph_service, "8.8.8.8")
+
+        assert links == [("8.8.8.8", ip) for ip in found]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_failed_input_does_not_shift_the_links(
+        self, mock_logger, base_logger, httpx_mock, mock_graph_service
+    ):
+        api = "https://api.example.com"
+        httpx_mock.add_response(url=f"{api}/8.8.8.8", status_code=404)
+        httpx_mock.add_response(
+            url=f"{api}/9.9.9.9",
+            json={"results": [{"ip": "1.1.1.1"}, {"ip": "2.2.2.2"}]},
+        )
+
+        links = await self.links(mock_graph_service, "8.8.8.8", "9.9.9.9")
+
+        assert links == [("9.9.9.9", "1.1.1.1"), ("9.9.9.9", "2.2.2.2")]
+
+
+class TestTemplateEnricherRelationship:
+    """How the link between the input and a result is called."""
+
+    @staticmethod
+    async def names(graph, httpx_mock, reply, **template):
+        httpx_mock.add_response(json=reply)
+        enricher = TemplateEnricher(
+            template=create_test_template(**template), sketch_id="test"
+        )
+        await enricher.execute(["8.8.8.8"])
+        return [
+            call.kwargs["rel_label"]
+            for call in graph.create_relationship.call_args_list
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "template, reply, name",
+        [
+            ({"relationship": "RESOLVES_TO"}, {"ip": "1.1.1.1"}, "RESOLVES_TO"),
+            ({}, {"ip": "1.1.1.1"}, "IS_RELATED_TO"),
+            (
+                {"output_type": "SocialAccount", "response_map": {"username": "u"}},
+                {"u": "ann"},
+                "HAS_SOCIAL_ACCOUNT",
+            ),
+        ],
+    )
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_name(
+        self, _, __, httpx_mock, mock_graph_service, template, reply, name
+    ):
+        names = await self.names(mock_graph_service, httpx_mock, reply, **template)
+
+        assert names == [name]
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.enricher_base.Logger")
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_node_is_not_linked_to_itself(
+        self, _, __, httpx_mock, mock_graph_service
+    ):
+        reply = {"ip": "8.8.8.8", "city": "X"}
+
+        assert await self.names(mock_graph_service, httpx_mock, reply) == []
+
+    @pytest.mark.parametrize(
+        "name", ["resolves_to", "A B", "1A", "", "СВЯЗЬ", "A`", "A\n", "A" * 65]
+    )
+    def test_wrong_name_is_refused(self, name):
+        with pytest.raises(ValueError, match="relationship"):
+            create_test_template(relationship=name)
+
+
 class TestTemplateEnricherVaultIntegration:
     """Tests for vault/secrets integration."""
 
@@ -615,6 +718,45 @@ class TestTemplateEnricherErrorHandling:
         results = await enricher.scan(inputs)
 
         assert len(results) == 1
+
+
+class TestTemplateEnricherLogs:
+    """A failure must not look like an ordinary message in the scan log."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "reply, level",
+        [
+            ({"status_code": 403}, "error"),
+            ({"status_code": 404}, "warn"),
+            ({"text": "not json"}, "error"),
+        ],
+    )
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_level(self, logger, httpx_mock, reply, level):
+        from flowsint_types import Ip
+
+        httpx_mock.add_response(**reply)
+        enricher = TemplateEnricher(template=create_test_template(), sketch_id="test")
+
+        assert await enricher.scan([Ip(address="8.8.8.8")]) == []
+
+        assert getattr(logger, level).call_count == 1
+        other = {"error", "warn"} - {level}
+        assert not getattr(logger, other.pop()).called
+
+    @pytest.mark.asyncio
+    @patch("flowsint_core.core.template_enricher.Logger")
+    async def test_timeout_is_an_error(self, logger, httpx_mock):
+        from flowsint_types import Ip
+
+        httpx_mock.add_exception(httpx.TimeoutException("timeout"))
+        template = create_test_template(retry=TemplateRetryConfig(max_retries=0))
+        enricher = TemplateEnricher(template=template, sketch_id="test")
+
+        await enricher.scan([Ip(address="8.8.8.8")])
+
+        assert logger.error.call_count == 1
 
 
 class TestTemplateEnricherFromYaml:

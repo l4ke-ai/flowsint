@@ -1,6 +1,6 @@
 import pytest
 
-from flowsint_types.domain import Domain
+from flowsint_types.domain import Domain, get_root_domain
 
 
 def test_valid_domain_from_object():
@@ -41,3 +41,21 @@ def test_domain_type_from_none():
     with pytest.raises(Exception) as e_info:
         Domain()
     assert "1 validation error for Domain" in str(e_info.value)
+
+
+@pytest.mark.parametrize(
+    "domain, root",
+    [
+        ("www.example.com", "example.com"),
+        ("www.example.co.uk", "example.co.uk"),
+        ("www.example.com.ua", "example.com.ua"),
+        ("www.example.com.kz", "example.com.kz"),
+        ("www.ann.github.io", "ann.github.io"),
+        ("com.ua", "com.ua"),
+        ("github.io", "github.io"),
+    ],
+)
+def test_root_domain(domain, root):
+    assert get_root_domain(domain) == root
+    assert Domain(domain=domain).root is (domain == root)
+    assert Domain(domain=root).root

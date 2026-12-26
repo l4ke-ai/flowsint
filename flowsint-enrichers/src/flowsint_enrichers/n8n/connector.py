@@ -19,6 +19,9 @@ class N8nConnector(Enricher):
     InputType = Any
     OutputType = Any
 
+    # The workflow receives all inputs in one request.
+    takes_all_inputs = True
+
     def __init__(
         self,
         sketch_id: Optional[str] = None,
@@ -263,7 +266,8 @@ Check Flowsint logs for detailed debugging information.
         url = params["webhook_url"]
         Logger.info(self.sketch_id, {"message": f"n8n connector url: {url}"})
         headers = {"Content-Type": "application/json"}
-        if "auth_token" in params:
+        # A missing optional parameter is present with the value None.
+        if params.get("auth_token"):
             headers["Authorization"] = f"Bearer {params['auth_token']}"
 
         payload = {

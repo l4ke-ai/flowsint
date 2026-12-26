@@ -9,6 +9,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types import Domain, Email, Individual, Location, Phone
 
 load_dotenv()
@@ -166,7 +167,7 @@ class IndividualToDomainsEnricher(Enricher):
         full_name = contact.get("full_name", "")
 
         # Skip if name is redacted
-        if "REDACTED" in full_name or "REDACTED FOR PRIVACY" in full_name:
+        if is_hidden(full_name):
             return None
 
         # Parse full name into first and last name
@@ -179,15 +180,11 @@ class IndividualToDomainsEnricher(Enricher):
         phone = contact.get("phone_number", "")
 
         # Skip if email is redacted or invalid
-        if (
-            "REDACTED" in email
-            or "REDACTED FOR PRIVACY" in email
-            or not self.__is_valid_email(email)
-        ):
+        if is_hidden(email) or not self.__is_valid_email(email):
             email = ""
 
         # Skip if phone is redacted
-        if "REDACTED" in phone or "REDACTED FOR PRIVACY" in phone:
+        if is_hidden(phone):
             phone = ""
 
         # Extract address information
@@ -197,13 +194,13 @@ class IndividualToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if address is redacted
-        if "REDACTED" in address or "REDACTED FOR PRIVACY" in address:
+        if is_hidden(address):
             address = ""
-        if "REDACTED" in city or "REDACTED FOR PRIVACY" in city:
+        if is_hidden(city):
             city = ""
-        if "REDACTED" in zip_code or "REDACTED FOR PRIVACY" in zip_code:
+        if is_hidden(zip_code):
             zip_code = ""
-        if "REDACTED" in country or "REDACTED FOR PRIVACY" in country:
+        if is_hidden(country):
             country = ""
 
         # Create individual object
@@ -233,7 +230,7 @@ class IndividualToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if any part is redacted
-        if any("REDACTED" in field for field in [address, city, zip_code, country]):
+        if any(is_hidden(field) for field in [address, city, zip_code, country]):
             return None
 
         if not all([address, city, zip_code, country]):
@@ -283,7 +280,6 @@ class IndividualToDomainsEnricher(Enricher):
                         contact,
                         contact_type.upper(),
                         domain_name,
-                        individual.full_name,
                         processed_individuals,
                         processed_emails,
                         processed_phones,
@@ -301,7 +297,6 @@ class IndividualToDomainsEnricher(Enricher):
         contact: Dict[str, Any],
         contact_type: str,
         domain_name: str,
-        individual_name: str,
         processed_individuals: Set[str],
         processed_emails: Set[str],
         processed_phones: Set[str],
@@ -317,12 +312,12 @@ class IndividualToDomainsEnricher(Enricher):
             return
 
         individual_id = f"{contact_individual.first_name}_{contact_individual.last_name}_{contact_individual.full_name}"
-        if individual_id in processed_individuals:
-            return
+        # The node is created once, but the contact is linked to every domain
+        if individual_id not in processed_individuals:
+            processed_individuals.add(individual_id)
 
-        processed_individuals.add(individual_id)
-        # Create individual node
-        self.create_node(contact_individual)
+            # Create individual node
+            self.create_node(contact_individual)
 
         # Create relationship between individual and domain
         domain_obj_contact = Domain(domain=domain_name)
@@ -330,22 +325,16 @@ class IndividualToDomainsEnricher(Enricher):
             contact_individual, domain_obj_contact, f"IS_{contact_type}_CONTACT"
         )
 
-        # Create relationship between contact individual and main individual
-        main_individual = Individual(
-            first_name="", last_name="", full_name=individual_name
-        )
-        self.create_relationship(contact_individual, main_individual, "WORKS_FOR")
-
         # Process email addresses
         if contact_individual.email_addresses:
             for email_obj in contact_individual.email_addresses:
                 email_str = email_obj.email
-                if email_str and email_str not in processed_emails:
-                    processed_emails.add(email_str)
-
+                if email_str:
                     # Create email node
                     email_obj = Email(email=email_str)
-                    self.create_node(email_obj)
+                    if email_str not in processed_emails:
+                        processed_emails.add(email_str)
+                        self.create_node(email_obj)
 
                     # Create relationship between individual and email
                     self.create_relationship(contact_individual, email_obj, "HAS_EMAIL")
@@ -354,12 +343,12 @@ class IndividualToDomainsEnricher(Enricher):
         if contact_individual.phone_numbers:
             for phone_obj in contact_individual.phone_numbers:
                 phone_str = phone_obj.number
-                if phone_str and phone_str not in processed_phones:
-                    processed_phones.add(phone_str)
-
+                if phone_str:
                     # Create phone node
                     phone_obj = Phone(number=phone_str)
-                    self.create_node(phone_obj)
+                    if phone_str not in processed_phones:
+                        processed_phones.add(phone_str)
+                        self.create_node(phone_obj)
 
                     # Create relationship between individual and phone
                     self.create_relationship(contact_individual, phone_obj, "HAS_PHONE")
@@ -376,8 +365,8 @@ class IndividualToDomainsEnricher(Enricher):
                 # Create address node
                 self.create_node(address)
 
-                # Create relationship between individual and address
-                self.create_relationship(contact_individual, address, "LIVES_AT")
+            # Create relationship between individual and address
+            self.create_relationship(contact_individual, address, "LIVES_AT")
 
 
 # Make types available at module level for easy access

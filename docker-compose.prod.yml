@@ -1,5 +1,17 @@
 name: flowsint-prod
 
+# Everything of Flowsint is built from this checkout:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# To update, pull the code and run the same command again.
+
+# api and celery are one image
+x-api-image: &api-image
+  image: flowsint-api:local
+  build:
+    context: .
+    dockerfile: flowsint-api/Dockerfile
+    target: production
+
 services:
   postgres:
     image: postgres:15-alpine
@@ -64,7 +76,7 @@ services:
       start_period: 30s
 
   api:
-    image: ghcr.io/flowsint/flowsint-api:${FLOWSINT_VERSION:-latest}
+    <<: *api-image
     container_name: flowsint-api-prod
     restart: always
     ports:
@@ -106,7 +118,7 @@ services:
       - flowsint_network
 
   celery:
-    image: ghcr.io/flowsint/flowsint-api:${FLOWSINT_VERSION:-latest}
+    <<: *api-image
     container_name: flowsint-celery-prod
     restart: always
     command:
@@ -121,6 +133,10 @@ services:
       ]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    group_add:
+      # Enrichers that run tools in Docker need the group of the socket. The
+      # default is the container's own group, which changes nothing.
+      - "${DOCKER_GID:-1001}"
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-flowsint}:${POSTGRES_PASSWORD:-flowsint}@postgres:5432/${POSTGRES_DB:-flowsint}
       - SSRF_ALLOWED_PRIVATE_HOSTS=${SSRF_ALLOWED_PRIVATE_HOSTS:-}
@@ -159,7 +175,10 @@ services:
   app:
     # Frontend bundle uses same-origin relative URLs; nginx inside the image
     # proxies /api/ to the "api" service. No VITE_API_URL needed.
-    image: ghcr.io/flowsint/flowsint-app:${FLOWSINT_VERSION:-latest}
+    image: flowsint-app:local
+    build:
+      context: ./flowsint-app
+      dockerfile: Dockerfile
     container_name: flowsint-app-prod
     restart: always
     ports:

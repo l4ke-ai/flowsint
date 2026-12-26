@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from celery import Task, states
@@ -9,6 +10,7 @@ from flowsint_core.utils import to_json_serializable
 from flowsint_enrichers import ENRICHER_REGISTRY, load_all_enrichers
 
 from ..core.celery import celery
+from ..core.enricher_base import Enricher
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
@@ -21,6 +23,17 @@ from ..templates.types import Template
 load_all_enrichers()
 
 db: Session = next(get_db())
+
+MAX_ERROR_LENGTH = 10_000
+
+
+def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
+    scan.status = enricher.outcome
+    if enricher.errors:
+        # A legacy Column(), see run_enricher
+        scan.error = "\n".join(dict.fromkeys(enricher.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
+    scan.details = to_json_serializable(results)
+    scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
 
 @celery.task(name="run_enricher", bind=True)
@@ -39,6 +52,7 @@ def run_enricher(
 
         scan = Scan(
             id=scan_id,
+            name=enricher_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
         )
@@ -73,8 +87,7 @@ def run_enricher(
         # The preprocess method in Enricher will handle these already-parsed objects
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        scan.status = EventLevel.COMPLETED
-        scan.details = to_json_serializable(results)
+        save_outcome(scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
@@ -92,7 +105,13 @@ def run_enricher(
             # Scan.error is a legacy Column(), not Mapped[], so the stubs read
             # it as Column[str] rather than str.
             failed_scan.error = error_logs  # type: ignore[assignment]
+            failed_scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
             session.commit()
+
+        if sketch_id:
+            Logger.completed(
+                sketch_id, {"message": error_logs}, outcome=EventLevel.FAILED
+            )
 
         self.update_state(state=states.FAILURE)
         raise ex
@@ -118,6 +137,7 @@ def run_template_enricher(
 
         scan = Scan(
             id=scan_id,
+            name=template_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
         )
@@ -154,8 +174,7 @@ def run_template_enricher(
 
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        scan.status = EventLevel.COMPLETED
-        scan.details = to_json_serializable(results)
+        save_outcome(scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
@@ -171,7 +190,13 @@ def run_template_enricher(
         if failed_scan:
             failed_scan.status = EventLevel.FAILED
             failed_scan.error = error_logs  # type: ignore[assignment]
+            failed_scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
             session.commit()
+
+        if sketch_id:
+            Logger.completed(
+                sketch_id, {"message": error_logs}, outcome=EventLevel.FAILED
+            )
 
         self.update_state(state=states.FAILURE)
         raise ex

@@ -65,21 +65,19 @@ export function usePasteListener(handlers: PasteHandlers, options: UsePasteListe
       const payloads = parseClipboard(clipboardData)
 
       payloads.forEach((payload) => {
-        const handler = handlersRef.current[payload.type]
-        if (!handler) return
-
+        const handlers = handlersRef.current
         switch (payload.type) {
           case 'text':
-            handler(payload.text, event)
+            handlers.text?.(payload.text, event)
             break
           case 'html':
-            handler(payload.html, event)
+            handlers.html?.(payload.html, event)
             break
           case 'image':
-            handler(payload.file, event)
+            handlers.image?.(payload.file, event)
             break
           case 'files':
-            handler(payload.files, event)
+            handlers.files?.(payload.files, event)
             break
         }
       })

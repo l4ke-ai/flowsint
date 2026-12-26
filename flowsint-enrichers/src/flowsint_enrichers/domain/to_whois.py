@@ -1,14 +1,45 @@
-from typing import List
+import re
+from typing import Any, List, Optional
 
 import whois
+from whois.exceptions import WhoisDomainNotFoundError
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
 from flowsint_types.organization import Organization
 from flowsint_types.whois import Whois
+
+
+def registrant_email(whois_info: Any) -> Optional[Email]:
+    """Email of the domain owner, None if it is hidden or not stated.
+
+    `whois_info.emails` holds every address of the reply, and the first one is
+    usually the abuse contact of the registrar. For some zones the parser
+    returns that contact as `registrant_email` too, so it is excluded.
+    """
+    text = whois_info.text or ""
+    abuse = re.findall(r"Registrar Abuse Contact Email:\s*(\S+)", text, re.IGNORECASE)
+    parsed = whois_info.registrant_email or []
+    candidates = [
+        *re.findall(r"^\s*Registrant Email:\s*(\S+)", text, re.IGNORECASE | re.M),
+        *(
+            email
+            for email in (parsed if isinstance(parsed, list) else [parsed])
+            if email not in abuse
+        ),
+    ]
+    for candidate in candidates:
+        if is_hidden(candidate):
+            continue
+        try:
+            return Email(email=candidate)
+        except ValueError:
+            continue
+    return None
 
 
 @flowsint_enricher
@@ -38,18 +69,6 @@ class WhoisEnricher(Enricher):
             try:
                 whois_info = whois.whois(domain.domain)
                 if whois_info:
-                    # Extract emails from whois data
-                    emails = []
-                    if whois_info.emails:
-                        if isinstance(whois_info.emails, list):
-                            emails = [
-                                Email(email=email)
-                                for email in whois_info.emails
-                                if email
-                            ]
-                        else:
-                            emails = [Email(email=whois_info.emails)]
-
                     # Convert datetime objects to ISO format strings
                     creation_date_str = None
                     if whois_info.creation_date:
@@ -85,7 +104,7 @@ class WhoisEnricher(Enricher):
 
                     # Create organization object if org info is available
                     organization = None
-                    if whois_info.org:
+                    if whois_info.org and not is_hidden(whois_info.org):
                         organization = Organization(name=str(whois_info.org))
 
                     whois_obj = Whois(
@@ -97,12 +116,17 @@ class WhoisEnricher(Enricher):
                         organization=organization,
                         city=str(whois_info.city) if whois_info.city else None,
                         country=str(whois_info.country) if whois_info.country else None,
-                        email=emails[0] if emails else None,
+                        email=registrant_email(whois_info),
                         creation_date=creation_date_str,
                         expiration_date=expiration_date_str,
                     )
                     results.append(whois_obj)
 
+            except WhoisDomainNotFoundError:
+                Logger.info(
+                    self.sketch_id,
+                    {"message": f"Domain {domain.domain} is not registered."},
+                )
             except Exception as e:
                 Logger.error(
                     self.sketch_id,

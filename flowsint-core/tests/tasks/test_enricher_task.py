@@ -6,11 +6,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from flowsint_core.core.enums import EventLevel
 from flowsint_core.tasks import enricher as enricher_task
 
 
 class RecordingEnricher:
     """Stands in for a real enricher: records nothing, executes to no results."""
+
+    errors: List[str] = []
+    outcome = EventLevel.COMPLETED
 
     async def execute(self, values: List[dict]) -> List[Any]:
         return []

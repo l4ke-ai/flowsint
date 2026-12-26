@@ -79,6 +79,22 @@ OutputType = MyEnricher.OutputType
 
 **Постобработка (postprocess)** создаёт структуру в графовой базе данных. После завершения сканирования этот метод получает и результаты, и исходные входные данные. Он создаёт узлы Neo4j для каждой сущности, устанавливает связи между ними и возвращает итоговые результаты. Такое разделение отделяет логику графа от бизнес-логики.
 
+### Обработка нескольких входов
+
+Если пользователь выбрал несколько узлов, базовый класс вызывает `scan` и `postprocess` отдельно для каждого из них: в `data` и `input_data` приходит список из одного элемента. Поэтому все результаты в `postprocess` относятся к этому входу, и их нужно связать именно с ним. Не сопоставляйте входы и результаты по порядку через `zip()`: у одного входа может быть несколько результатов, и все, кроме первого, останутся без связи.
+
+Из этого следуют ещё два правила:
+
+- Исключение для одного входа записывается в лог и не останавливает обработку остальных. Запуск завершается ошибкой, только если не обработался ни один вход.
+- `scan` вызывается несколько раз на одном объекте. Если вы храните в `self` промежуточные данные для `postprocess`, очищайте их в начале `scan`.
+
+Если обогатителю нужны все входы сразу, например чтобы отправить их одним запросом, задайте атрибут класса `takes_all_inputs`. Так работает `n8n_connector`. В этом случае запоминайте в `scan`, из какого входа получен каждый результат.
+
+```python
+class MyEnricher(Enricher):
+    takes_all_inputs = True
+```
+
 ## Создание простого обогатителя
 
 Пройдём весь путь создания полноценного обогатителя с нуля. Мы построим обогатитель, который преобразует домены в IP-адреса с помощью DNS-разрешения.
@@ -202,24 +218,27 @@ OutputType = DomainToIpEnricher.OutputType
 
         Args:
             results: IP objects from scan phase
-            input_data: Original Domain objects (preprocessed input)
+            input_data: The Domain object the results were found by
 
         Returns:
             IP objects (unchanged)
         """
         # Create nodes and relationships
-        for domain, ip in zip(input_data, results):
+        for domain in input_data:
             # Create nodes by passing Pydantic objects directly
             self.create_node(domain)
-            self.create_node(ip)
 
-            # Create relationship by passing Pydantic objects directly
-            self.create_relationship(domain, ip, "RESOLVES_TO")
+            # input_data has one domain, so all results belong to it
+            for ip in results:
+                self.create_node(ip)
 
-            # Log the operation
-            self.log_graph_message(
-                f"IP found for domain {domain.domain} -> {ip.address}"
-            )
+                # Create relationship by passing Pydantic objects directly
+                self.create_relationship(domain, ip, "RESOLVES_TO")
+
+                # Log the operation
+                self.log_graph_message(
+                    f"IP found for domain {domain.domain} -> {ip.address}"
+                )
 
         return results
 ```

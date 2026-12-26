@@ -8,6 +8,7 @@ from tools.network.whoxy import WhoxyTool
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types import Email, Phone
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
@@ -29,9 +30,9 @@ class OrgToDomainsEnricher(Enricher):
         self,
         sketch_id: Optional[str] = None,
         scan_id: Optional[str] = None,
-        vault=None,
+        vault: Any = None,
         params: Optional[Dict[str, Any]] = None,
-    ):
+    ) -> None:
         super().__init__(
             sketch_id=sketch_id,
             scan_id=scan_id,
@@ -71,9 +72,15 @@ class OrgToDomainsEnricher(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         """Find domains related to organizations using whoxy api."""
         domains: List[OutputType] = []
-        self._extracted_data = []  # Store all extracted data for postprocess
-        self._extracted_individuals = []  # Store extracted individuals for testing
-        self._extracted_organizations = []  # Store extracted organizations for testing
+        self._extracted_data: List[
+            Dict[str, Any]
+        ] = []  # Store all extracted data for postprocess
+        self._extracted_individuals: List[
+            Dict[str, Any]
+        ] = []  # Store extracted individuals for testing
+        self._extracted_organizations: List[
+            Dict[str, Any]
+        ] = []  # Store extracted organizations for testing
         api_key = self.get_secret("WHOXY_API_KEY", os.getenv("WHOXY_API_KEY"))
 
         for org in data:
@@ -126,7 +133,7 @@ class OrgToDomainsEnricher(Enricher):
                 )
         return domains
 
-    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]):
+    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]) -> None:
         """Process contacts and extract individuals and organizations during scan method."""
         org_name = extracted_info["org"].name
         domain_name = extracted_info["domain"].domain
@@ -227,7 +234,7 @@ class OrgToDomainsEnricher(Enricher):
         """Check if a value is redacted."""
         if not value:
             return True
-        return "REDACTED FOR PRIVACY" in value.upper() or "PRIVACY" in value.upper()
+        return is_hidden(value)
 
     def __extract_individual_from_contact(
         self, contact: Dict[str, Any], contact_type: str
@@ -355,7 +362,7 @@ class OrgToDomainsEnricher(Enricher):
         contact_type: str,
         domain_name: str,
         org_name: str,
-    ):
+    ) -> None:
         """Extract additional non-redacted information from contact data."""
         # Extract country information
         country_name = contact.get("country_name", "")
@@ -423,19 +430,10 @@ class OrgToDomainsEnricher(Enricher):
         # Track processed input organizations to ensure they're created
         processed_input_orgs: Set[str] = set()
 
-        # Process extracted individuals (already filtered and extracted during scan)
-        for individual_info in self._extracted_individuals:
-            individual = individual_info["individual"]
-            contact_type = individual_info["contact_type"]
-            domain_name = individual_info["domain_name"]
-            org_name = individual_info["org_name"]
-
-            Logger.info(
-                self.sketch_id,
-                {
-                    "message": f"[WHOXY] Processing individual: {individual.full_name} ({contact_type}) for {domain_name}"
-                },
-            )
+        # Every found domain is linked, even if all of its contacts are hidden
+        for extracted_info in self._extracted_data:
+            org_name = extracted_info["org"].name
+            domain_name = extracted_info["domain"].domain
 
             # Create organization node if not already processed
             if org_name not in processed_input_orgs:
@@ -464,6 +462,19 @@ class OrgToDomainsEnricher(Enricher):
                     org_obj_domain, domain_obj_org, "HAS_REGISTERED_DOMAIN"
                 )
 
+        # Process extracted individuals (already filtered and extracted during scan)
+        for individual_info in self._extracted_individuals:
+            individual = individual_info["individual"]
+            contact_type = individual_info["contact_type"]
+            domain_name = individual_info["domain_name"]
+
+            Logger.info(
+                self.sketch_id,
+                {
+                    "message": f"[WHOXY] Processing individual: {individual.full_name} ({contact_type}) for {domain_name}"
+                },
+            )
+
             # Create individual node if not already processed
             individual_id = (
                 f"{individual.first_name}_{individual.last_name}_{individual.full_name}"
@@ -478,42 +489,44 @@ class OrgToDomainsEnricher(Enricher):
                 )
                 self.create_node(individual)
 
-                # Create relationship between individual and domain
-                domain_obj_ind = Domain(domain=domain_name)
-                self.create_relationship(
-                    individual, domain_obj_ind, f"IS_{contact_type.upper()}_CONTACT"
-                )
-
-                # Create relationship between individual and organization
-                org_obj_ind = Organization(name=org_name)
-                self.create_relationship(individual, org_obj_ind, "WORKS_FOR")
+            # The node is created once, but the contact is linked to every domain
+            domain_obj_ind = Domain(domain=domain_name)
+            self.create_relationship(
+                individual, domain_obj_ind, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             # Process email addresses
             if individual.email_addresses:
                 for email_obj in individual.email_addresses:
                     email_str = email_obj.email
-                    if email_str and email_str not in processed_emails:
-                        processed_emails.add(email_str)
-                        Logger.info(
-                            self.sketch_id,
-                            {"message": f"[WHOXY] Creating email node: {email_str}"},
-                        )
+                    if email_str:
                         email_obj = Email(email=email_str)
-                        self.create_node(email_obj)
+                        if email_str not in processed_emails:
+                            processed_emails.add(email_str)
+                            Logger.info(
+                                self.sketch_id,
+                                {
+                                    "message": f"[WHOXY] Creating email node: {email_str}"
+                                },
+                            )
+                            self.create_node(email_obj)
                         self.create_relationship(individual, email_obj, "HAS_EMAIL")
 
             # Process phone numbers
             if individual.phone_numbers:
                 for phone_obj in individual.phone_numbers:
                     phone_str = phone_obj.number
-                    if phone_str and phone_str not in processed_phones:
-                        processed_phones.add(phone_str)
-                        Logger.info(
-                            self.sketch_id,
-                            {"message": f"[WHOXY] Creating phone node: {phone_str}"},
-                        )
+                    if phone_str:
                         phone_obj = Phone(number=phone_str)
-                        self.create_node(phone_obj)
+                        if phone_str not in processed_phones:
+                            processed_phones.add(phone_str)
+                            Logger.info(
+                                self.sketch_id,
+                                {
+                                    "message": f"[WHOXY] Creating phone node: {phone_str}"
+                                },
+                            )
+                            self.create_node(phone_obj)
                         self.create_relationship(individual, phone_obj, "HAS_PHONE")
 
             # Process physical address from contact data
@@ -532,7 +545,7 @@ class OrgToDomainsEnricher(Enricher):
                         },
                     )
                     self.create_node(address)
-                    self.create_relationship(individual, address, "LIVES_AT")
+                self.create_relationship(individual, address, "LIVES_AT")
 
             self.log_graph_message(
                 f"Processed individual {individual.full_name} ({contact_type}) for domain {domain_name}"
@@ -543,7 +556,6 @@ class OrgToDomainsEnricher(Enricher):
             organization = organization_info["organization"]
             contact_type = organization_info["contact_type"]
             domain_name = organization_info["domain_name"]
-            org_name = organization_info["org_name"]
 
             Logger.info(
                 self.sketch_id,
@@ -551,33 +563,6 @@ class OrgToDomainsEnricher(Enricher):
                     "message": f"[WHOXY] Processing organization: {organization.name} ({contact_type}) for {domain_name}"
                 },
             )
-
-            # Create input organization node if not already processed
-            if org_name not in processed_input_orgs:
-                processed_input_orgs.add(org_name)
-                Logger.info(
-                    self.sketch_id,
-                    {"message": f"[WHOXY] Creating organization node: {org_name}"},
-                )
-                org_obj = Organization(name=org_name)
-                self.create_node(org_obj)
-
-            # Create domain node if not already processed
-            if domain_name not in processed_domains:
-                processed_domains.add(domain_name)
-                Logger.info(
-                    self.sketch_id,
-                    {"message": f"[WHOXY] Creating domain node: {domain_name}"},
-                )
-                domain_obj = Domain(domain=domain_name)
-                self.create_node(domain_obj)
-
-                # Create relationship between input organization and domain
-                org_obj_domain2 = Organization(name=org_name)
-                domain_obj_org2 = Domain(domain=domain_name)
-                self.create_relationship(
-                    org_obj_domain2, domain_obj_org2, "HAS_REGISTERED_DOMAIN"
-                )
 
             # Create extracted organization node if not already processed
             if organization.name not in processed_organizations:
@@ -590,13 +575,13 @@ class OrgToDomainsEnricher(Enricher):
                 )
                 self.create_node(organization)
 
-                # Create relationship between extracted organization and domain
-                domain_obj_extracted = Domain(domain=domain_name)
-                self.create_relationship(
-                    organization,
-                    domain_obj_extracted,
-                    f"IS_{contact_type.upper()}_CONTACT",
-                )
+            # Create relationship between extracted organization and domain
+            domain_obj_extracted = Domain(domain=domain_name)
+            self.create_relationship(
+                organization,
+                domain_obj_extracted,
+                f"IS_{contact_type.upper()}_CONTACT",
+            )
 
             self.log_graph_message(
                 f"Processed organization {organization.name} ({contact_type}) for domain {domain_name}"

@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useRef, useState, useMemo, useCallback, memo } from 'react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { itemText } from '@/lib/item-text'
 import { Search, Users, Link, Filter, Calendar } from 'lucide-react'
 import { useIcon } from '@/hooks/use-icon'
 import {
@@ -71,7 +72,10 @@ const NodeItem = memo(function NodeItem({
   const formatNodeData = useCallback((data: any) => {
     if (!data) return ''
     const entries = Object.entries(data)
-      .map(([key, value]) => `${key}:${value ? value : 'N/A'}`)
+      .map(
+        ([key, value]) =>
+          `${key}:${Array.isArray(value) ? value.map(itemText).join(', ') : value || 'N/A'}`
+      )
       .join(', ')
     return entries
   }, [])

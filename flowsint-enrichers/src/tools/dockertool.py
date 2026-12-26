@@ -18,9 +18,10 @@ class DockerTool(Tool):
         try:
             self.client = from_env()
         except Exception as e:
-            raise RuntimeError(
-                f"Failed to connect to Docker daemon. Is Docker running? Error: {e}"
-            )
+            hint = "Is Docker running?"
+            if "Permission denied" in str(e):
+                hint = "No access to its socket: set DOCKER_GID, see README."
+            raise RuntimeError(f"Failed to connect to Docker daemon. {hint} Error: {e}")
 
     @classmethod
     def get_image(cls) -> str:

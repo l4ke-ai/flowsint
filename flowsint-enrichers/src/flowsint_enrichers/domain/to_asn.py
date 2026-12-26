@@ -73,16 +73,13 @@ class DomainToAsnEnricher(Enricher):
         for domain in data:
             try:
                 # Use asnmap tool to get ASN info from domain, passing the API key
-                asn_data = asnmap.launch(domain.domain, type="domain", api_key=api_key)
-
-                if asn_data and "as_number" in asn_data:
-                    # Parse ASN number from string like "AS16276" to integer 16276
-                    asn_string = asn_data["as_number"]
-                    asn_number = int(asn_string.replace("AS", "").replace("as", ""))
-
+                records = asnmap.launch_by_asn(
+                    domain.domain, type="domain", api_key=api_key
+                )
+                for asn_data in records:
                     # Create ASN object with correct field mapping
                     asn = ASN(
-                        number=asn_number,
+                        asn_str=asn_data["as_number"],
                         name=asn_data.get("as_name", ""),
                         country=asn_data.get("as_country", ""),
                         description=asn_data.get("as_name", ""),
@@ -96,12 +93,10 @@ class DomainToAsnEnricher(Enricher):
                             "message": f"[ASNMAP] Found AS{asn.number} ({asn.name}) for domain {domain.domain}"
                         },
                     )
-                else:
+                if not records:
                     Logger.warn(
                         self.sketch_id,
-                        {
-                            "message": f"[ASNMAP] No ASN data or missing 'as_number' field for domain {domain.domain}"
-                        },
+                        {"message": f"[ASNMAP] No ASN data for domain {domain.domain}"},
                     )
 
             except Exception as e:

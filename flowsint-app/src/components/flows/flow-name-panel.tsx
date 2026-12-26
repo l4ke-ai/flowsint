@@ -28,7 +28,7 @@ export const FlowNamePanel = ({ flow, onUpdate, disabled = false }: FlowNamePane
   const updateFlowMutation = useMutation({
     mutationFn: ({ flowId, body }: { flowId: string; body: BodyInit }) =>
       flowService.update(flowId, body),
-    onSuccess: (data, variables) => {
+    onSuccess: (_, variables) => {
       if (onUpdate) {
         onUpdate(variables.body as Partial<Flow>)
       }

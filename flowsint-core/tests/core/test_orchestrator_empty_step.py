@@ -15,6 +15,7 @@ class FakeEnricher:
         self._name = name
         self._outputs = outputs
         self.calls: List[List[Any]] = []
+        self.errors: List[str] = []
 
     def name(self) -> str:
         return self._name
@@ -37,9 +38,7 @@ def step(node_id: str, step_type: str, depth: int) -> FlowStep:
 
 
 @pytest.fixture
-def logger(monkeypatch, tmp_path):
-    # The orchestrator writes enricher_logs/*.json relative to the working directory.
-    monkeypatch.chdir(tmp_path)
+def logger(monkeypatch):
     monkeypatch.setattr(FlowOrchestrator, "_load_enrichers", lambda self: None)
     mock = MagicMock()
     monkeypatch.setattr(orchestrator_module, "Logger", mock)

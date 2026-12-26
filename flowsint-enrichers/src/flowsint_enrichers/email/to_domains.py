@@ -9,6 +9,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
@@ -140,7 +141,7 @@ class EmailToDomainsEnricher(Enricher):
         full_name = contact.get("full_name", "")
 
         # Skip if name is redacted
-        if "REDACTED" in full_name or "REDACTED FOR PRIVACY" in full_name:
+        if is_hidden(full_name):
             return None
 
         # Parse full name into first and last name
@@ -153,15 +154,11 @@ class EmailToDomainsEnricher(Enricher):
         phone = contact.get("phone_number", "")
 
         # Skip if email is redacted or invalid
-        if (
-            "REDACTED" in email
-            or "REDACTED FOR PRIVACY" in email
-            or not self.__is_valid_email(email)
-        ):
+        if is_hidden(email) or not self.__is_valid_email(email):
             email = ""
 
         # Skip if phone is redacted
-        if "REDACTED" in phone or "REDACTED FOR PRIVACY" in phone:
+        if is_hidden(phone):
             phone = ""
 
         # Extract address information
@@ -171,13 +168,13 @@ class EmailToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if address is redacted
-        if "REDACTED" in address or "REDACTED FOR PRIVACY" in address:
+        if is_hidden(address):
             address = ""
-        if "REDACTED" in city or "REDACTED FOR PRIVACY" in city:
+        if is_hidden(city):
             city = ""
-        if "REDACTED" in zip_code or "REDACTED FOR PRIVACY" in zip_code:
+        if is_hidden(zip_code):
             zip_code = ""
-        if "REDACTED" in country or "REDACTED FOR PRIVACY" in country:
+        if is_hidden(country):
             country = ""
 
         # Create individual object
@@ -207,7 +204,7 @@ class EmailToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if any part is redacted
-        if any("REDACTED" in field for field in [address, city, zip_code, country]):
+        if any(is_hidden(field) for field in [address, city, zip_code, country]):
             return None
 
         if not all([address, city, zip_code, country]):
@@ -258,7 +255,6 @@ class EmailToDomainsEnricher(Enricher):
                         contact,
                         contact_type.upper(),
                         domain_name,
-                        email.email,
                         processed_individuals,
                         processed_emails,
                         processed_phones,
@@ -276,7 +272,6 @@ class EmailToDomainsEnricher(Enricher):
         contact: Dict[str, Any],
         contact_type: str,
         domain_name: str,
-        email_address: str,
         processed_individuals: Set[str],
         processed_emails: Set[str],
         processed_phones: Set[str],
@@ -292,13 +287,12 @@ class EmailToDomainsEnricher(Enricher):
         individual_id = (
             f"{individual.first_name}_{individual.last_name}_{individual.full_name}"
         )
-        if individual_id in processed_individuals:
-            return
+        # The node is created once, but the contact is linked to every domain
+        if individual_id not in processed_individuals:
+            processed_individuals.add(individual_id)
 
-        processed_individuals.add(individual_id)
-
-        # Create individual node
-        self.create_node(individual)
+            # Create individual node
+            self.create_node(individual)
 
         # Create relationship between individual and domain
         domain_obj_ind = Domain(domain=domain_name)
@@ -306,20 +300,16 @@ class EmailToDomainsEnricher(Enricher):
             individual, domain_obj_ind, f"IS_{contact_type}_CONTACT"
         )
 
-        # Create relationship between individual and email
-        email_obj_ind = Email(email=email_address)
-        self.create_relationship(individual, email_obj_ind, "WORKS_FOR")
-
         # Process email addresses
         if individual.email_addresses:
             for email_obj in individual.email_addresses:
                 email_str = email_obj.email
-                if email_str and email_str not in processed_emails:
-                    processed_emails.add(email_str)
-
+                if email_str:
                     # Create email node
                     email_node = Email(email=email_str)
-                    self.create_node(email_node)
+                    if email_str not in processed_emails:
+                        processed_emails.add(email_str)
+                        self.create_node(email_node)
 
                     # Create relationship between individual and email
                     self.create_relationship(individual, email_node, "HAS_EMAIL")
@@ -328,12 +318,12 @@ class EmailToDomainsEnricher(Enricher):
         if individual.phone_numbers:
             for phone_obj in individual.phone_numbers:
                 phone_str = phone_obj.number
-                if phone_str and phone_str not in processed_phones:
-                    processed_phones.add(phone_str)
-
+                if phone_str:
                     # Create phone node
                     phone_node = Phone(number=phone_str)
-                    self.create_node(phone_node)
+                    if phone_str not in processed_phones:
+                        processed_phones.add(phone_str)
+                        self.create_node(phone_node)
 
                     # Create relationship between individual and phone
                     self.create_relationship(individual, phone_node, "HAS_PHONE")
@@ -350,8 +340,8 @@ class EmailToDomainsEnricher(Enricher):
                 # Create address node
                 self.create_node(address)
 
-                # Create relationship between individual and address
-                self.create_relationship(individual, address, "LIVES_AT")
+            # Create relationship between individual and address
+            self.create_relationship(individual, address, "LIVES_AT")
 
 
 InputType = EmailToDomainsEnricher.InputType

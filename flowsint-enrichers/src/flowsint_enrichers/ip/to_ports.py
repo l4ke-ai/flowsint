@@ -123,7 +123,7 @@ class IpToPortsEnricher(Enricher):
 
         # Validate passive mode requirements
         if mode == "passive" and not api_key:
-            Logger.warn(
+            Logger.error(
                 self.sketch_id,
                 {
                     "message": "[NAABU] Passive mode requires PDCP_API_KEY. Please configure it in the vault."

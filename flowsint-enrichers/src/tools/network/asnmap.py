@@ -1,5 +1,6 @@
 import json
-from typing import Any, Literal
+import shlex
+from typing import Any, Dict, List, Literal
 
 from ..dockertool import DockerTool
 
@@ -54,9 +55,41 @@ class AsnmapTool(DockerTool):
     def launch(
         self,
         item: str,
-        type: Literal["domain", "organization", "ip", "asn"] = "domain",
-        api_key: str = None,
-    ) -> Any:
+        type: Literal["domain", "org", "ip", "asn"] = "domain",
+        api_key: str | None = None,
+    ) -> Dict[str, Any]:
+        """Everything found for the item as one record: all ranges together,
+        the rest from the first AS."""
+        records = self._run_asnmap(item, type, api_key)
+        if len(records) <= 1:
+            return records[0] if records else {}
+
+        def first(field: str) -> Any:
+            return next((r[field] for r in records if r.get(field)), None)
+
+        return {
+            "as_range": [net for r in records for net in r.get("as_range") or []],
+            "as_name": first("as_name"),
+            "as_country": first("as_country"),
+            "as_number": first("as_number"),
+        }
+
+    def launch_by_asn(
+        self,
+        item: str,
+        type: Literal["domain", "org", "ip"],
+        api_key: str | None = None,
+    ) -> List[Dict[str, Any]]:
+        """One record for each AS found: an organization can own several."""
+        by_number: Dict[str, Dict[str, Any]] = {}
+        for record in self._run_asnmap(item, type, api_key):
+            if record.get("as_number"):
+                by_number.setdefault(record["as_number"], record)
+        return list(by_number.values())
+
+    def _run_asnmap(
+        self, item: str, type: str, api_key: str | None
+    ) -> List[Dict[str, Any]]:
         flags = {"domain": "-d", "org": "-org", "ip": "-i", "asn": "-a"}
         if type not in flags:
             raise ValueError(
@@ -71,49 +104,22 @@ class AsnmapTool(DockerTool):
 
         try:
             # Use the -target argument as asnmap expects
-            result = super().launch(f"{flag} {item} -silent -json", environment=env)
-            if result and result != "":
-                # asnmap returns newline-delimited JSON (one JSON object per line)
-                lines = result.strip().split("\n")
+            # The Docker client splits the command, a name may contain spaces
+            result = super().launch(
+                f"{flag} {shlex.quote(item)} -silent -json", environment=env
+            )
+            # asnmap returns newline-delimited JSON (one JSON object per line)
+            lines = [line for line in result.split("\n") if line.strip()]
+            if len(lines) == 1:
+                return [json.loads(lines[0])]
 
-                if len(lines) == 1:
-                    # Single JSON object
-                    return json.loads(lines[0])
-                else:
-                    # Multiple JSON objects - combine them
-                    combined_data = {
-                        "as_range": [],
-                        "as_name": None,
-                        "as_country": None,
-                        "as_number": None,
-                    }
-
-                    for line in lines:
-                        if not line.strip():
-                            continue
-                        try:
-                            data = json.loads(line)
-                            if "as_range" in data:
-                                combined_data["as_range"].extend(data["as_range"])
-                            if data.get("as_name") and not combined_data["as_name"]:
-                                combined_data["as_name"] = data["as_name"]
-                            if (
-                                data.get("as_country")
-                                and not combined_data["as_country"]
-                            ):
-                                combined_data["as_country"] = data["as_country"]
-                            if data.get("as_number") and not combined_data["as_number"]:
-                                combined_data["as_number"] = data["as_number"]
-                        except json.JSONDecodeError:
-                            continue
-
-                    return (
-                        combined_data
-                        if combined_data["as_range"] or combined_data["as_number"]
-                        else {}
-                    )
-            else:
-                return {}
+            records = []
+            for line in lines:
+                try:
+                    records.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+            return records
         except json.JSONDecodeError as e:
             raise RuntimeError(f"Failed to parse JSON output from asnmap: {str(e)}")
         except Exception as e:

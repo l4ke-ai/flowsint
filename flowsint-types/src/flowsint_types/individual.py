@@ -326,7 +326,8 @@ class Individual(FlowsintType):
         """Validate that all email addresses in the list are valid and convert to Email objects."""
         if v is None:
             return None
-
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_emails = []
         for email in v:
             if not email:
@@ -355,6 +356,8 @@ class Individual(FlowsintType):
         """Validate phone numbers in the list and convert to Phone objects."""
         if v is None:
             return None
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_phones = []
         for phone in v:
             if not phone:
@@ -382,6 +385,8 @@ class Individual(FlowsintType):
         """Validate that all IP addresses in the list are valid and convert to Ip objects."""
         if v is None:
             return None
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_ips = []
         for ip in v:
             if not ip:
@@ -402,6 +407,12 @@ class Individual(FlowsintType):
 
         return validated_ips if validated_ips else None
 
+    def compute_key(self) -> Optional[str]:
+        """A name does not identify a person, a name with a birth date does."""
+        if self.full_name and self.birth_date:
+            return f"{self.full_name}|{self.birth_date}"
+        return None
+
     @model_validator(mode="after")
     def compute_label(self) -> Self:
         # Use full_name if available, otherwise concatenate first and last name
@@ -417,7 +428,7 @@ class Individual(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an individual from a raw string (full name).
 
         Splits the string on space to extract first_name and last_name.

@@ -1,8 +1,6 @@
 import socket
 from typing import List
 
-import requests
-
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
@@ -12,7 +10,7 @@ from flowsint_types.ip import Ip
 
 @flowsint_enricher
 class ReverseResolveEnricher(Enricher):
-    """Resolve IP addresses to domain names using PTR, Certificate Transparency and optional API calls."""
+    """Resolve IP addresses to domain names using PTR records."""
 
     InputType = Ip
     OutputType = Domain
@@ -39,23 +37,10 @@ class ReverseResolveEnricher(Enricher):
                     if hostname:
                         domain = Domain(domain=hostname)
                         results.append(domain)
-                        continue
-                except socket.herror:
-                    pass
-
-                try:
-                    ct_url = f"https://crt.sh/?q={ip.address}&output=json"
-                    response = requests.get(ct_url, timeout=10)
-                    if response.status_code == 200:
-                        ct_data = response.json()
-                        for entry in ct_data[:15]:
-                            name_value = entry.get("name_value", "")
-                            if name_value and name_value != ip.address:
-                                domain = Domain(domain=name_value)
-                                results.append(domain)
-                                break
-                except Exception:
-                    pass
+                except socket.herror as e:
+                    # 1: unknown host, 4: no name; other codes are failures
+                    if e.errno not in (1, 4):
+                        raise
 
             except Exception as e:
                 Logger.error(
