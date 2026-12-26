@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 import requests
 import uvicorn
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from starlette.responses import PlainTextResponse
 
 from flowsint_core.core.graph import GraphSerializer
 
@@ -98,29 +100,48 @@ class FakeMcp:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self._mcp = MCPServer("fake")
+        self.token: str | None = None  # Any token is accepted if there is none
 
-    def reply(self, tool: str, argument: str | None, answer: Any) -> None:
-        def with_argument(value: str) -> dict[str, Any]:
-            self.calls.append((tool, {str(argument): value}))
+    def reply(self, tool: str, arguments: str, answer: Any) -> None:
+        """`arguments` are the names the tool accepts, separated by spaces."""
+
+        def record(**given: Any) -> dict[str, Any]:
+            given = {name: v for name, v in given.items() if v is not None}
+            self.calls.append((tool, given))
+            if isinstance(answer, Exception):
+                raise answer
             return dict(answer)
 
-        def without() -> dict[str, Any]:
-            self.calls.append((tool, {}))
-            return dict(answer)
+        # The server derives the arguments of a tool from its signature
+        names = arguments.split()
+        signature = ", ".join(f"{name}: Any = None" for name in names)
+        passed = ", ".join(f"{name}={name}" for name in names)
+        scope: dict[str, Any] = {"Any": Any, "record": record}
+        exec(f"def f({signature}) -> dict: return record({passed})", scope)
+        self._mcp.add_tool(scope["f"], name=tool)
 
-        if argument is None:
-            self._mcp.add_tool(without, name=tool)
-            return
-        # The server derives the names of the arguments from the signature
-        scope: dict[str, Any] = {"f": with_argument}
-        exec(f"def named({argument}: str) -> dict: return f({argument})", scope)
-        self._mcp.add_tool(scope["named"], name=tool)
+    def fail(self, tool: str, arguments: str, message: str) -> None:
+        self.reply(tool, arguments, ToolError(message))
+
+    def resource(self, uri: str, answer: Any) -> None:
+        @self._mcp.resource(uri, mime_type="application/json")
+        def read() -> str:
+            return jsonlib.dumps(answer)
+
+    async def _check_token(self, scope: Any, receive: Any, send: Any) -> None:
+        sent = dict(scope.get("headers", ())).get(b"authorization", b"").decode()
+        if scope["type"] == "http" and self.token and sent != f"Bearer {self.token}":
+            await PlainTextResponse("", status_code=401)(scope, receive, send)
+        else:
+            await self._app(scope, receive, send)
 
     def start(self) -> str:
+        self._app = self._mcp.streamable_http_app()
         sock = socket.create_server(("127.0.0.1", 0))
         self._server = uvicorn.Server(
             uvicorn.Config(
-                self._mcp.streamable_http_app(),
+                self._check_token,
+                interface="asgi3",  # uvicorn does not recognise a bound method
                 log_level="error",
                 timeout_graceful_shutdown=1,
             )
