@@ -2670,5 +2670,19 @@
   "snippet": "Фрагмент",
   "published at": "Дата публикации",
   "publisher": "Издание",
-  "query in text": "Запрос есть в тексте"
+  "query in text": "Запрос есть в тексте",
+  "inn": "ИНН",
+  "ogrn": "ОГРН / ОГРНИП",
+  "kpp": "КПП",
+  "registered at": "Дата регистрации",
+  "closed at": "Дата прекращения",
+  "legal address": "Юридический адрес",
+  "main activity": "Основной вид деятельности",
+  "authorized capital": "Уставный капитал, ₽",
+  "registry": "Реестр",
+  "data source": "Источник данных",
+  "source date": "Данные на дату",
+  "fetched at": "Время получения",
+  "scheme": "Вид номера",
+  "[EGRUL] Find a Russian company or sole trader by its INN, OGRN or OGRNIP.": "[ЕГРЮЛ/ЕГРИП] Находит российскую компанию или ИП по ИНН, ОГРН или ОГРНИП."
 }

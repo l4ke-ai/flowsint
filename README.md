@@ -143,6 +143,8 @@ docker compose -f docker-compose.prod.yml up -d celery
 
 Чтобы зафиксировать конкретную версию, перейдите на нужный тег или коммит (`git checkout <тег>`) и повторите сборку.
 
+**ЕГРЮЛ и ЕГРИП (необязательно).** Обогатителю `identifier_to_egrul` нужен сервер `mcp-egrul` с выгрузкой ФНС: [docs/egrul-enricher.md](./docs/egrul-enricher.md).
+
 **Распознавание паспортов РФ (необязательно).** Обогатителю `file_to_ru_passport` нужен локальный сервис OCR, он запускается отдельно: [docs/ru-passport-enricher.md](./docs/ru-passport-enricher.md).
 
 **HTTPS (рекомендуется за пределами доверенной локальной сети):** поставьте перед портом 5173 любой обратный прокси. Пример с [Caddy](https://caddyserver.com/):
