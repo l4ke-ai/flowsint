@@ -2662,5 +2662,6 @@
   "The scan did not state the reason. See the console.": "Причина не записана. Посмотрите консоль.",
   "Unexpected error during merging.": "Не удалось объединить узлы.",
   "How many subdomains of each domain to add. Names closest to the domain come first.": "Сколько поддоменов каждого домена добавить. Сначала идут имена, ближайшие к домену.",
-  "Name of the relationship from the input to the output, e.g. RESOLVES_TO": "Название связи от входного узла к результату, например RESOLVES_TO"
+  "Name of the relationship from the input to the output, e.g. RESOLVES_TO": "Название связи от входного узла к результату, например RESOLVES_TO",
+  "The blockchain to search. Etherscan serves the chains marked as paid only on a paid plan.": "Сеть для поиска. Сети с пометкой paid Etherscan отдаёт только на платном тарифе."
 }
