@@ -64,7 +64,6 @@ async def test_timeout_is_logged_as_a_failure(enricher, http, log_records):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#28: the key is in the URL quoted by the error")
 async def test_connection_error_does_not_log_the_key(enricher, http, log_records):
     http.fail(API)
 
