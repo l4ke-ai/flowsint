@@ -524,15 +524,15 @@ class TemplateEnricher(Enricher):
     def postprocess(
         self, results: List[Any], input_data: Optional[List[Any]] = None
     ) -> List[Any]:
-        """Log results and return them."""
-        input_data = input_data or []
-        for input, output in zip(input_data, results):
-            self.create_node(input)
-            self.create_node(output)
-            self.create_relationship(input, output, "HAS_SOCIAL_ACCOUNT")
-            self.log_graph_message(
-                f"[{self.template.name.upper()}] {input.nodeLabel} -> {output.nodeLabel}"
-            )
+        """Link every result to its input. process_inputs() passes one input."""
+        for input in input_data or []:
+            for output in results:
+                self.create_node(input)
+                self.create_node(output)
+                self.create_relationship(input, output, "HAS_SOCIAL_ACCOUNT")
+                self.log_graph_message(
+                    f"[{self.template.name.upper()}] {input.nodeLabel} -> {output.nodeLabel}"
+                )
         return results
 
     def get_raw_response(self) -> Dict[str, Any] | None:
