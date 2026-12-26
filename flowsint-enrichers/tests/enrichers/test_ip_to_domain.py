@@ -38,9 +38,12 @@ async def test_no_ptr_record_is_an_empty_result(enricher, graph, http, log_recor
 
 
 @pytest.mark.asyncio
-async def test_resolver_failure_is_logged(enricher, monkeypatch, log_records):
+@pytest.mark.parametrize(
+    "error", [socket.gaierror("resolver is down"), socket.herror(2, "Try again")]
+)
+async def test_resolver_failure_is_logged(enricher, monkeypatch, log_records, error):
     def fail(address):
-        raise socket.gaierror("resolver is down")
+        raise error
 
     monkeypatch.setattr(socket, "gethostbyaddr", fail)
 

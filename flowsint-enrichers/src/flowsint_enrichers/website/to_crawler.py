@@ -6,7 +6,7 @@ from tools.network.reconcrawl import ReconCrawlTool
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
-from flowsint_core.core.url_safety import validate_url_safe
+from flowsint_core.core.url_safety import safe_get, validate_url_safe
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.email import Email
 from flowsint_types.phone import Phone
@@ -72,6 +72,10 @@ class WebsiteToCrawler(Enricher):
                         "verbose": False,
                     },
                 )
+                if not crawl_result:
+                    # The crawler hides errors: find out if the site is available
+                    safe_get(str(website.url), timeout=10).raise_for_status()
+
                 website_result = {
                     "website": str(
                         website.url

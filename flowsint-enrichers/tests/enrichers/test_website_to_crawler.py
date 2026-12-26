@@ -42,13 +42,16 @@ async def test_other_sites_are_not_crawled(enricher, http):
 
 
 @pytest.mark.asyncio
-async def test_page_without_contacts_adds_only_the_website(enricher, http, graph):
+async def test_page_without_contacts_adds_only_the_website(
+    enricher, http, graph, log_records
+):
     http.reply(SITE, text="<p>Hello</p>")
 
     await run_pipeline(enricher, SITE)
 
     assert [node.nodeLabel for node in graph.nodes] == [SITE]
     assert graph.edges == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio
@@ -60,9 +63,14 @@ async def test_internal_address_is_refused(enricher, http, log_records):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the library hides the error")
-async def test_unreachable_website_is_logged_as_a_failure(enricher, http, log_records):
-    http.fail(SITE)
+@pytest.mark.parametrize("status", [None, 403, 503])
+async def test_unreachable_website_is_logged_as_a_failure(
+    enricher, http, log_records, status
+):
+    if status:
+        http.reply(SITE, status=status)
+    else:
+        http.fail(SITE)
 
     await run_pipeline(enricher, SITE)
 

@@ -73,11 +73,14 @@ async def test_device_addresses(enricher, http, values, ip, expected):
 
 
 @pytest.mark.asyncio
-async def test_nothing_found_is_an_empty_result(enricher, http, graph, values):
+async def test_nothing_found_is_an_empty_result(
+    enricher, http, graph, values, log_records
+):
     http.reply(API, json=reply())
 
     assert await run_pipeline(enricher, values[0]) == []
     assert graph.nodes == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio

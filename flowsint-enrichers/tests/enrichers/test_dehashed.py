@@ -62,11 +62,14 @@ async def test_leaked_person_is_linked_to_the_input(
 
 
 @pytest.mark.asyncio
-async def test_nothing_found_is_an_empty_result(enricher, http, graph, field, values):
+async def test_nothing_found_is_an_empty_result(
+    enricher, http, graph, log_records, field, values
+):
     http.reply(API, json={"entries": []})
 
     assert await run_pipeline(enricher, values[0]) == []
     assert graph.nodes == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio
@@ -126,3 +129,11 @@ async def test_people_are_linked_only_to_the_input_they_were_found_by(
     await run_pipeline(enricher, *values)
 
     assert graph.edges == [(v, "CONNECTION_WITH", f"Found by {v}") for v in values]
+
+
+@pytest.mark.asyncio
+async def test_unreadable_reply_is_logged(enricher, http, log_records, field, values):
+    http.reply(API, text="<html>")
+
+    assert await run_pipeline(enricher, values[0]) == []
+    assert failures(log_records)
