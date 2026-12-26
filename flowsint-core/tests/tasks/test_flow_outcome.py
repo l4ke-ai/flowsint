@@ -1,6 +1,5 @@
 """How a flow goes on after a failure, and what is saved and shown at the end."""
 
-import json
 import uuid
 from typing import Any, List
 from unittest.mock import MagicMock
@@ -83,7 +82,7 @@ def runs():
 @pytest.fixture
 def launch(monkeypatch, tmp_path, db_session, log, refreshes, runs):
     """Run a flow, each branch is a list of steps, and return the saved scan."""
-    monkeypatch.chdir(tmp_path)  # for enricher_logs/
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(flow_task, "SessionLocal", lambda: db_session)
     # The scan refers to a sketch that is not in the database.
     db_session.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")
@@ -158,8 +157,8 @@ def test_outcome_of_a_flow(launch, log, tmp_path, branches, status, last_line):
     assert scan.status == EventLevel(status)
     assert bool(scan.error) == (status != "COMPLETED")
     assert log[-1] == (status, last_line)
-    [file] = (tmp_path / "enricher_logs").iterdir()
-    assert json.loads(file.read_text())["status"] == status.lower()
+    # The data of an investigation must not outlive its sketch in a file
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_failed_step_stops_only_its_own_branch(launch, runs):
