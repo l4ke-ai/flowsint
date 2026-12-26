@@ -13,31 +13,31 @@ def account(url, status="Claimed", **ids):
 
 
 @pytest.fixture
-def maigret(monkeypatch, tmp_path):
+def maigret(monkeypatch):
     """Set `maigret.reports[username]` to what the program writes for them."""
 
     class Maigret:
         reports: dict[str, object] = {}
-        directory = tmp_path
+        directories: list[Path] = []
 
         def run(self, command, **kwargs):
-            program, username, *options = command
-            assert (program, options) == ("maigret", ["-J", "simple", "-fo", "/tmp"])
+            program, username, *options, directory = command
+            assert (program, options) == ("maigret", ["-J", "simple", "-fo"])
+            self.directories.append(Path(directory))
             report = self.reports.get(username)
             if isinstance(report, Exception):
                 raise report
             if report is None:
-                return subprocess.CompletedProcess(command, 1, "", "failed")
-            path = tmp_path / f"report_{username}_simple.json"
+                return subprocess.CompletedProcess(
+                    command, 2, "Start\n\x1b[31mNo sites\x1b[0m\n", "No update server\n"
+                )
+            path = Path(directory) / f"report_{username}_simple.json"
             path.write_text(report if isinstance(report, str) else json.dumps(report))
             return subprocess.CompletedProcess(command, 0, "", "")
 
     fake = Maigret()
-    fake.reports = {}
+    fake.reports, fake.directories = {}, []
     monkeypatch.setattr("subprocess.run", fake.run)
-    monkeypatch.setattr(
-        "flowsint_enrichers.social.to_maigret.Path", lambda p: tmp_path / Path(p).name
-    )
     return fake
 
 
@@ -98,18 +98,29 @@ async def test_failure_is_logged(enricher, maigret, log_records, report):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the exit code is ignored")
 async def test_error_exit_is_logged(enricher, maigret, log_records):
-    await run_pipeline(enricher, "ann")
+    assert await run_pipeline(enricher, "ann") == []
 
-    assert failures(log_records)
+    [failure] = failures(log_records)
+    assert failure.endswith("for ann with exit code 2: No sites No update server")
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: the report is never deleted")
 async def test_failed_run_does_not_return_the_previous_report(enricher, maigret):
     maigret.reports["ann"] = {"GitHub": account("https://github.com/ann")}
     await run_pipeline(enricher, "ann")
     maigret.reports.clear()
 
     assert await run_pipeline(enricher, "ann") == []
+
+
+@pytest.mark.asyncio
+async def test_each_run_has_its_own_directory_and_removes_it(enricher, maigret):
+    maigret.reports["ann"] = {"GitHub": account("https://github.com/ann")}
+
+    await run_pipeline(enricher, "ann")
+    await run_pipeline(enricher, "ann")
+
+    first, second = maigret.directories
+    assert first != second
+    assert not first.exists() and not second.exists()
