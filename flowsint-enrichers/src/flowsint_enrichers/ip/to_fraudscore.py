@@ -103,7 +103,7 @@ class IpToFraudScore(Enricher):
                     response_json = api_request.json()
                 except Exception:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(IpToFraudScore) Failed to parse JSON for {ip.address}: {api_request.text}"
                         },

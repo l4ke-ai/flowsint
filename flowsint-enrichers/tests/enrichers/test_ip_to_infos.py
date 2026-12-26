@@ -43,7 +43,6 @@ async def test_one_failure_does_not_stop_the_batch(enricher, http):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the failure is not reported")
 @pytest.mark.parametrize(
     "reply",
     [{"status": 429}, {"json": {"status": "fail", "message": "reserved range"}}],

@@ -77,7 +77,6 @@ async def test_unreadable_reply_is_logged_as_a_failure(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: an HTTP error looks like no results")
 async def test_http_error_is_logged_as_a_failure(enricher, docker, http, log_records):
     docker.reply(IMAGE, "")
     http.reply(CRTSH, status=503)
@@ -85,3 +84,13 @@ async def test_http_error_is_logged_as_a_failure(enricher, docker, http, log_rec
     await run_pipeline(enricher, "example.com")
 
     assert failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_nothing_found_is_not_a_failure(enricher, docker, http, log_records):
+    docker.reply(IMAGE, "")
+    http.reply(CRTSH, json=[])
+
+    await run_pipeline(enricher, "example.com")
+
+    assert not failures(log_records)

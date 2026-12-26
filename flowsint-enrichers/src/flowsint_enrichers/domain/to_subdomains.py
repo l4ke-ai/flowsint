@@ -41,10 +41,10 @@ class SubdomainEnricher(Enricher):
 
             # If subfinder fails or returns no results, fallback to crt.sh
             if not subdomains:
-                Logger.warn(
+                Logger.info(
                     self.sketch_id,
                     {
-                        "message": f"subfinder failed for {d.domain}, falling back to crt.sh"
+                        "message": f"No subdomains from subfinder for {d.domain}, trying crt.sh"
                     },
                 )
                 subdomains = self.__get_subdomains_from_crtsh(d.domain)
@@ -59,20 +59,20 @@ class SubdomainEnricher(Enricher):
             response = requests.get(
                 f"https://crt.sh/?q=%25.{domain}&output=json", timeout=60
             )
-            if response.ok:
-                entries = response.json()
-                for entry in entries:
-                    name_value = entry.get("name_value", "")
-                    for sub in name_value.split("\n"):
-                        sub = sub.strip().lower()
-                        if (
-                            "*" not in sub
-                            and is_valid_domain(sub)
-                            and sub.endswith(f".{domain}")
-                        ):
-                            subdomains.add(sub)
-                        elif "*" in sub:
-                            continue
+            response.raise_for_status()
+            entries = response.json()
+            for entry in entries:
+                name_value = entry.get("name_value", "")
+                for sub in name_value.split("\n"):
+                    sub = sub.strip().lower()
+                    if (
+                        "*" not in sub
+                        and is_valid_domain(sub)
+                        and sub.endswith(f".{domain}")
+                    ):
+                        subdomains.add(sub)
+                    elif "*" in sub:
+                        continue
         except Exception as e:
             Logger.error(
                 self.sketch_id, {"message": f"crt.sh failed for {domain}: {e}"}

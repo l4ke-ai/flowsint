@@ -42,11 +42,12 @@ async def test_found_sites_are_linked_to_the_domain(enricher, docker, graph):
 
 
 @pytest.mark.asyncio
-async def test_no_answer_is_an_empty_result(enricher, docker, graph):
+async def test_no_answer_is_an_empty_result(enricher, docker, graph, log_records):
     docker.reply(IMAGE, "")
 
     assert await run_pipeline(enricher, "example.com") == []
     assert graph.nodes == []
+    assert not failures(log_records)
 
 
 @pytest.mark.asyncio

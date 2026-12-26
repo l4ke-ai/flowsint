@@ -59,7 +59,6 @@ async def test_connection_error_is_logged_as_a_failure(enricher, http, log_recor
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: looks the same as no avatar")
 async def test_rate_limit_is_reported(enricher, http, log_records):
     http.reply(AVATAR, status=429)
 

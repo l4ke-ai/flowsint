@@ -34,8 +34,6 @@ class SireneTool(Tool):
             )
             resp.raise_for_status()
             data = resp.json()
-            if len(data.get("results")) == 0:
-                raise ValueError(f"No match found for {query}.")
             return data["results"]
         except Exception as e:
             raise RuntimeError(

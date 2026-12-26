@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 import requests
 
 from flowsint_core.core.enricher_base import Enricher
+from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.ip import Ip
 
@@ -41,7 +42,10 @@ class IpToInfosEnricher(Enricher):
                 ip.isp = geo_data.get("isp")
                 results.append(ip)
             except Exception as e:
-                print(f"Error geolocating {ip.address}: {e}")
+                Logger.error(
+                    self.sketch_id,
+                    {"message": f"Error geolocating {ip.address}: {e}"},
+                )
         return results
 
     def postprocess(
@@ -60,22 +64,15 @@ class IpToInfosEnricher(Enricher):
         """
         Get geolocation information from a public API like ip-api.com
         """
-        try:
-            response = requests.get(f"http://ip-api.com/json/{address}", timeout=10)
-            response.raise_for_status()
-            data = response.json()
-            if data.get("status") == "success":
-                return {
-                    "latitude": data.get("lat"),
-                    "longitude": data.get("lon"),
-                    "country": data.get("country"),
-                    "city": data.get("city"),
-                    "isp": data.get("isp"),
-                }
-            else:
-                raise ValueError(
-                    f"Geolocation failed for {address}: {data.get('message')}"
-                )
-        except Exception as e:
-            print(f"Failed to geolocate {address}: {e}")
-            return {}
+        response = requests.get(f"http://ip-api.com/json/{address}", timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        if data.get("status") != "success":
+            raise ValueError(f"the service refused: {data.get('message')}")
+        return {
+            "latitude": data.get("lat"),
+            "longitude": data.get("lon"),
+            "country": data.get("country"),
+            "city": data.get("city"),
+            "isp": data.get("isp"),
+        }
