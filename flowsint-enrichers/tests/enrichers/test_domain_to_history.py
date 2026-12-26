@@ -90,7 +90,6 @@ async def test_failure_is_logged(enricher, http, graph, log_records, answer):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#28: the key is in the URL quoted by the error")
 @pytest.mark.parametrize("failure", ["connection", "HTTP status"])
 async def test_failure_does_not_log_the_key(enricher, http, log_records, failure):
     if failure == "connection":

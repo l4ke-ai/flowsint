@@ -72,7 +72,6 @@ async def test_chain_is_sent(enricher, http):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the failure is only printed")
 @pytest.mark.parametrize(
     "answer",
     [{"status": 503}, {"json": {"status": "0", "result": "Invalid API Key"}}],
@@ -84,3 +83,13 @@ async def test_failure_is_reported(enricher, http, log_records, answer):
     await run_pipeline(enricher, WALLET)
 
     assert failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_connection_error_does_not_log_the_key(enricher, http, log_records):
+    http.fail(API)
+
+    await run_pipeline(enricher, WALLET)
+
+    assert failures(log_records)
+    assert KEY not in str(log_records)

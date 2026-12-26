@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from dotenv import load_dotenv
 
 from flowsint_core.core.enricher_base import Enricher
+from flowsint_core.core.logger import Logger
 from flowsint_core.core.url_safety import safe_get
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
@@ -85,7 +86,10 @@ class CryptoWalletAddressToNFTs(Enricher):
                 nfts = self._get_nfts(d.address, api_key, api_url)
                 results.append(nfts)
             except Exception as e:
-                print(f"Error resolving nfts for {d.address}: {e}")
+                Logger.error(
+                    self.sketch_id,
+                    {"message": f"Error resolving nfts for {d.address}: {e}"},
+                )
         return results
 
     def _get_nfts(self, address: str, api_key: str, api_url: str) -> List[CryptoNFT]:
