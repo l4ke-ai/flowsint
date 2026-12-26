@@ -50,7 +50,10 @@ async def test_former_owner_is_linked_to_the_domain(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("value", ["REDACTED FOR PRIVACY", "Privacy Protect LLC"])
+@pytest.mark.parametrize(
+    "value",
+    ["REDACTED FOR PRIVACY", "REDACTED", "Data Protected", "Privacy Protect LLC"],
+)
 async def test_hidden_owner_creates_no_people_or_companies(
     enricher, http, graph, value
 ):
