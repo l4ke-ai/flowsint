@@ -56,7 +56,6 @@ async def test_token_is_not_logged(make_enricher, n8n, log_records):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: sends 'Bearer None'")
 async def test_no_token_sends_no_authorization(make_enricher, n8n):
     await run_pipeline(
         make_enricher(N8nConnector, params={"webhook_url": n8n.url}), INPUT

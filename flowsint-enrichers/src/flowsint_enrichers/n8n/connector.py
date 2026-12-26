@@ -263,7 +263,8 @@ Check Flowsint logs for detailed debugging information.
         url = params["webhook_url"]
         Logger.info(self.sketch_id, {"message": f"n8n connector url: {url}"})
         headers = {"Content-Type": "application/json"}
-        if "auth_token" in params:
+        # A missing optional parameter is present with the value None.
+        if params.get("auth_token"):
             headers["Authorization"] = f"Bearer {params['auth_token']}"
 
         payload = {
