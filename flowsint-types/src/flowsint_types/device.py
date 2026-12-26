@@ -10,6 +10,9 @@ from .registry import flowsint_type
 class Device(FlowsintType):
     """Represents a device with hardware, software, and network information."""
 
+    # Computers of different people often have the same name, or none
+    identity_fields = ("device_id", "last_seen")
+
     device_id: str = Field(
         ...,
         description="Unique device identifier",
@@ -85,7 +88,7 @@ class Device(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a device from a raw string."""
         return cls(device_id=line.strip())
 

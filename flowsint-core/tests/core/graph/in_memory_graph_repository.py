@@ -34,13 +34,14 @@ class InMemoryGraphRepository:
 
     def create_node(self, node_obj: Dict[str, Any], sketch_id: str) -> Optional[str]:
         """Create or update a single node. Returns element ID."""
-        node_label = node_obj.get("nodeLabel")
+        node_key = node_obj.get("nodeKey")
         node_type = node_obj.get("nodeType")
 
         # Check if node already exists (MERGE behavior)
         for element_id, data in self._nodes.items():
             if (
-                data.get("nodeLabel") == node_label
+                data.get("nodeKey") == node_key
+                and data.get("nodeType") == node_type
                 and data.get("sketch_id") == sketch_id
             ):
                 # Update existing node
@@ -58,6 +59,27 @@ class InMemoryGraphRepository:
             "_labels": [node_type] if node_type else ["Node"],
         }
         return element_id
+
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys."""
+        return [
+            {"id": id, "data": node}
+            for id, node in self._nodes.items()
+            if node.get("sketch_id") == sketch_id and not node.get("nodeKey")
+        ]
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID; a taken key is made unique."""
+        for id, key in keys.items():
+            kind = self._nodes[id].get("nodeType")
+            taken = any(
+                other_id != id
+                and other.get("nodeKey") == key
+                and other.get("nodeType") == kind
+                and other.get("sketch_id") == sketch_id
+                for other_id, other in self._nodes.items()
+            )
+            self._nodes[id]["nodeKey"] = f"{key}#{id}" if taken else key
 
     def update_node(
         self, element_id: str, updates: Dict[str, Any], sketch_id: str
@@ -126,7 +148,7 @@ class InMemoryGraphRepository:
                     node.get("sketch_id") == sketch_id
                     and node.get("deleted_at") is None
                 ):
-                    result.append({"data": node})
+                    result.append({"id": node_id, "data": node})
         return result
 
     def update_nodes_positions(
@@ -152,9 +174,9 @@ class InMemoryGraphRepository:
     def create_relationship(self, rel_obj: Dict[str, Any], sketch_id: str) -> None:
         """Create a relationship between two nodes."""
         rel_obj.get("from_type")
-        from_label = rel_obj.get("from_label")
+        from_key = rel_obj.get("from_key")
         rel_obj.get("to_type")
-        to_label = rel_obj.get("to_label")
+        to_key = rel_obj.get("to_key")
         rel_label = rel_obj.get("rel_label", "RELATED_TO")
 
         # Find source and target nodes
@@ -166,9 +188,9 @@ class InMemoryGraphRepository:
                 continue
             if node.get("deleted_at") is not None:
                 continue
-            if node.get("nodeLabel") == from_label:
+            if node.get("nodeKey") == from_key:
                 source_id = eid
-            if node.get("nodeLabel") == to_label:
+            if node.get("nodeKey") == to_key:
                 target_id = eid
 
         if source_id and target_id:

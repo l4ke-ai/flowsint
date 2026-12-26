@@ -17,14 +17,14 @@ def sent(connection):
 
 WRITES = {
     "create_node": lambda r: r.create_node(
-        {"nodeType": HOSTILE, "nodeLabel": "a"}, "s1"
+        {"nodeType": HOSTILE, "nodeLabel": "a", "nodeKey": "a"}, "s1"
     ),
     "create_relationship": lambda r: r.create_relationship(
         {
             "from_type": HOSTILE,
-            "from_label": "a",
+            "from_key": "a",
             "to_type": HOSTILE,
-            "to_label": "b",
+            "to_key": "b",
             "rel_label": HOSTILE,
         },
         "s1",

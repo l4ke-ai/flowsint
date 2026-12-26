@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Credential(FlowsintType):
     """Represents user credentials with compromise and usage information."""
 
+    identity_fields = ("username", "service")
+
     username: str = Field(
         ...,
         description="Username or identifier",
@@ -82,7 +84,7 @@ class Credential(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a credential from a raw string."""
         return cls(username=line.strip())
 

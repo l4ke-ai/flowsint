@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Affiliation(FlowsintType):
     """Represents an organizational affiliation or employment relationship."""
 
+    identity_fields = ("organization", "role")
+
     organization: str = Field(
         ...,
         description="Organization or group name",
@@ -71,7 +73,7 @@ class Affiliation(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an affiliation from a raw string."""
         return cls(organization=line.strip())
 
