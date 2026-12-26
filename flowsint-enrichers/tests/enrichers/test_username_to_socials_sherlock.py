@@ -8,7 +8,7 @@ from tests.fakes import failures, run_pipeline
 
 
 @pytest.fixture
-def sherlock(monkeypatch, tmp_path):
+def sherlock(monkeypatch):
     """`sherlock[username]` is the report, or an exit code, or an exception."""
     reports: dict[str, object] = {}
 
@@ -24,9 +24,6 @@ def sherlock(monkeypatch, tmp_path):
         return subprocess.CompletedProcess(command, code, "", "sherlock stderr")
 
     monkeypatch.setattr("subprocess.run", run)
-    monkeypatch.setattr(
-        "flowsint_enrichers.social.to_sherlock.Path", lambda p: tmp_path / Path(p).name
-    )
     return reports
 
 
@@ -91,3 +88,21 @@ async def test_failed_run_does_not_return_the_previous_report(enricher, sherlock
     sherlock["ann"] = 1
 
     assert await run_pipeline(enricher, "ann") == []
+
+
+@pytest.mark.asyncio
+async def test_each_run_has_its_own_directory_and_removes_it(enricher, monkeypatch):
+    directories = []
+
+    def run(command, **kwargs):
+        directories.append(Path(command[-1]).parent)
+        Path(command[-1]).write_text("https://github.com/ann\n")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("subprocess.run", run)
+    await run_pipeline(enricher, "ann")
+    await run_pipeline(enricher, "ann")
+
+    first, second = directories
+    assert first != second
+    assert not first.exists() and not second.exists()

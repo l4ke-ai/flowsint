@@ -9,6 +9,9 @@ from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.cidr import CIDR
 from flowsint_types.ip import Ip
 
+# A /16 network. Every address becomes a node, a larger network would flood the graph.
+MAX_ADDRESSES = 65_536
+
 
 @flowsint_enricher
 class CidrToIpsEnricher(Enricher):
@@ -71,6 +74,14 @@ class CidrToIpsEnricher(Enricher):
         api_key = self.get_secret("PDCP_API_KEY", os.getenv("PDCP_API_KEY"))
 
         for cidr in data:
+            if cidr.network.num_addresses > MAX_ADDRESSES:
+                Logger.error(
+                    self.sketch_id,
+                    {
+                        "message": f"[MAPCIDR] Skipping {cidr.network}: it has {cidr.network.num_addresses} addresses, the limit is {MAX_ADDRESSES}. Split it into smaller networks."
+                    },
+                )
+                continue
             try:
                 cidr_ips = []
                 # Use mapcidr tool to get IPs from CIDR, passing the API key
