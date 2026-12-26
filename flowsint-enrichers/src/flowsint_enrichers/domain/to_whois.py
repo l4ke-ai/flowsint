@@ -12,6 +12,11 @@ from flowsint_types.organization import Organization
 from flowsint_types.whois import Whois
 
 
+def is_hidden(value: str) -> bool:
+    """Whether WHOIS shows a placeholder instead of the owner."""
+    return any(word in value.upper() for word in ("REDACTED", "PRIVACY", "ANONYMISED"))
+
+
 def registrant_email(whois_info: Any) -> Optional[Email]:
     """Email of the domain owner, None if it is hidden or not stated.
 
@@ -100,7 +105,7 @@ class WhoisEnricher(Enricher):
 
                     # Create organization object if org info is available
                     organization = None
-                    if whois_info.org:
+                    if whois_info.org and not is_hidden(str(whois_info.org)):
                         organization = Organization(name=str(whois_info.org))
 
                     whois_obj = Whois(
