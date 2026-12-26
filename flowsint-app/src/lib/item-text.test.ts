@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { itemText } from './item-text'
+import { itemText, itemsOfTexts } from './item-text'
 
 it.each([
   ['a', 'a'],
@@ -10,4 +10,11 @@ it.each([
   [['x', 1], '["x",1]']
 ])('%j is shown as %s', (item, text) => {
   expect(itemText(item)).toBe(text)
+})
+
+it('keeps the data of the items that stay in the list', () => {
+  const phone = { nodeLabel: '+12025550123', carrier: 'X' }
+
+  expect(itemsOfTexts([phone, { nodeLabel: '+1' }], ['+12025550123', '+2'])).toEqual([phone, '+2'])
+  expect(itemsOfTexts(undefined, ['a'])).toEqual(['a'])
 })
