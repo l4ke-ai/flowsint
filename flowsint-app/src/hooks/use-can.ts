@@ -65,8 +65,7 @@ export function useCan(role: InvestigationRole | null | undefined): Permissions 
 export function usePermissions(): Permissions {
   const role = useLoaderData({
     from: '/_auth/dashboard/investigations/$investigationId',
-    select: (d: any) => d?.investigation?.current_user_role ?? null,
-    strict: false
-  }) as InvestigationRole | null | undefined
+    select: (d) => d?.investigation?.current_user_role ?? null
+  })
   return useCan(role)
 }

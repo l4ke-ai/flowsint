@@ -261,7 +261,6 @@ const FlowEditor = memo(({ initialEdges, initialNodes, theme, flow }: FlowEditor
           class_name: enricherData.class_name,
           module: enricherData.module || '',
           key: enricherData.name,
-          // @ts-expect-error colors is keyed by ItemType, category is a plain string
           color: colors[enricherData.category.toLowerCase()] || '#94a3b8',
           name: enricherData.name,
           category: enricherData.category,

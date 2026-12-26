@@ -63,12 +63,8 @@ jobs:
           node-version: 22
       - run: yarn install --frozen-lockfile
       - name: tsc --noEmit (full project — TS can't type-check a single file in isolation)
-        # 110 pre-existing errors today. Reported so drift is visible, not blocking
-        # yet — flip to blocking once the backlog's paid down (see eslint-diff
-        # below for the actual per-PR gate on changed files).
         working-directory: flowsint-app
         run: yarn typecheck
-        continue-on-error: true
       - name: eslint on files this branch touches
         # ~300 pre-existing errors workspace-wide (mostly react-hooks rules and
         # unescaped entities) — not fixed blindly. Ratchet: gate only changed

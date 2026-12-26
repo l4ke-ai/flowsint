@@ -77,8 +77,7 @@ const MentionComponent = memo((props: any) => {
   })
   const colors = useNodesDisplaySettings((s) => s.colors)
   const color = nodeType
-    ? // @ts-expect-error colors is keyed by ItemType, nodeType is a plain string
-      (colors[nodeType] ?? GRAPH_COLORS.NODE_DEFAULT)
+    ? (colors[nodeType] ?? GRAPH_COLORS.NODE_DEFAULT)
     : GRAPH_COLORS.NODE_DEFAULT
   const centerOnNode = useGraphControls((state) => state.centerOnNode)
   const setCurrentNodeFromId = useGraphStore((state) => state.setCurrentNodeFromId)
