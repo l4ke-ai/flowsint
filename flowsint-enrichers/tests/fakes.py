@@ -1,10 +1,15 @@
 """Stand-ins for the outside world, exposed as fixtures in conftest.py."""
 
 import json as jsonlib
+import socket
+import threading
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
 import requests
+import uvicorn
+from mcp.server.mcpserver import MCPServer
 
 from flowsint_core.core.graph import GraphSerializer
 
@@ -87,6 +92,52 @@ class FakeDocker:
         return text.encode()
 
 
+class FakeMcp:
+    """A real MCP server on localhost whose tools give prepared answers."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self._mcp = MCPServer("fake")
+
+    def reply(self, tool: str, argument: str | None, answer: Any) -> None:
+        def with_argument(value: str) -> dict[str, Any]:
+            self.calls.append((tool, {str(argument): value}))
+            return dict(answer)
+
+        def without() -> dict[str, Any]:
+            self.calls.append((tool, {}))
+            return dict(answer)
+
+        if argument is None:
+            self._mcp.add_tool(without, name=tool)
+            return
+        # The server derives the names of the arguments from the signature
+        scope: dict[str, Any] = {"f": with_argument}
+        exec(f"def named({argument}: str) -> dict: return f({argument})", scope)
+        self._mcp.add_tool(scope["named"], name=tool)
+
+    def start(self) -> str:
+        sock = socket.create_server(("127.0.0.1", 0))
+        self._server = uvicorn.Server(
+            uvicorn.Config(
+                self._mcp.streamable_http_app(),
+                log_level="error",
+                timeout_graceful_shutdown=1,
+            )
+        )
+        self._thread = threading.Thread(
+            target=self._server.run, kwargs={"sockets": [sock]}
+        )
+        self._thread.start()
+        while not self._server.started:
+            time.sleep(0.01)
+        return f"http://127.0.0.1:{sock.getsockname()[1]}/mcp"
+
+    def stop(self) -> None:
+        self._server.should_exit = True
+        self._thread.join(10)
+
+
 class FakeVault:
     def __init__(self, secrets: dict[str, str]) -> None:
         self._secrets = secrets
@@ -113,6 +164,9 @@ class FakeGraph:
         self.edges.append((from_obj.nodeLabel, rel_label, to_obj.nodeLabel))
 
     def log_graph_message(self, message: str) -> None:
+        pass
+
+    def flush(self) -> None:
         pass
 
 
