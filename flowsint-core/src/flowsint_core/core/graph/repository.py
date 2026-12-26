@@ -796,120 +796,91 @@ class Neo4jGraphRepository:
 
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
         """
-        Merge multiple nodes into one, transferring all relationships.
+        Move the relationships of nodes to another node and delete the nodes.
+
+        All or nothing: the queries run in one transaction. A relationship that
+        the target already has is not repeated, and those between the merged
+        nodes are not moved.
 
         Args:
-            old_node_ids: List of element IDs of nodes to merge
-            new_node_data: Properties for the merged node
-            new_node_id: Optional element ID if reusing an existing node
-            sketch_id: Investigation sketch ID
+            merged_ids: Element IDs of the nodes that disappear
+            target_id: Element ID of the node that stays
+            properties: Properties to set on the target, None removes one
+            sketch_id: Investigation sketch ID (for safety)
 
         Returns:
-            Element ID of the merged node
+            Element ID of the target, None if it is not in the sketch
         """
-        if not self._connection or not old_node_ids:
+        if not self._connection or not merged_ids:
             return None
 
-        node_type = new_node_data.get("type", "Node")
-        properties = {}
-        properties["sketch_id"] = sketch_id
-        params: Dict[str, Any]
-
-        is_reusing_node = new_node_id and new_node_id in old_node_ids
-
-        if is_reusing_node:
-            set_clause = ", ".join(f"n.{key} = ${key}" for key in properties.keys())
-            create_query = f"""
-            MATCH (n)
-            WHERE elementId(n) = $nodeId AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
-            SET {set_clause}
-            RETURN elementId(n) as newElementId
-            """
-            params = {"nodeId": new_node_id, "sketch_id": sketch_id, **properties}
-        else:
-            properties["created_at"] = datetime.now(timezone.utc).isoformat()
-            create_query = """
-            CREATE (n:$($node_type))
-            SET n = $properties
-            RETURN elementId(n) as newElementId
-            """
-            params = {"node_type": node_type, "properties": properties}
-
-        result = self._connection.query(create_query, params)
-        if not result:
-            return None
-
-        new_node_element_id: str = result[0]["newElementId"]
-
-        copy_relationships_query = """
-        MATCH (new) WHERE elementId(new) = $newElementId
-
-        UNWIND $oldNodeIds AS oldNodeId
-                MATCH (old) WHERE elementId(old) = oldNodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-
-        WITH new, collect(old) as oldNodes
-        UNWIND oldNodes as old
-        MATCH (src)-[r]->(old)
-                WHERE elementId(src) NOT IN $oldNodeIds
-                    AND elementId(src) <> $newElementId
-                    AND src.deleted_at IS NULL
-                    AND r.deleted_at IS NULL
-        WITH new, src, type(r) as relType, properties(r) as relProps, r
-        MERGE (src)-[newRel:RELATED_TO {sketch_id: $sketch_id}]->(new)
-        SET newRel = relProps
-                SET newRel.deleted_at = null
-
-        WITH new, $oldNodeIds as oldNodeIds
-        UNWIND oldNodeIds AS oldNodeId
-                MATCH (old) WHERE elementId(old) = oldNodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-
-        MATCH (old)-[r]->(dst)
-                WHERE elementId(dst) NOT IN oldNodeIds
-                    AND elementId(dst) <> $newElementId
-                    AND dst.deleted_at IS NULL
-                    AND r.deleted_at IS NULL
-        WITH new, dst, type(r) as relType, properties(r) as relProps
-        MERGE (new)-[newRel:RELATED_TO {sketch_id: $sketch_id}]->(dst)
-        SET newRel = relProps
-                SET newRel.deleted_at = null
+        params = {
+            "merged_ids": merged_ids,
+            "target_id": target_id,
+            "sketch_id": sketch_id,
+        }
+        move = """
+        MATCH (target) WHERE elementId(target) = $target_id
+            AND target.sketch_id = $sketch_id AND target.deleted_at IS NULL
+        MATCH {old}
+        WHERE elementId(old) IN $merged_ids AND old.sketch_id = $sketch_id
+            AND r.sketch_id = $sketch_id AND r.deleted_at IS NULL
+            AND other.deleted_at IS NULL AND other <> target
+            AND NOT elementId(other) IN $merged_ids
+        MERGE {new}
+        ON CREATE SET moved = properties(r)
+        ON MATCH SET moved += CASE
+            WHEN moved.deleted_at IS NULL THEN {{}} ELSE properties(r) END
+        SET moved.deleted_at = null
         """
-
-        self._connection.query(
-            copy_relationships_query,
-            {
-                "newElementId": new_node_element_id,
-                "oldNodeIds": old_node_ids,
-                "sketch_id": sketch_id,
-            },
+        edge = "[moved:$(type(r)) {sketch_id: $sketch_id}]"
+        [updated, *_] = self._connection.execute_batch(
+            [
+                (
+                    """
+                    MATCH (n) WHERE elementId(n) = $target_id
+                        AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
+                    SET n += $properties
+                    RETURN elementId(n) AS id
+                    """,
+                    {**params, "properties": properties},
+                ),
+                (
+                    move.format(
+                        old="(old)-[r]->(other)", new=f"(target)-{edge}->(other)"
+                    ),
+                    params,
+                ),
+                (
+                    move.format(
+                        old="(other)-[r]->(old)", new=f"(other)-{edge}->(target)"
+                    ),
+                    params,
+                ),
+                (
+                    # Without the old key nothing written later brings the node back
+                    """
+                    MATCH (old)
+                    WHERE elementId(old) IN $merged_ids AND old.sketch_id = $sketch_id
+                        AND old.deleted_at IS NULL
+                    SET old.deleted_at = $deleted_at,
+                        old.nodeKey = 'merged:' + elementId(old)
+                    WITH old
+                    MATCH (old)-[r]-()
+                    WHERE r.sketch_id = $sketch_id AND r.deleted_at IS NULL
+                    SET r.deleted_at = $deleted_at
+                    """,
+                    {**params, "deleted_at": datetime.now(timezone.utc).isoformat()},
+                ),
+            ]
         )
-
-        nodes_to_delete = [nid for nid in old_node_ids if nid != new_node_element_id]
-        if nodes_to_delete:
-            delete_query = """
-            UNWIND $nodeIds AS nodeId
-            MATCH (old)
-            WHERE elementId(old) = nodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-            OPTIONAL MATCH (old)-[r]-()
-            WHERE r.sketch_id = $sketch_id AND r.deleted_at IS NULL
-            SET old.deleted_at = $deleted_at
-            SET r.deleted_at = $deleted_at
-            """
-            self._connection.query(
-                delete_query,
-                {
-                    "nodeIds": nodes_to_delete,
-                    "sketch_id": sketch_id,
-                    "deleted_at": datetime.now(timezone.utc).isoformat(),
-                },
-            )
-
-        return new_node_element_id
+        return updated[0]["id"] if updated else None
 
     def get_neighbors(self, node_id: str, sketch_id: str) -> Dict[str, Any]:
         """

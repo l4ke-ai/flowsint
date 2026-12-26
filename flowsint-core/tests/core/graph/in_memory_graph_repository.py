@@ -356,44 +356,16 @@ class InMemoryGraphRepository:
 
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
-        """Merge multiple nodes into one. Returns new element ID."""
-        if not old_node_ids:
-            return None
-
-        # Determine target node ID
-        if new_node_id and new_node_id in old_node_ids:
-            target_id = new_node_id
-            self._nodes[target_id].update(new_node_data)
-            self._nodes[target_id]["deleted_at"] = None
-        else:
-            target_id = self._generate_element_id("node")
-            self._nodes[target_id] = {
-                **new_node_data,
-                "sketch_id": sketch_id,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "deleted_at": None,
-            }
-
-        # Transfer relationships
-        for eid, edge in list(self._edges.items()):
-            if edge.get("deleted_at") is not None:
-                continue
-            if edge.get("source") in old_node_ids and edge.get("source") != target_id:
-                edge["source"] = target_id
-            if edge.get("target") in old_node_ids and edge.get("target") != target_id:
-                edge["target"] = target_id
-
-        # Soft delete old nodes (except target)
-        deleted_at = datetime.now(timezone.utc).isoformat()
-        for node_id in old_node_ids:
-            if node_id != target_id and node_id in self._nodes:
-                self._nodes[node_id]["deleted_at"] = deleted_at
-
+        """Set the properties and delete the nodes; the relationships are only
+        moved by Neo4j, see test_merge_nodes_neo4j.py."""
+        self._nodes[target_id].update(properties)
+        for id in merged_ids:
+            self._nodes[id].update(deleted_at="now", nodeKey=f"merged:{id}")
         return target_id
 
     # -------------------------------------------------------------------------

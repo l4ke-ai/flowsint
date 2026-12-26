@@ -39,14 +39,6 @@ from flowsint_core.imports import (
 router = APIRouter()
 
 
-class NodeData(BaseModel):
-    label: str = Field(default="Node", description="Label/name of the node")
-    type: str = Field(default="Node", description="Type of the node")
-
-    class Config:
-        extra = "allow"
-
-
 class NodeDeleteInput(BaseModel):
     nodeIds: List[str]
 
@@ -68,10 +60,7 @@ class RelationshipEditInput(BaseModel):
 
 
 class NodeMergeInput(BaseModel):
-    id: str
-    data: NodeData = Field(
-        default_factory=NodeData, description="Updated data for the node"
-    )
+    id: str = Field(description="The one of the merged nodes that stays")
 
 
 class RelationInput(BaseModel):
@@ -397,9 +386,8 @@ def merge_nodes(
 ) -> Dict[str, Any]:
     service = create_sketch_service(db)
     try:
-        node_data = newNode.data.model_dump() if newNode.data else {}
         result: Dict[str, Any] = service.merge_nodes(
-            UUID(sketch_id), current_user.id, oldNodes, newNode.id, node_data
+            UUID(sketch_id), current_user.id, oldNodes, newNode.id
         )
         return result
     except NotFoundError:
