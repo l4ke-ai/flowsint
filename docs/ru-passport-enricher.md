@@ -47,7 +47,7 @@ both `-f` files a later `up` starts api and celery without the service.
 
 The image is built from RussianDocsOCR 4.13.0, which Docker downloads from GitHub (Docker Compose
 2.17 or later). Its own Dockerfile does not work: the `.dockerignore` omits `ocr_postprocessing/`,
-and `Pillow==13.0.0` has no wheel for the Python 3.10 base image. `docker/rudocs/Dockerfile` uses
+and `Pillow==13.0.0` has no wheel for the Python 3.10 base image. `rudocs/Dockerfile` uses
 Python 3.12 with the upstream pins unchanged, CPU only, no web UI. The models (~418 MB) are
 downloaded and checksum-verified at build time.
 
