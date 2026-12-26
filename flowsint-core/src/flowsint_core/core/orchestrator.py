@@ -5,8 +5,6 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
 
-from pydantic import ValidationError
-
 from flowsint_enrichers import ENRICHER_REGISTRY
 
 from ..utils import to_json_serializable
@@ -14,6 +12,10 @@ from .enricher_base import Enricher
 from .logger import Logger
 from .types import FlowBranch, FlowStep
 from .vault import VaultProtocol
+
+
+class StepFailed(Exception):
+    """The step gave only errors; its enricher has already logged them."""
 
 
 class FlowOrchestrator(Enricher):
@@ -157,7 +159,7 @@ class FlowOrchestrator(Enricher):
 
             # Update final data
             log_data["updated_at"] = datetime.now().isoformat()
-            log_data["status"] = "completed"
+            log_data["status"] = self.outcome.value.lower()
             log_data["final_results"] = to_json_serializable(final_results)
 
             # Write final log
@@ -369,6 +371,9 @@ class FlowOrchestrator(Enricher):
         """
         The actual async implementation of the scan logic
         """
+        self.errors = []
+        self.found = False
+
         # Update execution log to indicate scan has started
         self._update_execution_log(None, "running")
 
@@ -471,6 +476,12 @@ class FlowOrchestrator(Enricher):
                             raise ValueError(
                                 f"Enricher '{enricher_name}' returned unsupported output format"
                             )
+                        self.errors += [
+                            f"{enricher_name}: {e}" for e in enricher.errors
+                        ]
+                        self.found = self.found or bool(outputs)
+                        if enricher.errors and not outputs:
+                            raise StepFailed("\n".join(enricher.errors))
                         # Cache the results
                         enricher_results_cache[cache_key] = outputs
                         log_entry["cache_hit"] = False
@@ -492,22 +503,12 @@ class FlowOrchestrator(Enricher):
                     results["results"][node_id] = outputs
                     enricher_inputs = outputs
 
-                except ValidationError as e:
-                    error_msg = f"Validation error: {str(e)}"
-                    Logger.error(self.sketch_id, {"message": error_msg})
-                    step_result["error"] = error_msg
-                    log_entry["status"] = "error"
-                    log_entry["error"] = error_msg
-                    log_entry["execution_time_ms"] = int(
-                        (time.time() - step_start_time) * 1000
-                    )
-                    results["results"][node_id] = {"error": error_msg}
-                    self._update_execution_log(log_entry)
-                    return results
-
                 except Exception as e:
-                    error_msg = f"Error during scan: {str(e)}"
-                    Logger.error(self.sketch_id, {"message": error_msg})
+                    error_msg = str(e)
+                    if not isinstance(e, StepFailed):
+                        error_msg = f"Error during scan: {e}"
+                        Logger.error(self.sketch_id, {"message": error_msg})
+                        self.errors.append(f"{enricher_name}: {e}")
                     step_result["error"] = error_msg
                     log_entry["status"] = "error"
                     log_entry["error"] = error_msg
@@ -515,18 +516,16 @@ class FlowOrchestrator(Enricher):
                         (time.time() - step_start_time) * 1000
                     )
                     results["results"][node_id] = {"error": error_msg}
-                    self._update_execution_log(log_entry)
-                    return results
 
                 # Update execution log with this step
                 self._update_execution_log(log_entry)
                 branch_results["steps"].append(step_result)
 
-            results["branches"].append(branch_results)
+                # A failed step stops its own branch, the others go on
+                if step_result["status"] == "error":
+                    break
 
-        Logger.completed(
-            self.sketch_id, {"message": "Enricher completed successfully."}
-        )
+            results["branches"].append(branch_results)
 
         # Include the final reference mapping for debugging
         results["reference_mapping"] = results_mapping
@@ -534,4 +533,5 @@ class FlowOrchestrator(Enricher):
         # Finalize execution log
         self._finalize_execution_log(results)
 
+        self.log_outcome("Flow")
         return results

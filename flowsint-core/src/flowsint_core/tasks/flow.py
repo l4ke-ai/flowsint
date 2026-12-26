@@ -4,8 +4,6 @@ from typing import List, Optional
 from celery import states
 from sqlalchemy.orm import Session
 
-from flowsint_core.utils import to_json_serializable
-
 from ..core.celery import celery
 from ..core.enums import EventLevel
 from ..core.logger import Logger
@@ -14,6 +12,7 @@ from ..core.orchestrator import FlowOrchestrator
 from ..core.postgre_db import SessionLocal, get_db
 from ..core.services import create_vault_service
 from ..core.types import FlowBranch
+from .enricher import save_outcome
 
 db: Session = next(get_db())
 
@@ -64,8 +63,7 @@ def run_flow(
         # Pass serialized objects instead of strings - the preprocess will handle them
         results = enricher.scan(values=serialized_objects)
 
-        scan.status = EventLevel.COMPLETED
-        scan.details = to_json_serializable(results)
+        save_outcome(scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
@@ -80,6 +78,11 @@ def run_flow(
             scan.status = EventLevel.FAILED
             scan.error = error_logs
             session.commit()
+
+        if sketch_id:
+            Logger.completed(
+                sketch_id, {"message": error_logs}, outcome=EventLevel.FAILED
+            )
 
         self.update_state(state=states.FAILURE)
         raise ex

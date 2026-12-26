@@ -9,6 +9,7 @@ from flowsint_core.utils import to_json_serializable
 from flowsint_enrichers import ENRICHER_REGISTRY, load_all_enrichers
 
 from ..core.celery import celery
+from ..core.enricher_base import Enricher
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
@@ -25,14 +26,11 @@ db: Session = next(get_db())
 MAX_ERROR_LENGTH = 10_000
 
 
-def save_outcome(scan: Scan, results: List[Any], errors: List[str]) -> None:
-    """COMPLETED, WARNING for a partial result, FAILED if there are only errors."""
-    if not errors:
-        scan.status = EventLevel.COMPLETED
-    else:
-        scan.status = EventLevel.WARNING if results else EventLevel.FAILED
+def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
+    scan.status = enricher.outcome
+    if enricher.errors:
         # A legacy Column(), see run_enricher
-        scan.error = "\n".join(dict.fromkeys(errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
+        scan.error = "\n".join(dict.fromkeys(enricher.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
     scan.details = to_json_serializable(results)
 
 
@@ -86,7 +84,7 @@ def run_enricher(
         # The preprocess method in Enricher will handle these already-parsed objects
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        save_outcome(scan, results, enricher.errors)
+        save_outcome(scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
@@ -105,6 +103,11 @@ def run_enricher(
             # it as Column[str] rather than str.
             failed_scan.error = error_logs  # type: ignore[assignment]
             session.commit()
+
+        if sketch_id:
+            Logger.completed(
+                sketch_id, {"message": error_logs}, outcome=EventLevel.FAILED
+            )
 
         self.update_state(state=states.FAILURE)
         raise ex
@@ -166,7 +169,7 @@ def run_template_enricher(
 
         results = asyncio.run(enricher.execute(values=serialized_objects))
 
-        save_outcome(scan, results, enricher.errors)
+        save_outcome(scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
@@ -183,6 +186,11 @@ def run_template_enricher(
             failed_scan.status = EventLevel.FAILED
             failed_scan.error = error_logs  # type: ignore[assignment]
             session.commit()
+
+        if sketch_id:
+            Logger.completed(
+                sketch_id, {"message": error_logs}, outcome=EventLevel.FAILED
+            )
 
         self.update_state(state=states.FAILURE)
         raise ex
