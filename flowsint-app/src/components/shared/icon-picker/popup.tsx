@@ -238,7 +238,7 @@ type IconPopoverProps = {
   setOpen: Dispatch<SetStateAction<boolean>>
   onIconChange: (
     iconType: IconPopoverProps['iconType'],
-    iconName: keyof typeof AVAILABLE_ICONS
+    iconName: (typeof AVAILABLE_ICONS)[number]
   ) => void
 }
 
@@ -271,7 +271,7 @@ export default function IconPicker({ iconType, open, setOpen, onIconChange }: Ic
 
   const handleClick = (
     iconType: IconPopoverProps['iconType'],
-    iconName: keyof typeof AVAILABLE_ICONS
+    iconName: (typeof AVAILABLE_ICONS)[number]
   ) => {
     onIconChange(iconType, iconName)
     setOpen(false)
