@@ -93,3 +93,29 @@ def test_run_template_enricher_forwards_params_to_the_template_enricher(monkeypa
     )
 
     assert captured["params"] == {"GITHUB_TOKEN": "ghp_xxx"}
+
+
+def test_failed_execution_sets_failed_scan_and_keeps_partial_results(
+    monkeypatch, captured_kwargs
+):
+    from flowsint_core.core.enricher_errors import EnricherExecutionError
+    from flowsint_core.core.enums import EventLevel
+
+    session = MagicMock()
+    monkeypatch.setattr(enricher_task, "SessionLocal", lambda: session)
+
+    class FailingEnricher:
+        async def execute(self, values):
+            raise EnricherExecutionError(
+                "TimeoutException", partial_results=[{"value": 1}]
+            )
+
+    monkeypatch.setattr(
+        enricher_task.ENRICHER_REGISTRY, "get_enricher", lambda **kw: FailingEnricher()
+    )
+    with pytest.raises(EnricherExecutionError):
+        _run()
+    failed_scan = session.query.return_value.filter.return_value.first.return_value
+    assert failed_scan.status == EventLevel.FAILED
+    assert failed_scan.details == [{"value": 1}]
+    assert "Partial result" in failed_scan.error

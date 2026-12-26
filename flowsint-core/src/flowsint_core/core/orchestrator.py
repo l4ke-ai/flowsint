@@ -11,6 +11,7 @@ from flowsint_enrichers import ENRICHER_REGISTRY
 
 from ..utils import to_json_serializable
 from .enricher_base import Enricher
+from .enricher_errors import EnricherExecutionError, execution_error
 from .logger import Logger
 from .types import FlowBranch, FlowStep
 from .vault import VaultProtocol
@@ -154,7 +155,7 @@ class FlowOrchestrator(Enricher):
 
             # Update final data
             log_data["updated_at"] = datetime.now().isoformat()
-            log_data["status"] = "completed"
+            log_data["status"] = final_results.get("status", "completed")
             log_data["final_results"] = to_json_serializable(final_results)
 
             # Write final log
@@ -490,7 +491,7 @@ class FlowOrchestrator(Enricher):
                     enricher_inputs = outputs
 
                 except ValidationError as e:
-                    error_msg = f"Validation error: {str(e)}"
+                    error_msg = f"Validation error: {execution_error(e)}"
                     Logger.error(self.sketch_id, {"message": error_msg})
                     step_result["error"] = error_msg
                     log_entry["status"] = "error"
@@ -500,10 +501,16 @@ class FlowOrchestrator(Enricher):
                     )
                     results["results"][node_id] = {"error": error_msg}
                     self._update_execution_log(log_entry)
-                    return results
+                    branch_results["steps"].append(step_result)
+                    results["branches"].append(branch_results)
+                    results["status"] = "failed"
+                    self._finalize_execution_log(results)
+                    raise EnricherExecutionError(
+                        error_msg, partial_results=results
+                    ) from None
 
                 except Exception as e:
-                    error_msg = f"Error during scan: {str(e)}"
+                    error_msg = f"Error during scan: {execution_error(e)}"
                     Logger.error(self.sketch_id, {"message": error_msg})
                     step_result["error"] = error_msg
                     log_entry["status"] = "error"
@@ -513,7 +520,13 @@ class FlowOrchestrator(Enricher):
                     )
                     results["results"][node_id] = {"error": error_msg}
                     self._update_execution_log(log_entry)
-                    return results
+                    branch_results["steps"].append(step_result)
+                    results["branches"].append(branch_results)
+                    results["status"] = "failed"
+                    self._finalize_execution_log(results)
+                    raise EnricherExecutionError(
+                        error_msg, partial_results=results
+                    ) from None
 
                 # Update execution log with this step
                 self._update_execution_log(log_entry)
