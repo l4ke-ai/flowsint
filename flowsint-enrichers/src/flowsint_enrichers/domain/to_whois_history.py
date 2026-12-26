@@ -107,7 +107,11 @@ class DomainToWhoisHistoryEnricher(Enricher):
 
                     # Extract organization
                     org_name = registrant.get("organization")
-                    organization = Organization(name=org_name) if org_name else None
+                    organization = (
+                        Organization(name=org_name)
+                        if org_name and not self.__is_redacted(org_name)
+                        else None
+                    )
 
                     # Extract registrant email
                     email_str = registrant.get("email")

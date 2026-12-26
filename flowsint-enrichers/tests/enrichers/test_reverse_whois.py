@@ -95,6 +95,7 @@ async def test_domain_and_its_contact_are_linked(
         ("Carl Poe", "HAS_EMAIL", "carl@example.net"),
         ("Carl Poe", "LIVES_AT", "1 Main St, Almaty, Kazakhstan"),
     }
+    assert "WORKS_FOR" not in {label for _, label, _ in graph.edges}
     [request] = http.requests
     query = parse_qs(urlsplit(request.url).query)
     assert query == {"key": [KEY], "reverse": ["whois"], field: [values[0]]}
@@ -114,18 +115,14 @@ async def test_hidden_contact_creates_no_people(
 
 @pytest.mark.asyncio
 async def test_domain_with_a_hidden_contact_is_still_linked(
-    request, enricher, http, graph, field, make_input, values
+    enricher, http, graph, field, make_input, values
 ):
-    if "org_to" in request.node.callspec.id:
-        request.applymarker(
-            pytest.mark.xfail(strict=True, reason="#34: such domains are dropped")
-        )
     hidden = {key: "REDACTED FOR PRIVACY" for key in CONTACT}
-    http.reply(API, json=reply("example.com", contact=hidden))
+    http.reply(API, json=reply("example.com", "example.org", contact=hidden))
 
     await run_pipeline(enricher, make_input(values[0]))
 
-    assert linked_domains(graph, values[0]) == ["example.com"]
+    assert linked_domains(graph, values[0]) == ["example.com", "example.org"]
 
 
 @pytest.mark.asyncio

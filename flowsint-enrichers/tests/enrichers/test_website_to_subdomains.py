@@ -61,22 +61,25 @@ async def test_bad_reply_is_logged_as_a_failure(enricher, http, log_records, ans
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#34: a full URL is sent as the domain")
-async def test_the_domain_of_the_website_is_queried(enricher, http):
+@pytest.mark.parametrize(
+    "site", [SITE, "https://www.example.com/", "http://example.com:8080/a?b=1"]
+)
+async def test_the_domain_of_the_website_is_queried(enricher, http, site):
     http.reply(API, json=reply())
 
-    await run_pipeline(enricher, SITE)
+    await run_pipeline(enricher, site)
 
     [request] = http.requests
-    assert parse_qs(urlsplit(request.url).query)["domain"] == ["example.com"]
+    query = parse_qs(urlsplit(request.url).query)
+    assert query == {"key": [KEY], "domain": ["example.com"]}
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#34: a URL object is compared to strings")
-async def test_the_website_is_not_its_own_subdomain(enricher, http):
+@pytest.mark.parametrize("site", [SITE, "https://www.example.com/"])
+async def test_the_website_is_not_its_own_subdomain(enricher, http, site):
     http.reply(API, json=reply("example.com", "www.example.com"))
 
-    assert await run_pipeline(enricher, SITE) == []
+    assert await run_pipeline(enricher, site) == []
 
 
 @pytest.mark.asyncio
@@ -90,7 +93,7 @@ async def test_connection_error_does_not_log_the_key(enricher, http, log_records
 
 @pytest.mark.asyncio
 async def test_subdomains_are_linked_only_to_their_own_website(enricher, http, graph):
-    http.reply(f"{API}?key={KEY}&domain={SITE}", json=reply("blog.example.com"))
+    http.reply(f"{API}?key={KEY}&domain=example.com", json=reply("blog.example.com"))
     http.reply(API, json=reply())
 
     await run_pipeline(enricher, SITE, "https://example.org/")

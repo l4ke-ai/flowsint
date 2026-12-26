@@ -64,7 +64,6 @@ async def test_hidden_owner_creates_no_person_or_address(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#34: placeholder becomes an organization")
 async def test_hidden_owner_creates_no_organization(enricher, http, graph):
     http.reply(API, json=reply(HIDDEN))
 
