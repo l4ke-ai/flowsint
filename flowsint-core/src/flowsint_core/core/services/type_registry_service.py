@@ -433,30 +433,35 @@ class TypeRegistryService(BaseService):
                 {"label": label, "value": label}
                 for label in self._get_enum_values(details)
             ]
-        elif self._is_string_list(details):
+        elif self._is_text_list(details, schema or {}):
             field["type"] = "list"
 
-        field["required"] = self._is_required(details)
+        # A list that is empty by default does not allow null, but is not required
+        field["required"] = self._is_required(details) and prop in (schema or {}).get(
+            "required", []
+        )
         return field
 
-    def _is_string_list(self, schema: dict) -> bool:
-        """Check if a field schema represents a List[str] type."""
-        any_of = schema.get("anyOf", [])
-        for entry in any_of:
+    def _is_text_list(self, details: dict, schema: dict) -> bool:
+        """Check if each item of a list can be typed as one text.
+
+        These are strings and entities with a single required field that is a
+        text, like Email: the types create them from a string.
+        """
+        for entry in [details, *details.get("anyOf", [])]:
+            items = entry.get("items")
+            if entry.get("type") != "array" or not isinstance(items, dict):
+                continue
+            if items.get("type") == "string":
+                return True
+            name = items.get("$ref", "").rpartition("/")[2]
+            item = schema.get("$defs", {}).get(name, {})
+            required = item.get("required", [])
             if (
-                isinstance(entry, dict)
-                and entry.get("type") == "array"
-                and isinstance(entry.get("items"), dict)
-                and entry["items"].get("type") == "string"
+                len(required) == 1
+                and item["properties"][required[0]].get("type") == "string"
             ):
                 return True
-        # Direct array (non-optional)
-        if (
-            schema.get("type") == "array"
-            and isinstance(schema.get("items"), dict)
-            and schema["items"].get("type") == "string"
-        ):
-            return True
         return False
 
     def _has_enum(self, schema: dict) -> bool:
