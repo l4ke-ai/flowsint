@@ -136,7 +136,7 @@ async def test_a_number_that_is_not_in_the_extract(
     egrul, graph, make_enricher, log_records
 ):
     egrul.reply("search_by_inn", "inn", error("not_found"))
-    egrul.reply("ping", None, ping())
+    egrul.reply("ping", "", ping())
     enricher = make_enricher(IdentifierToEgrul)
     assert await enricher.execute([Identifier(value=INN, scheme="inn")]) == []
     assert enricher.outcome == EventLevel.COMPLETED
@@ -147,7 +147,7 @@ async def test_a_number_that_is_not_in_the_extract(
 @pytest.mark.asyncio
 async def test_an_empty_registry_is_not_a_missing_company(egrul, make_enricher):
     egrul.reply("search_by_inn", "inn", error("not_found"))
-    egrul.reply("ping", None, ping(companies=1, traders=0))
+    egrul.reply("ping", "", ping(companies=1, traders=0))
     enricher = make_enricher(IdentifierToEgrul)
     with pytest.raises(EgrulError, match="has no data"):
         await run_pipeline(enricher, Identifier(value=PERSON_INN, scheme="inn"))
@@ -156,7 +156,7 @@ async def test_an_empty_registry_is_not_a_missing_company(egrul, make_enricher):
 @pytest.mark.asyncio
 async def test_a_hosted_server_has_no_extract_of_its_own(egrul, make_enricher):
     egrul.reply("search_by_inn", "inn", error("not_found"))
-    egrul.reply("ping", None, ping(0, 0, hosted=True))
+    egrul.reply("ping", "", ping(0, 0, hosted=True))
     source = Identifier(value=INN, scheme="inn")
     assert await run_pipeline(make_enricher(IdentifierToEgrul), source) == []
 
