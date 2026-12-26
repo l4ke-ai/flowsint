@@ -28,7 +28,7 @@ export function FlowControls({
   zoomOut,
   isSaved,
   flow
-}: FlowControlsProps): JSX.Element {
+}: FlowControlsProps) {
   return (
     <TooltipProvider>
       <FlowNamePanel flow={flow} />

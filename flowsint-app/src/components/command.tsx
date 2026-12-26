@@ -220,7 +220,7 @@ export function Command() {
                   <CommandGroup heading={t('Quick Actions')}>
                     <CommandItem
                       onSelect={() => {
-                        navigate({ to: '/dashboard/investigations' })
+                        navigate({ to: '/dashboard' })
                         setOpen(false)
                       }}
                     >

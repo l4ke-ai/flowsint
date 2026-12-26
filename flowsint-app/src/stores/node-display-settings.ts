@@ -229,8 +229,10 @@ const hslToHex = (h: number, s: number, l: number): string => {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 
-const randomizeColors = (colors: Record<ItemType, string>): Record<ItemType, string> => {
-  const next: Record<ItemType, string> = { ...colors }
+const randomizeColors = (
+  colors: NodesDisplaySettingsState['colors']
+): NodesDisplaySettingsState['colors'] => {
+  const next = { ...colors }
   ITEM_TYPES.forEach((t) => {
     // Simple, slightly vibrant but not neon
     const h = Math.floor(Math.random() * 360)
@@ -242,7 +244,8 @@ const randomizeColors = (colors: Record<ItemType, string>): Record<ItemType, str
 }
 
 interface NodesDisplaySettingsState {
-  colors: Record<ItemType, string>
+  // Looked up by types that come from the server, custom ones included
+  colors: Record<string, string | undefined>
   customIcons: Record<string, keyof typeof LucideIcons>
   setColor: (itemType: ItemType, color: string) => void
   setIcon: (itemType: string, iconName: keyof typeof LucideIcons) => void

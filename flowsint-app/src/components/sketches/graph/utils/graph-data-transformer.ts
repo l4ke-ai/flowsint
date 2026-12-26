@@ -6,7 +6,7 @@ import { GraphData } from './types'
 interface TransformGraphDataParams {
   nodes: GraphNode[]
   edges: GraphEdge[]
-  nodeColors: Record<ItemType, string>
+  nodeColors: Record<string, string | undefined>
 }
 
 export const transformGraphData = ({

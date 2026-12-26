@@ -297,6 +297,13 @@ const GraphMain = () => {
     [pendingLaunch, launchEnricher, sketchId]
   )
 
+  // Nodes selected while the menu of one node is open: it becomes the menu of the selection
+  const selectionMenu =
+    background ??
+    (nodeMenu && selectedNodes.length > 0
+      ? { ...nodeMenu, node: undefined, nodes: selectedNodes }
+      : null)
+
   return (
     <div ref={containerRef} className="relative h-full w-full bg-background">
       <GraphViewer
@@ -330,8 +337,8 @@ const GraphMain = () => {
         <NodeContextMenu {...nodeMenu} onRequestParams={setPendingLaunch} />
       )}
       {edgeMenu && <EdgeContextMenu {...edgeMenu} />}
-      {(background || (nodeMenu && selectedNodes.length > 0)) && (
-        <BackgroundContextMenu {...background} onRequestParams={setPendingLaunch} />
+      {selectionMenu && (
+        <BackgroundContextMenu {...selectionMenu} onRequestParams={setPendingLaunch} />
       )}
       <EnricherParamsSheet
         pending={pendingLaunch}

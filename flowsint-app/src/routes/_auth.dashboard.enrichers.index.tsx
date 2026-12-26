@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect, type HistoryState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,7 @@ function TemplatesPage() {
       const content = e.target?.result as string
       navigate({
         to: '/dashboard/enrichers/new' as string,
-        state: { importedContent: content }
+        state: { importedContent: content } as HistoryState
       })
     }
     reader.onerror = () => {
