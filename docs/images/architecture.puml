@@ -1,0 +1,41 @@
+@startuml
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 13
+skinparam roundCorner 14
+skinparam ArrowColor #F0605A
+skinparam ArrowFontColor #8A8F98
+skinparam rectangle {
+  BackgroundColor #FFF4F3
+  BorderColor #F0605A
+  FontColor #1F2937
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #5B8DEF
+  FontColor #1F2937
+}
+skinparam cloud {
+  BackgroundColor #F0FDF4
+  BorderColor #22A559
+  FontColor #1F2937
+}
+left to right direction
+rectangle "Браузер" as user
+rectangle "**flowsint-app**\nинтерфейс, порт 5173" as app
+rectangle "**flowsint-api**\nREST API, события" as api
+rectangle "**celery**\nобогатители" as worker
+database "**Neo4j**\nграф" as neo
+database "**PostgreSQL**\nпользователи, дела, ключи" as pg
+database "**Redis**\nочередь" as redis
+cloud "Внешние источники" as ext
+user --> app
+app --> api
+api --> pg
+api --> neo
+api --> redis : задача
+redis --> worker
+worker --> ext : запросы
+worker --> neo : узлы и связи
+@enduml
