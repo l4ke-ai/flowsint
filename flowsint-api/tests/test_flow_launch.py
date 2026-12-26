@@ -27,7 +27,7 @@ def test_launch_sends_the_name_of_the_flow(client, db_session, monkeypatch):
 
     response = client.post(
         f"/api/flows/{flow.id}/launch",
-        json={"node_ids": [], "sketch_id": sketch_id},
+        json={"node_ids": ["4:abc:1"], "sketch_id": sketch_id},
         headers=headers,
     )
 
@@ -37,3 +37,4 @@ def test_launch_sends_the_name_of_the_flow(client, db_session, monkeypatch):
         str(owner_id),
         "My flow",
     ]
+    assert send_task.call_args.kwargs["kwargs"] == {"node_ids": ["4:abc:1"]}

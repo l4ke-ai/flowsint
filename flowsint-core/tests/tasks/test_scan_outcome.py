@@ -222,3 +222,16 @@ def test_outcome_of_a_template(
 def with_graph(enricher, graph):
     enricher._graph_service = graph
     return enricher
+
+
+@pytest.mark.parametrize("domain, count", [("found.com", 1), ("empty.com", 0)])
+def test_the_scan_remembers_its_nodes_and_how_much_it_found(
+    launch, db_session, domain, count
+):
+    enricher_task.run_enricher.apply(
+        args=["lookup", [domain], None, str(uuid.uuid4())],
+        kwargs={"node_ids": ["4:abc:1"]},
+        throw=True,
+    )
+    scan = db_session.query(Scan).one()
+    assert (scan.node_ids, scan.results_count) == (["4:abc:1"], count)

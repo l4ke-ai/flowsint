@@ -145,14 +145,17 @@ def test_launch_forwards_params_as_task_kwargs(client, db_session, sent_task):
     assert res.status_code == 200
     assert res.json() == {"id": "task-123"}
     assert sent_task["name"] == "run_enricher"
-    assert sent_task["kwargs"] == {"params": {"api_key": "abc123"}}
+    assert sent_task["kwargs"] == {
+        "params": {"api_key": "abc123"},
+        "node_ids": ["4:abc:1"],
+    }
 
 
 def test_launch_without_params_sends_an_empty_dict(client, db_session, sent_task):
     res, _ = _launch(client, db_session)
 
     assert res.status_code == 200
-    assert sent_task["kwargs"] == {"params": {}}
+    assert sent_task["kwargs"] == {"params": {}, "node_ids": ["4:abc:1"]}
 
 
 def test_launch_keeps_the_positional_args_unchanged(client, db_session, sent_task):
