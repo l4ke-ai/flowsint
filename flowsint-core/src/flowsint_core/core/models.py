@@ -143,6 +143,10 @@ class Scan(Base):
     completed_at = Column(DateTime, nullable=True)
     error = Column(Text, nullable=True)
     details = Column(JSON, nullable=True)
+    # The nodes it was launched on and how much it found. Empty in the scans of
+    # older versions.
+    node_ids: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    results_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Relationships
     sketch = relationship("Sketch", back_populates="scans")

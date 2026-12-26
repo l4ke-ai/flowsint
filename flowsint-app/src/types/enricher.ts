@@ -35,6 +35,22 @@ export interface Enricher {
   wobblyType?: boolean
 }
 
+export interface NextStep {
+  name: string
+  // The model gives it, the rules do not
+  reason: string | null
+  missing_keys: string[]
+  runs: number
+  found: number
+  failed_here: boolean
+}
+
+export interface NextSteps {
+  source: 'ai' | 'rules'
+  ai_error: 'not_configured' | 'failed' | null
+  steps: NextStep[]
+}
+
 // ================================
 // NODE DATA TYPE FOR ENRICHER STORE
 // ================================

@@ -36,6 +36,7 @@ import { toast } from 'sonner'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/query-keys'
 import IconPicker from '@/components/shared/icon-picker'
+import NextStepsPanel from './next-steps'
 import Relationships from './relationships'
 import NeighborsGraph from './neighbors'
 import { Circle, Square, Triangle, Hexagon } from 'lucide-react'
@@ -537,13 +538,19 @@ const DetailsPanel = memo(() => {
 
       {/* Enrich CTA */}
       {canEdit && (
-        <div className="px-6 pb-4 shrink-0">
+        <div className="px-6 pb-4 shrink-0 space-y-3">
           <LaunchFlow values={[node.id]} type={node.nodeType}>
             <Button className="rounded-full h-8 gap-1.5 px-4 text-sm" size="sm">
               <Rocket className="size-3.5" strokeWidth={1.7} />
               {t('Enrich')}
             </Button>
           </LaunchFlow>
+          <NextStepsPanel
+            key={node.id}
+            sketchId={sketchId as string}
+            nodeId={node.id}
+            nodeType={node.nodeType}
+          />
         </div>
       )}
 

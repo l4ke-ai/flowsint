@@ -26,6 +26,7 @@ def run_flow(
     sketch_id: str | None,
     owner_id: Optional[str] = None,
     flow_name: Optional[str] = None,
+    node_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     session = SessionLocal()
 
@@ -40,6 +41,7 @@ def run_flow(
             name=flow_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
+            node_ids=node_ids,
         )
         session.add(scan)
         session.commit()
