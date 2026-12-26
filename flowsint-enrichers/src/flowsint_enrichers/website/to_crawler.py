@@ -147,16 +147,6 @@ class WebsiteToCrawler(Enricher):
                     self.sketch_id,
                     {"message": f"Error crawling {str(website.url)}: {str(e)}"},
                 )
-                # Add empty result for failed website
-                results.append(
-                    {
-                        "website": str(
-                            website.url
-                        ),  # Store as string instead of Website object
-                        "emails": [],
-                        "phones": [],
-                    }
-                )
                 continue
 
         return results

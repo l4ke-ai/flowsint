@@ -60,7 +60,8 @@ async def test_passive_scan_without_a_key_does_not_start(
 ):
     assert await run_pipeline(make_enricher(IpToPortsEnricher), "192.0.2.1") == []
     assert docker.runs == []
-    assert any("PDCP_API_KEY" in message for _, message in log_records)
+    [message] = failures(log_records)
+    assert "PDCP_API_KEY" in str(message)
 
 
 @pytest.mark.asyncio
