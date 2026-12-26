@@ -54,7 +54,8 @@ export FLOWSINT_ENRICHER_PLUGINS=example
 
 `--no-deps` сохраняет workspace-пакеты приложения; дополнительные зависимости
 конкретного плагина нужно установить отдельно из его pyproject/lock-файла.
-Шаблон дополнительных библиотек не требует; VK использует уже имеющийся `httpx`.
+Шаблон дополнительных библиотек не требует, VK использует уже имеющийся `httpx`,
+веб-поиску нужен `ddgs`.
 
 ## Установка в образ
 
@@ -90,6 +91,9 @@ services:
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.plugins.yml up -d
 ```
+
+Если пакету нужны библиотеки, которых нет в образе, добавьте их в `Dockerfile` до установки wheel:
+`RUN pip --python /app/.venv/bin/python install --no-cache-dir ddgs==9.16.1`.
 
 После обновления Flowsint соберите оба образа заново.
 
