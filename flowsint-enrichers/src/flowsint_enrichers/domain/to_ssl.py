@@ -43,8 +43,8 @@ class DomainToTLS(Enricher):
                 httpx_results = tool.launch(target=domain.domain, args=["-tls-probe"])
 
                 if not httpx_results:
-                    Logger.error(
-                        None,
+                    Logger.info(
+                        self.sketch_id,
                         {
                             "message": f"(DomainToTLS) No results for the domain '{domain.domain}'"
                         },

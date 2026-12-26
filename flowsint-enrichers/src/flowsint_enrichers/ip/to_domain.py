@@ -37,8 +37,10 @@ class ReverseResolveEnricher(Enricher):
                     if hostname:
                         domain = Domain(domain=hostname)
                         results.append(domain)
-                except socket.herror:
-                    pass
+                except socket.herror as e:
+                    # 1: unknown host, 4: no name; other codes are failures
+                    if e.errno not in (1, 4):
+                        raise
 
             except Exception as e:
                 Logger.error(

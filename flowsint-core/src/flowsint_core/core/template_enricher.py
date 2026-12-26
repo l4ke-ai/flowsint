@@ -479,19 +479,22 @@ class TemplateEnricher(Enricher):
                     item_results = await self._process_single_input(client, input_obj)
                     results.extend(item_results)
                 except SSRFError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"SSRF blocked: {e}"},
                     )
                     continue
                 except TemplateRenderError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Template render error: {e}"},
                     )
                     continue
                 except httpx.HTTPStatusError as e:
-                    Logger.info(
+                    # Many APIs answer 404 when they know nothing about the value
+                    missing = e.response.status_code == 404
+                    log = Logger.warn if missing else Logger.error
+                    log(
                         self.sketch_id,
                         {
                             "message": f"HTTP error {e.response.status_code} for {self.request.url}: {e}"
@@ -499,19 +502,19 @@ class TemplateEnricher(Enricher):
                     )
                     continue
                 except httpx.TimeoutException:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Request timeout for {self.request.url}"},
                     )
                     continue
                 except TemplateEnricherError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Template enricher error: {e}"},
                     )
                     continue
                 except Exception as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {
                             "message": f"Unexpected error processing {self.request.url}: {e}"

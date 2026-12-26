@@ -84,7 +84,7 @@ class PhoneToCarrier(Enricher):
                     response_json = api_request.json()
                 except Exception:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(PhoneToCarrier) Failed to parse JSON for phone number '{phonenum_value}'': {api_request.text}"
                         },

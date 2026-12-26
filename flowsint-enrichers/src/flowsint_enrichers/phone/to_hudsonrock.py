@@ -53,7 +53,7 @@ class HudsonRockToPhone(Enricher):
                     response_json = api_request.json()
                 except Exception:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(HudsonRockToPhone) Failed to parse JSON for {phonenum_value}: {api_request.text}"
                         },
@@ -61,7 +61,7 @@ class HudsonRockToPhone(Enricher):
                     continue
 
                 if response_json["total_user_services"] == 0:
-                    Logger.error(
+                    Logger.info(
                         self.sketch_id,
                         {
                             "message": f"(HudsonRockToPhone) did not find anything for the phone number: '{phonenum_value}'."

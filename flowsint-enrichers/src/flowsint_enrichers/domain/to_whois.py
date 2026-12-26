@@ -2,6 +2,7 @@ import re
 from typing import Any, List, Optional
 
 import whois
+from whois.exceptions import WhoisDomainNotFoundError
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
@@ -123,6 +124,11 @@ class WhoisEnricher(Enricher):
                     )
                     results.append(whois_obj)
 
+            except WhoisDomainNotFoundError:
+                Logger.info(
+                    self.sketch_id,
+                    {"message": f"Domain {domain.domain} is not registered."},
+                )
             except Exception as e:
                 Logger.error(
                     self.sketch_id,

@@ -53,8 +53,6 @@ class WhoxyTool(Tool):
                     raise RuntimeError(
                         f"Error querying Whoxy API: {str(data.get('status_reason'))}"
                     )
-                if data.get("total_results") == 0:
-                    raise ValueError("No match found for Whoxy search.")
                 return data
             except requests.exceptions.HTTPError as e:
                 if resp.status_code in (429, 502, 503, 504):

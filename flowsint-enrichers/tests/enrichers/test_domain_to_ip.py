@@ -3,7 +3,7 @@ import socket
 import pytest
 
 from flowsint_enrichers.domain.to_ip import ResolveEnricher
-from tests.fakes import run_pipeline
+from tests.fakes import failures, run_pipeline
 
 RECORDS = {"example.com": "192.0.2.1", "example.org": "192.0.2.2"}
 
@@ -37,3 +37,15 @@ async def test_unknown_domain_is_an_empty_result(enricher, graph, log_records):
     assert await run_pipeline(enricher, "missing.example.net") == []
     assert graph.nodes == []
     assert any("missing.example.net" in message for _, message in log_records)
+    assert not failures(log_records)
+
+
+@pytest.mark.asyncio
+async def test_resolver_failure_is_logged(enricher, monkeypatch, log_records):
+    def fail(host):
+        raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure")
+
+    monkeypatch.setattr(socket, "gethostbyname", fail)
+
+    assert await run_pipeline(enricher, "example.com") == []
+    assert failures(log_records)

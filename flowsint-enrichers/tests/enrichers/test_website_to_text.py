@@ -30,7 +30,6 @@ async def test_empty_page_is_an_empty_result(enricher, http, graph):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#19: the failure is not reported")
 async def test_unavailable_page_is_reported(enricher, http, log_records):
     http.reply(ONE, status=503)
 

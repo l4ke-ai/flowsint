@@ -5,7 +5,7 @@ from reconspread import Crawler
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
-from flowsint_core.core.url_safety import validate_url_safe
+from flowsint_core.core.url_safety import safe_get, validate_url_safe
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.domain import Domain
 from flowsint_types.website import Website
@@ -147,6 +147,10 @@ class WebsiteToLinks(Enricher):
                 # Perform the crawl
                 crawler.fetch()
                 crawler.extract_urls()
+
+                if not internal_urls and not external_urls:
+                    # The crawler hides errors: find out if the site is available
+                    safe_get(str(website.url), timeout=10).raise_for_status()
 
                 website_result = {
                     "website": str(website.url),

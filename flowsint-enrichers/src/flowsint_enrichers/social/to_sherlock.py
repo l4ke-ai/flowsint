@@ -6,6 +6,7 @@ from typing import List
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.social.to_maigret import last_line
 from flowsint_types import SocialAccount, Username
 
 
@@ -48,10 +49,14 @@ class SherlockEnricher(Enricher):
                     )
 
                     if result.returncode != 0:
+                        # The reason can be in either stream.
+                        output = (
+                            f"{last_line(result.stdout)} {last_line(result.stderr)}"
+                        )
                         Logger.error(
                             self.sketch_id,
                             {
-                                "message": f"Sherlock failed for {username.value}: {result.stderr.strip()}"
+                                "message": f"Sherlock failed for {username.value} with exit code {result.returncode}: {output}"
                             },
                         )
                         continue

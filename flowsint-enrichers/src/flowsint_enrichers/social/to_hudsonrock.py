@@ -50,7 +50,7 @@ class HudsonRockToUsername(Enricher):
                 response_json = api_request.json()
 
                 if response_json["total_user_services"] == 0:
-                    Logger.error(
+                    Logger.info(
                         self.sketch_id,
                         {
                             "message": f"(HudsonRockToUsername) did not find anything for the username '{username.value}'."

@@ -150,3 +150,11 @@ async def test_failure_is_logged_and_does_not_stop_the_batch(
 
     assert [r.domain.domain for r in results] == ["example.com"]
     assert any("example.org" in message for message in failures(log_records))
+
+
+@pytest.mark.asyncio
+async def test_unregistered_domain_is_not_a_failure(enricher, raw_whois, log_records):
+    raw_whois["example.com"] = 'No match for "EXAMPLE.COM".'
+
+    assert await run_pipeline(enricher, "example.com") == []
+    assert not failures(log_records)
