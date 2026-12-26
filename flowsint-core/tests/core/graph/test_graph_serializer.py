@@ -47,6 +47,8 @@ def test_serializer():
         "nodeMetadata.created_at": created_at.isoformat(),
     }
 
+    expected["nodeKey"] = node.nodeKey
+    assert node.nodeKey
     assert to_neo4j == expected
 
 
@@ -85,6 +87,8 @@ def test_deserializer():
     )
     output = GraphSerializer.neo4j_dict_to_graph_node(node)
 
+    graph_node.nodeKey = output.nodeKey
+    graph_node.nodeProperties.nodeKey = output.nodeKey
     assert output == graph_node
 
 
@@ -255,6 +259,8 @@ class TestGraphEdgeToGraphDict:
         from_obj = Domain(domain="source.com")
         to_obj = Domain(domain="target.com")
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "LINKS_TO")
+        assert result.pop("from_key")
+        assert result.pop("to_key")
         assert result == {
             "from_type": "domain",
             "from_label": "source.com",
@@ -279,6 +285,8 @@ class TestGraphEdgeToGraphDict:
             nodeMetadata=NodeMetadata(),
         )
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "RESOLVES")
+        assert result.pop("from_key")
+        assert result.pop("to_key")
         assert result == {
             "from_type": "ip",
             "from_label": "source",
@@ -297,6 +305,8 @@ class TestGraphEdgeToGraphDict:
             nodeMetadata=NodeMetadata(),
         )
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "HOSTS")
+        assert result.pop("from_key")
+        assert result.pop("to_key")
         assert result == {
             "from_type": "domain",
             "from_label": "source.com",

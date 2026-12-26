@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from flowsint_core.utils import flatten, unflatten
 from flowsint_types import FlowsintType
 
+from .identity import entity_node_key
 from .types import GraphEdge, GraphNode, NodeMetadata
 
 # Callable that resolves a type name to a FlowsintType subclass (or None).
@@ -117,8 +118,10 @@ class GraphSerializer:
         entity = GraphSerializer.parse_flowsint_type(
             node_properties, node_type, type_resolver=type_resolver
         )
+        entity.nodeKey = node_dict.get("nodeKey") or entity_node_key(entity, node_type)
         return GraphNode(
             id=node_id,
+            nodeKey=entity.nodeKey,
             nodeLabel=nodeLabel,
             nodeType=node_type,
             nodeColor=node_dict.get("nodeColor"),
@@ -165,6 +168,8 @@ class GraphSerializer:
         `SET n += $props`, so a full dump of a partial FlowsintType would
         null out fields a prior enricher already set on the same node.
         """
+        if not node.nodeKey:
+            node.nodeKey = entity_node_key(node.nodeProperties, node.nodeType)
         neo4j_dict = node.model_dump(
             mode="json", serialize_as_any=True, exclude={"nodeProperties"}
         )
@@ -175,6 +180,7 @@ class GraphSerializer:
             else node_properties
         )
         neo4j_dict_flatten = flatten(neo4j_dict, remove_empty=False)
+        neo4j_dict_flatten.pop("nodeProperties.nodeKey", None)
         neo4j_dict_flatten.pop(
             "nodeProperties.nodeLabel", None
         )  # remove nodeLabel from original pydantic
@@ -214,8 +220,22 @@ class GraphSerializer:
         return {
             "from_type": from_type,
             "from_label": from_obj.nodeLabel,
+            "from_key": from_obj.nodeKey
+            if isinstance(from_obj, GraphNode) and from_obj.nodeKey
+            else entity_node_key(
+                from_obj.nodeProperties
+                if isinstance(from_obj, GraphNode)
+                else from_obj,
+                from_type,
+            ),
             "to_type": to_type,
             "to_label": to_obj.nodeLabel,
+            "to_key": to_obj.nodeKey
+            if isinstance(to_obj, GraphNode) and to_obj.nodeKey
+            else entity_node_key(
+                to_obj.nodeProperties if isinstance(to_obj, GraphNode) else to_obj,
+                to_type,
+            ),
             "rel_label": label,
         }
 

@@ -30,6 +30,7 @@ export type GraphNode = {
   id: string
   nodeType: string
   nodeLabel: string
+  nodeKey?: string | null
   nodeProperties: NodeProperties
   nodeSize: number
   nodeColor: string | null

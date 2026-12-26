@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .connection import Neo4jConnection
+from .identity import entity_node_key
 from .types import GraphDict
 
 
@@ -108,17 +109,26 @@ class Neo4jGraphRepository:
         node_label = node_obj.get("nodeLabel")
         node_type = node_obj.get("nodeType")
 
+        properties = {
+            k.removeprefix("nodeProperties."): v
+            for k, v in node_obj.items()
+            if k.startswith("nodeProperties.")
+        }
+        node_key = node_obj.get("nodeKey") or entity_node_key(properties, node_type)
+        node_obj["nodeKey"] = node_key
+
         # paramètres Neo4j
         params = {
             "props": node_obj,  # flat with keys containing "."
             "node_type": node_type,
+            "node_key": node_key,
             "node_label": node_label,
             "sketch_id": sketch_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
         query = """
-        MERGE (n:$($node_type) { nodeLabel: $node_label, sketch_id: $sketch_id })
+        MERGE (n:$($node_type) { nodeKey: $node_key, sketch_id: $sketch_id })
         ON CREATE SET n.created_at = $created_at
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
@@ -143,16 +153,27 @@ class Neo4jGraphRepository:
             "to_type": to_type,
             "rel_label": rel_label,
             "from_label": from_label,
+            "from_key": rel_obj.get("from_key"),
             "to_label": to_label,
+            "to_key": rel_obj.get("to_key"),
             "sketch_id": sketch_id,
             "props": rel_obj,
         }
 
         query = """
-        MATCH (from:$($from_type) {nodeLabel: $from_label, sketch_id: $sketch_id})
-        WHERE from.deleted_at IS NULL
-        MATCH (to:$($to_type) {nodeLabel: $to_label, sketch_id: $sketch_id})
-        WHERE to.deleted_at IS NULL
+        MATCH (candidate:$($from_type) {sketch_id: $sketch_id})
+        WHERE candidate.deleted_at IS NULL AND
+          (($from_key IS NOT NULL AND candidate.nodeKey = $from_key) OR
+           ($from_key IS NULL AND candidate.nodeLabel = $from_label))
+        WITH collect(candidate) AS sources
+        WHERE size(sources) = 1
+        MATCH (candidate:$($to_type) {sketch_id: $sketch_id})
+        WHERE candidate.deleted_at IS NULL AND
+          (($to_key IS NOT NULL AND candidate.nodeKey = $to_key) OR
+           ($to_key IS NULL AND candidate.nodeLabel = $to_label))
+        WITH sources, collect(candidate) AS targets
+        WHERE size(targets) = 1
+        WITH sources[0] AS from, targets[0] AS to
         MERGE (from)-[r:$($rel_label) {sketch_id: $sketch_id}]->(to)
         SET r += $props, r.sketch_id = $sketch_id
         SET r.deleted_at = null
