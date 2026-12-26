@@ -124,5 +124,5 @@ async def run_pipeline(enricher: Any, *values: Any) -> list[Any]:
     exception into an empty result."""
     await enricher.async_init()
     data = enricher.preprocess(list(values))
-    results: list[Any] = enricher.postprocess(await enricher.scan(data), data)
+    results: list[Any] = await enricher.process_inputs(data)
     return results

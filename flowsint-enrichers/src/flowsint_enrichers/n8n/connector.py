@@ -19,6 +19,9 @@ class N8nConnector(Enricher):
     InputType = Any
     OutputType = Any
 
+    # The workflow receives all inputs in one request.
+    takes_all_inputs = True
+
     def __init__(
         self,
         sketch_id: Optional[str] = None,

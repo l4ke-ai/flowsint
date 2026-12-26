@@ -21,6 +21,9 @@ class FlowOrchestrator(Enricher):
     Orchestrator for running a list of enrichers.
     """
 
+    # The enrichers of the flow separate the inputs themselves.
+    takes_all_inputs = True
+
     def __init__(
         self,
         sketch_id: str,

@@ -32,7 +32,6 @@ async def test_ip_host_gives_no_domain(enricher, graph):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#30: results are paired by position")
 async def test_skipped_website_does_not_shift_the_links(enricher, graph):
     await run_pipeline(enricher, "http://192.0.2.1/", "https://example.com/")
 
