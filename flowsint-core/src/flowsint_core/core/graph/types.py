@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 
 GraphDict = Dict[str, Any]
 
+# Prefix of a key that no other entity can have
+NEW_KEY = "new:"
+
 
 class NodeMetadata(BaseModel):
     created_at: datetime = Field(default_factory=datetime.now)
@@ -29,6 +32,8 @@ class GraphNode(BaseModel):
     id: Optional[str]
     nodeLabel: str
     nodeType: str
+    # What identifies the node in its sketch, see FlowsintType.compute_key()
+    nodeKey: Optional[str] = None
     nodeSize: Optional[int] = None
     nodeColor: Optional[str] = None
     nodeIcon: Optional[str] = None

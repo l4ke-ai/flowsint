@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Location(FlowsintType):
     """Represents a physical address with geographical coordinates."""
 
+    identity_fields = ("address", "city", "country")
+
     address: str = Field(
         ...,
         description="Street address",

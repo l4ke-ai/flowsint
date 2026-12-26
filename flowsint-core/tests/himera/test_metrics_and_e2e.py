@@ -92,7 +92,9 @@ def test_full_pipeline_pdf_to_graph():
         ("username", "petrov_ps"),
         ("socialaccount", "https://vk.com/id123456789"),
     ]:
-        assert (type_, value) in graph.nodes
+        assert (type_, value) in {
+            (t, n["nodeLabel"]) for (t, _), n in graph.nodes.items()
+        }
     assert "ПЕТРОВ" not in json.dumps(s, ensure_ascii=False)  # summary has no values
 
 

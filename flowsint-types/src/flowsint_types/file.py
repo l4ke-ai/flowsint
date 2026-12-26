@@ -89,13 +89,23 @@ class File(FlowsintType):
         None, description="Threat level assessment", title="Threat Level"
     )
 
+    def compute_key(self) -> Optional[str]:
+        """The content if its hash is known, then the place, then the name."""
+        return (
+            self.hash_sha256
+            or self.hash_sha1
+            or self.hash_md5
+            or self.path
+            or self.filename
+        )
+
     @model_validator(mode="after")
     def compute_label(self) -> Self:
         self.nodeLabel = self.filename
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a file from a raw string.
 
         If the value is an MD5/SHA1/SHA256 hash, store it in the matching

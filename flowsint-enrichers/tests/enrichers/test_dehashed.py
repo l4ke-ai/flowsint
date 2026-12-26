@@ -103,14 +103,13 @@ async def test_missing_key_stops_the_run(make_enricher, http, cls, field, values
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#20: records without a name share one node")
 async def test_records_without_a_name_stay_separate(enricher, http, field, values):
     records = [{"email": ["a@example.net"]}, {"email": ["b@example.net"]}]
     http.reply(API, json={"entries": records})
 
     one, two = await run_pipeline(enricher, values[0])
 
-    assert one.nodeLabel != two.nodeLabel
+    assert one.nodeKey != two.nodeKey
 
 
 @pytest.mark.asyncio

@@ -3,13 +3,13 @@ Write a ``HimeraExtractionResult`` into a sketch graph.
 
 Every node gets provenance properties (report, record ids, pages,
 verification) and every relationship carries the record id, pages, evidence,
-confidence and status. Nodes are MERGEd on (type, nodeLabel, sketch) and edges
+confidence and status. Nodes are MERGEd on (type, nodeKey, sketch) and edges
 on their full property set, so importing the same report twice creates no
 duplicates.
 """
 
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Set, Tuple, Type
 
 from pydantic import ValidationError
 
@@ -76,7 +76,7 @@ def _split_list(value: Optional[str]) -> Optional[List[str]]:
 MISSING = "не указано"
 
 
-def _build(cls, label: str, **data) -> Optional[FlowsintType]:
+def _build(cls: Type[FlowsintType], label: str, **data: Any) -> Optional[FlowsintType]:
     """Validated instance, or None when the value does not fit the strict type.
 
     Never use ``model_construct`` here: the graph is read back through the
@@ -201,6 +201,10 @@ def entity_to_type(entity: ExtractedEntity, key: str) -> FlowsintType:
         provenance["himera_role"] = entity.role
     for name, val in provenance.items():
         setattr(obj, name, val)
+    # Such a value must not merge with a confirmed one, and the label of a person
+    # tells the subject of the report from candidates and namesakes.
+    if unverified or t == EntityType.INDIVIDUAL:
+        obj.nodeKey = obj.nodeLabel
     return obj
 
 
@@ -223,7 +227,7 @@ def record_to_type(
     )
     setattr(node, "source", SOURCE)
     # Identical headings on one page are distinct records: keep them apart in the
-    # graph (nodes MERGE on nodeLabel), and apart from other reports.
+    # graph, and apart from other reports.
     node.nodeLabel = f"{node.nodeLabel} #{record.record_id} [{key[:13]}]"
     return node
 
@@ -302,7 +306,7 @@ class HimeraGraphImporter:
         node_ids: List[str],
         key: str,
         out: GraphImportResult,
-    ):
+    ) -> Iterator[Dict[str, Any]]:
         for rel in relationships:
             src = index.get(rel.source_entity_id)
             dst = index.get(rel.target_entity_id)
@@ -331,7 +335,7 @@ class HimeraGraphImporter:
         index: Dict[str, int],
         node_ids: List[str],
         key: str,
-    ):
+    ) -> Iterator[Dict[str, Any]]:
         seen: Set[Tuple[str, str]] = set()
         for entity in entities:
             for m in entity.mentions:

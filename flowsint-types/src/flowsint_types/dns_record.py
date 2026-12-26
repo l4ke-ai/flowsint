@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class DNSRecord(FlowsintType):
     """Represents a DNS record with type, value, and security information."""
 
+    identity_fields = ("record_type", "value")
+
     value: str = Field(
         ...,
         description="Record value",

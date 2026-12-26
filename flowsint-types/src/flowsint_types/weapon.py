@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Weapon(FlowsintType):
     """Represents a weapon with detailed specifications and forensic information."""
 
+    identity_fields = ("name", "manufacturer", "model", "serial_number")
+
     name: str = Field(
         ...,
         description="Weapon name or identifier",
@@ -132,7 +134,7 @@ class Weapon(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a weapon from a raw string."""
         return cls(name=line.strip())
 

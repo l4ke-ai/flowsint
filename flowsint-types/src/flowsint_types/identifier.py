@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Identifier(FlowsintType):
     """A registry/tax/document identifier (ИНН, СНИЛС, ОГРН, ИИН, card/account number ...)."""
 
+    identity_fields = ("scheme", "value")
+
     value: str = Field(
         ...,
         description="Identifier value (digits only when the scheme is numeric)",
@@ -32,7 +34,7 @@ class Identifier(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         return cls(value=line.strip())
 
     @classmethod
