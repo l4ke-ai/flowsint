@@ -26,6 +26,7 @@ class EnricherRegistry:
 
     def __init__(self):
         self._enrichers: Dict[str, Type[Enricher]] = {}
+        self._loaded_plugins: set[str] = set()
 
     def register(self, enricher_class: Type[E]) -> Type[E]:
         """
@@ -175,6 +176,9 @@ def load_all_enrichers() -> None:
 
     # Early return if already loaded
     if _enrichers_loaded:
+        from .plugins import load_external_enrichers
+
+        load_external_enrichers(ENRICHER_REGISTRY)
         return
 
     try:
@@ -229,3 +233,7 @@ def load_all_enrichers() -> None:
 
     # Mark as loaded
     _enrichers_loaded = True
+
+    from .plugins import load_external_enrichers
+
+    load_external_enrichers(ENRICHER_REGISTRY)

@@ -49,3 +49,16 @@ def test_create_node_with_property_override():
 
     # Should be able to override properties
     enricher.create_node(domain)
+
+
+def test_preprocess_keeps_input_node_label():
+    """Input dicts carry the stored nodeLabel (the MERGE key); validators of
+    Domain/Username/Individual recompute it, which would point edges at a
+    node that does not exist."""
+    enricher = MockEnricher(sketch_id="test", scan_id="test")
+    [domain] = enricher.preprocess(
+        [{"domain": "example.com", "nodeLabel": "example.com (не подтверждено)"}]
+    )
+    assert domain.nodeLabel == "example.com (не подтверждено)"
+    [plain] = enricher.preprocess(["example.org"])
+    assert plain.nodeLabel == "example.org"

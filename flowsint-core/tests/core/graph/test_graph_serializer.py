@@ -80,9 +80,11 @@ def test_deserializer():
         nodeIcon="nodeIcon",
         x=100,
         y=100,
-        nodeProperties=Domain(domain="domain.com", nodeLabel="domain.com", root=True),
+        nodeProperties=Domain(domain="domain.com", root=True),
         nodeMetadata=NodeMetadata(created_at=created_at),
     )
+    # The stored nodeLabel (the MERGE key) wins over the recomputed one.
+    graph_node.nodeProperties.nodeLabel = "nodeLabel"
     output = GraphSerializer.neo4j_dict_to_graph_node(node)
 
     assert output == graph_node
@@ -361,3 +363,19 @@ class TestGraphDictToGraphNodeErrors:
         node_dict = {"id": "123"}
         with pytest.raises(Exception, match="Could not find node data"):
             GraphSerializer.neo4j_dict_to_graph_node(node_dict)
+
+
+def test_deserialized_entity_keeps_stored_node_label():
+    """Enrichers receive nodeProperties; its nodeLabel must be the MERGE key
+    stored in Neo4j, not one the model recomputes, or writing the input node
+    back creates a duplicate instead of updating it."""
+    from flowsint_types import SocialAccount, Username
+
+    for entity, stored in (
+        (SocialAccount(username="ivan", platform="vk"), "ivan (не подтверждено)"),
+        (Username(value="ivan"), "ivan (не подтверждено)"),
+    ):
+        flat = GraphSerializer.flowsint_type_to_neo4j_dict(entity)
+        flat["nodeLabel"] = stored
+        node = GraphSerializer.neo4j_dict_to_graph_node({"id": "1", "data": flat})
+        assert node.nodeProperties.nodeLabel == stored

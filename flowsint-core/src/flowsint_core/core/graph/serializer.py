@@ -117,6 +117,11 @@ class GraphSerializer:
         entity = GraphSerializer.parse_flowsint_type(
             node_properties, node_type, type_resolver=type_resolver
         )
+        # Model validators recompute nodeLabel; restore the stored MERGE key so
+        # an enricher writing its input node back updates it instead of
+        # creating a duplicate.
+        if nodeLabel:
+            entity.nodeLabel = nodeLabel
         return GraphNode(
             id=node_id,
             nodeLabel=nodeLabel,
