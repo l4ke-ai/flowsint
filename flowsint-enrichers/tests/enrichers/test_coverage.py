@@ -1,5 +1,9 @@
-"""Every registered enricher needs tests/enrichers/test_<enricher name>.py."""
+"""Every registered enricher needs tests/enrichers/test_<enricher name>.py.
 
+Near-identical enrichers may share a module that lists their names in COVERS.
+"""
+
+import importlib
 import re
 from pathlib import Path
 
@@ -12,33 +16,16 @@ HERE = Path(__file__).parent
 # Only remove names from here. A new enricher comes with its tests.
 PENDING = {
     "cidr_to_ips",
-    "cryptowallet_to_nfts",
-    "cryptowallet_to_transactions",
     "domain_to_asn",
-    "domain_to_dehashed",
-    "domain_to_history",
     "domain_to_subdomains",
-    "domain_to_whois_history",
-    "email_to_breaches",
-    "email_to_device_hudsonrock",
-    "email_to_domains",
-    "email_to_intelligence",
-    "individual_to_domains",
     "ip_to_asn",
-    "ip_to_fraudscore",
-    "ip_to_intelligence",
     "ip_to_ports",
     "n8n_connector",
     "org_to_asn",
-    "org_to_domains",
-    "phone_to_device_hudsonrock",
-    "username_to_dehashed",
-    "username_to_device_hudsonrock",
     "username_to_socials_maigret",
     "username_to_socials_sherlock",
     "website_to_crawler",
     "website_to_links",
-    "website_to_subdomains",
     "website_to_webtrackers",
 }
 
@@ -48,11 +35,12 @@ def registered():
 
 
 def with_tests():
-    return {
-        path.stem.removeprefix("test_")
-        for path in HERE.glob("test_*.py")
-        if re.search(r"\b(run_pipeline|scan)\(", path.read_text())
-    }
+    names = set()
+    for path in HERE.glob("test_*.py"):
+        if re.search(r"\b(run_pipeline|scan)\(", path.read_text()):
+            module = importlib.import_module(f"tests.enrichers.{path.stem}")
+            names |= set(getattr(module, "COVERS", [path.stem.removeprefix("test_")]))
+    return names
 
 
 def test_every_enricher_has_tests():

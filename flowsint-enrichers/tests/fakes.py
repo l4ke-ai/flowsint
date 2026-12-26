@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+from flowsint_core.core.graph import GraphSerializer
+
 
 class FakeHttp:
     """Answers everything sent through `requests`, `safe_get` included."""
@@ -97,6 +99,8 @@ class FakeGraph:
         self.edges: list[tuple[str, str, str]] = []
 
     def create_node_from_flowsint_type(self, node_obj: Any) -> None:
+        # Raises on anything the real service could not store.
+        GraphSerializer.flowsint_type_to_neo4j_dict(node_obj)
         self.nodes.append(node_obj)
 
     def create_relationship(self, from_obj: Any, to_obj: Any, rel_label: str) -> None:

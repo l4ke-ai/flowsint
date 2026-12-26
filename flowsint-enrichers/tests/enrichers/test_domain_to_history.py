@@ -1,0 +1,103 @@
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from flowsint_enrichers.domain.to_history import DomainToHistoryEnricher
+from tests.fakes import failures, run_pipeline
+
+API = "https://api.whoxy.com/"
+KEY = "whoxy-secret"
+CONTACT = {
+    "full_name": "Ann Lee",
+    "company_name": "Example LLC",
+    "email_address": "ann@example.net, info@example.net",
+    "phone_number": "+12025550123",
+    "mailing_address": "1 Main St",
+    "city_name": "Almaty",
+    "zip_code": "050000",
+    "country_name": "Kazakhstan",
+}
+
+
+def reply(**contacts):
+    return {"status": 1, "whois_records": [{"domain_name": "example.com", **contacts}]}
+
+
+@pytest.fixture
+def enricher(make_enricher, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    return make_enricher(DomainToHistoryEnricher, {"WHOXY_API_KEY": KEY})
+
+
+@pytest.mark.asyncio
+async def test_former_owner_is_linked_to_the_domain(enricher, http, graph):
+    http.reply(API, json=reply(registrant_contact=CONTACT))
+
+    [domain] = await run_pipeline(enricher, "example.com")
+
+    assert domain.domain == "example.com"
+    assert set(graph.edges) >= {
+        ("Ann Lee", "IS_REGISTRANT_CONTACT", "example.com"),
+        ("Ann Lee", "HAS_EMAIL", "ann@example.net"),
+        ("Ann Lee", "HAS_EMAIL", "info@example.net"),
+        ("Ann Lee", "LIVES_AT", "1 Main St, Almaty, Kazakhstan"),
+        ("Example LLC", "IS_REGISTRANT_CONTACT", "example.com"),
+    }
+    assert "HAS_PHONE" in {label for _, label, _ in graph.edges}
+    [request] = http.requests
+    query = parse_qs(urlsplit(request.url).query)
+    assert query == {"key": [KEY], "history": ["example.com"]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["REDACTED FOR PRIVACY", "Privacy Protect LLC"])
+async def test_hidden_owner_creates_no_people_or_companies(
+    enricher, http, graph, value
+):
+    http.reply(API, json=reply(registrant_contact=dict.fromkeys(CONTACT, value)))
+
+    await run_pipeline(enricher, "example.com")
+
+    assert not {"Individual", "Organization"} & {type(n).__name__ for n in graph.nodes}
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="#34: links the queried domain to itself")
+async def test_domain_is_not_related_to_itself(enricher, http, graph):
+    http.reply(API, json=reply(registrant_contact=CONTACT))
+
+    await run_pipeline(enricher, "example.com")
+
+    assert not [edge for edge in graph.edges if edge[0] == edge[2]]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"status": 429},
+        {"status": 500},
+        {"json": {"status": 0, "status_reason": "Invalid API Key"}},
+    ],
+    ids=["rate limit", "HTTP error", "refused by the API"],
+)
+async def test_failure_is_logged(enricher, http, graph, log_records, answer):
+    http.reply(API, **answer)
+
+    assert await run_pipeline(enricher, "example.com") == []
+    assert graph.nodes == []
+    assert failures(log_records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="#28: the key is in the URL quoted by the error")
+@pytest.mark.parametrize("failure", ["connection", "HTTP status"])
+async def test_failure_does_not_log_the_key(enricher, http, log_records, failure):
+    if failure == "connection":
+        http.fail(API)
+    else:
+        http.reply(API, status=500)
+
+    await run_pipeline(enricher, "example.com")
+
+    assert KEY not in str(log_records)
