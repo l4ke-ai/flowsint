@@ -1,21 +1,30 @@
 import os
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
-from flowsint_core.core.url_safety import safe_get
 from flowsint_core.core.vault import VaultProtocol
+from flowsint_enrichers.crypto.etherscan import (
+    API_URL,
+    CHAIN_PARAM,
+    fetch,
+    same_address,
+)
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.wallet import CryptoNFT, CryptoWallet
 
 load_dotenv()
 
+# In one reply of the API
+MAX_TRANSFERS = 10000
+
 
 @flowsint_enricher
 class CryptoWalletAddressToNFTs(Enricher):
-    """[ETHERSCAN] Resolve NFTs for a wallet address (ETH)."""
+    """[ETHERSCAN] Resolve NFTs (ERC-721) for a wallet address."""
 
     # Define types as class attributes - base class handles schema generation automatically
     InputType = CryptoWallet
@@ -59,8 +68,9 @@ class CryptoWalletAddressToNFTs(Enricher):
                 "type": "url",
                 "description": "The Etherscan API URL to use for the NFT lookup.",
                 "required": False,
-                "default": "https://api.etherscan.io/v2/api",
+                "default": API_URL,
             },
+            CHAIN_PARAM,
         ]
 
     @classmethod
@@ -78,13 +88,12 @@ class CryptoWalletAddressToNFTs(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         results: List[OutputType] = []
         api_key = self.get_secret("ETHERSCAN_API_KEY", os.getenv("ETHERSCAN_API_KEY"))
-        api_url = self.get_params().get(
-            "ETHERSCAN_API_URL", "https://api.etherscan.io/v2/api"
-        )
+        api_url = self.get_params().get("ETHERSCAN_API_URL") or API_URL
         for d in data:
             try:
                 nfts = self._get_nfts(d.address, api_key, api_url)
-                results.append(nfts)
+                if nfts:
+                    results.append(nfts)
             except Exception as e:
                 Logger.error(
                     self.sketch_id,
@@ -92,64 +101,64 @@ class CryptoWalletAddressToNFTs(Enricher):
                 )
         return results
 
-    def _get_nfts(self, address: str, api_key: str, api_url: str) -> List[CryptoNFT]:
-        nfts = []
-        """Get nfts for a wallet address."""
-        params: Dict[str, Any] = {
-            "module": "account",
-            "action": "tokennfttx",
-            "address": address,
-            "startblock": 0,
-            "endblock": 99999999,
-            "page": 1,
-            "offset": 10000,
-            "sort": "asc",
-            "apikey": api_key,
-        }
-        response = safe_get(api_url, params=params)
-        data = response.json()
-        results = data["result"]
-        for tx in results:
-            nfts.append(
-                CryptoNFT(
-                    wallet=CryptoWallet(address=address),
-                    contract_address=tx["contractAddress"],
-                    token_id=tx["tokenID"],
-                    collection_name=tx["collectionName"],
-                    metadata_url=tx["metadataURL"],
-                    image_url=tx["imageURL"],
-                    name=tx["name"],
-                )
+    def _get_nfts(
+        self, address: str, api_key: Optional[str], api_url: str
+    ) -> List[CryptoNFT]:
+        """The tokens a wallet has received or sent, with their last transfer."""
+        transfers = fetch(
+            api_url,
+            {
+                "chainid": self.get_params().get("chain_id") or "1",
+                "action": "tokennfttx",
+                "address": address,
+                "page": 1,
+                "offset": MAX_TRANSFERS,
+                "sort": "desc",
+                "apikey": api_key,
+            },
+        )
+        if len(transfers) >= MAX_TRANSFERS:
+            Logger.warn(
+                self.sketch_id,
+                {
+                    "message": f"Only the last {MAX_TRANSFERS} NFT transfers of "
+                    f"{address} were read."
+                },
             )
-        return nfts
+        nfts: Dict[tuple, CryptoNFT] = {}
+        for tx in transfers:
+            token = (tx["contractAddress"].lower(), tx["tokenID"])
+            if token in nfts:
+                continue  # an older transfer
+            nfts[token] = CryptoNFT(
+                wallet=CryptoWallet(address=address),
+                contract_address=tx["contractAddress"],
+                token_id=tx["tokenID"],
+                collection_name=tx.get("tokenName") or None,
+                owner_address=same_address(tx["to"], address),
+                last_transfer_date=datetime.fromtimestamp(
+                    int(tx["timeStamp"]), timezone.utc
+                ).isoformat(),
+            )
+        return list(nfts.values())
 
     def postprocess(
-        self, results: List[OutputType], original_input: List[InputType]
+        self, results: List[Any], original_input: List[InputType]
     ) -> List[OutputType]:
         if not self._graph_service:
             return results
 
         for nfts in results:
             for nft in nfts:
-                # Create or update wallet node
+                owns = nft.owner_address == nft.wallet.address
                 self.create_node(nft.wallet)
-                # Create or update NFT node
-                f"{nft.contract_address}_{nft.token_id}"
                 self.create_node(nft)
-                # Create relationship from wallet to NFT
-                wallet_obj = CryptoWallet(address=nft.wallet.address)
-                nft_obj = CryptoNFT(
-                    wallet=wallet_obj,
-                    contract_address=nft.contract_address,
-                    token_id=nft.token_id,
-                    collection_name=nft.collection_name,
-                    metadata_url=nft.metadata_url,
-                    image_url=nft.image_url,
-                    name=nft.name,
+                self.create_relationship(
+                    nft.wallet, nft, "OWNS" if owns else "PREVIOUSLY_OWNED"
                 )
-                self.create_relationship(wallet_obj, nft_obj, "OWNS")
                 self.log_graph_message(
-                    f"Found NFT for {nft.wallet.address}: {nft.contract_address} - {nft.token_id}"
+                    f"{nft.wallet.address} {'owns' if owns else 'owned'} "
+                    f"{nft.nodeLabel} ({nft.contract_address})"
                 )
 
         return results
