@@ -16,11 +16,8 @@ def enricher(make_enricher):
         ("www.example.com", "example.com"),
         ("a.b.example.com", "example.com"),
         ("www.example.co.uk", "example.co.uk"),
-        pytest.param(
-            "www.example.com.ua",
-            "example.com.ua",
-            marks=pytest.mark.xfail(strict=True, reason="#31: unknown public suffix"),
-        ),
+        ("www.example.com.ua", "example.com.ua"),
+        ("www.ann.github.io", "ann.github.io"),
     ],
 )
 async def test_subdomain_is_linked_to_its_root(enricher, graph, domain, root):
@@ -31,7 +28,7 @@ async def test_subdomain_is_linked_to_its_root(enricher, graph, domain, root):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("domain", ["example.com", "example.co.uk"])
+@pytest.mark.parametrize("domain", ["example.com", "example.co.uk", "com.ua"])
 async def test_root_domain_is_not_linked_to_itself(enricher, graph, domain):
     assert await run_pipeline(enricher, domain) == []
     assert graph.nodes == []

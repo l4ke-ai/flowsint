@@ -3,8 +3,7 @@ from typing import List
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
-from flowsint_enrichers.utils import get_root_domain
-from flowsint_types.domain import Domain
+from flowsint_types.domain import Domain, get_root_domain
 
 
 @flowsint_enricher

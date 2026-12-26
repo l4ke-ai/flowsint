@@ -10,6 +10,21 @@ from flowsint_types.domain import Domain
 from flowsint_types.ip import Ip
 
 
+def certificate_domains(name_value: str) -> List[Domain]:
+    """Domains of a certificate: one name per line, wildcards included."""
+    names = (line.strip().removeprefix("*.") for line in name_value.splitlines())
+    domains = []
+    for name in dict.fromkeys(names):
+        # A certificate can also name an email, an address or an organization
+        if "@" in name:
+            continue
+        try:
+            domains.append(Domain(domain=name))
+        except ValueError:
+            continue
+    return domains
+
+
 @flowsint_enricher
 class ReverseResolveEnricher(Enricher):
     """Resolve IP addresses to domain names using PTR, Certificate Transparency and optional API calls."""
@@ -49,10 +64,9 @@ class ReverseResolveEnricher(Enricher):
                     if response.status_code == 200:
                         ct_data = response.json()
                         for entry in ct_data[:15]:
-                            name_value = entry.get("name_value", "")
-                            if name_value and name_value != ip.address:
-                                domain = Domain(domain=name_value)
-                                results.append(domain)
+                            domains = certificate_domains(entry.get("name_value") or "")
+                            if domains:
+                                results.extend(domains)
                                 break
                 except Exception:
                     pass
