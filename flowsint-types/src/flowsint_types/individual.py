@@ -326,7 +326,8 @@ class Individual(FlowsintType):
         """Validate that all email addresses in the list are valid and convert to Email objects."""
         if v is None:
             return None
-
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_emails = []
         for email in v:
             if not email:
@@ -355,6 +356,8 @@ class Individual(FlowsintType):
         """Validate phone numbers in the list and convert to Phone objects."""
         if v is None:
             return None
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_phones = []
         for phone in v:
             if not phone:
@@ -382,6 +385,8 @@ class Individual(FlowsintType):
         """Validate that all IP addresses in the list are valid and convert to Ip objects."""
         if v is None:
             return None
+        if isinstance(v, str):  # stored by a card that did not know it is a list
+            v = [v]
         validated_ips = []
         for ip in v:
             if not ip:
