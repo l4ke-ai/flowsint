@@ -54,7 +54,6 @@ def enricher(make_enricher, cls):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36: ASN is built without asn_str")
 @pytest.mark.parametrize("output", [line(), line() + "\n" + line()])
 async def test_asn_is_linked_to_the_input(
     enricher, docker, graph, flag, edge, make_input, values, output
@@ -68,7 +67,6 @@ async def test_asn_is_linked_to_the_input(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#36; org_to_asn then needs #30 as well")
 async def test_asn_is_linked_only_to_the_input_it_was_found_by(
     enricher, docker, graph, flag, edge, make_input, values
 ):
@@ -121,9 +119,6 @@ async def test_name_with_a_space_stays_one_argument(
 ):
     if "org_to" not in request.node.callspec.id:
         pytest.skip("only organization names have spaces")
-    request.applymarker(
-        pytest.mark.xfail(strict=True, reason="#36: the name is not quoted")
-    )
     docker.reply(IMAGE, "")
 
     await run_pipeline(enricher, make_input("Example LLC"))

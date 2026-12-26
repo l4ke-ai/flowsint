@@ -1,4 +1,5 @@
 import json
+import shlex
 from typing import Any, Literal
 
 from ..dockertool import DockerTool
@@ -71,7 +72,10 @@ class AsnmapTool(DockerTool):
 
         try:
             # Use the -target argument as asnmap expects
-            result = super().launch(f"{flag} {item} -silent -json", environment=env)
+            # The Docker client splits the command, a name may contain spaces
+            result = super().launch(
+                f"{flag} {shlex.quote(item)} -silent -json", environment=env
+            )
             if result and result != "":
                 # asnmap returns newline-delimited JSON (one JSON object per line)
                 lines = result.strip().split("\n")
