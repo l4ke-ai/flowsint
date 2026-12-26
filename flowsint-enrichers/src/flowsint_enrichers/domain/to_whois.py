@@ -7,15 +7,11 @@ from whois.exceptions import WhoisDomainNotFoundError
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
 from flowsint_types.organization import Organization
 from flowsint_types.whois import Whois
-
-
-def is_hidden(value: str) -> bool:
-    """Whether WHOIS shows a placeholder instead of the owner."""
-    return any(word in value.upper() for word in ("REDACTED", "PRIVACY", "ANONYMISED"))
 
 
 def registrant_email(whois_info: Any) -> Optional[Email]:
@@ -37,6 +33,8 @@ def registrant_email(whois_info: Any) -> Optional[Email]:
         ),
     ]
     for candidate in candidates:
+        if is_hidden(candidate):
+            continue
         try:
             return Email(email=candidate)
         except ValueError:
@@ -106,7 +104,7 @@ class WhoisEnricher(Enricher):
 
                     # Create organization object if org info is available
                     organization = None
-                    if whois_info.org and not is_hidden(str(whois_info.org)):
+                    if whois_info.org and not is_hidden(whois_info.org):
                         organization = Organization(name=str(whois_info.org))
 
                     whois_obj = Whois(

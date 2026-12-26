@@ -8,6 +8,7 @@ from tools.network.whoxy import WhoxyTool
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types import Email, Phone
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
@@ -29,9 +30,9 @@ class OrgToDomainsEnricher(Enricher):
         self,
         sketch_id: Optional[str] = None,
         scan_id: Optional[str] = None,
-        vault=None,
+        vault: Any = None,
         params: Optional[Dict[str, Any]] = None,
-    ):
+    ) -> None:
         super().__init__(
             sketch_id=sketch_id,
             scan_id=scan_id,
@@ -71,9 +72,15 @@ class OrgToDomainsEnricher(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         """Find domains related to organizations using whoxy api."""
         domains: List[OutputType] = []
-        self._extracted_data = []  # Store all extracted data for postprocess
-        self._extracted_individuals = []  # Store extracted individuals for testing
-        self._extracted_organizations = []  # Store extracted organizations for testing
+        self._extracted_data: List[
+            Dict[str, Any]
+        ] = []  # Store all extracted data for postprocess
+        self._extracted_individuals: List[
+            Dict[str, Any]
+        ] = []  # Store extracted individuals for testing
+        self._extracted_organizations: List[
+            Dict[str, Any]
+        ] = []  # Store extracted organizations for testing
         api_key = self.get_secret("WHOXY_API_KEY", os.getenv("WHOXY_API_KEY"))
 
         for org in data:
@@ -126,7 +133,7 @@ class OrgToDomainsEnricher(Enricher):
                 )
         return domains
 
-    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]):
+    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]) -> None:
         """Process contacts and extract individuals and organizations during scan method."""
         org_name = extracted_info["org"].name
         domain_name = extracted_info["domain"].domain
@@ -227,7 +234,7 @@ class OrgToDomainsEnricher(Enricher):
         """Check if a value is redacted."""
         if not value:
             return True
-        return "REDACTED FOR PRIVACY" in value.upper() or "PRIVACY" in value.upper()
+        return is_hidden(value)
 
     def __extract_individual_from_contact(
         self, contact: Dict[str, Any], contact_type: str
@@ -355,7 +362,7 @@ class OrgToDomainsEnricher(Enricher):
         contact_type: str,
         domain_name: str,
         org_name: str,
-    ):
+    ) -> None:
         """Extract additional non-redacted information from contact data."""
         # Extract country information
         country_name = contact.get("country_name", "")

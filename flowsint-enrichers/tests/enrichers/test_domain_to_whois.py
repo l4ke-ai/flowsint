@@ -80,6 +80,7 @@ async def test_hidden_registrant_gives_only_the_whois_node(enricher, raw_whois, 
         "DATA REDACTED",
         "Privacy Protect LLC",
         "Statutory Masking / Anonymised",
+        "Data Protected",
     ],
 )
 async def test_hidden_owner_creates_no_organization(enricher, raw_whois, graph, owner):
@@ -105,6 +106,7 @@ ABUSE = "Registrar Abuse Contact Email: abuse@example.net\n"
     [
         ("Registrant Email: owner@example.com\n", ["owner@example.com"]),
         ("Registrant Email: REDACTED FOR PRIVACY\n", []),
+        ("Registrant Email: example.com@domainsbyproxy.com\n", []),
         ("Registrant Email: https://example.net/contact\n", []),
         ("Registrant Email:\nAdmin Email: admin@example.net\n", []),
         ("Admin Email: admin@example.net\n", []),

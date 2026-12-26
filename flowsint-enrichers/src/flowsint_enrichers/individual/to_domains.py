@@ -9,6 +9,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types import Domain, Email, Individual, Location, Phone
 
 load_dotenv()
@@ -166,7 +167,7 @@ class IndividualToDomainsEnricher(Enricher):
         full_name = contact.get("full_name", "")
 
         # Skip if name is redacted
-        if "REDACTED" in full_name or "REDACTED FOR PRIVACY" in full_name:
+        if is_hidden(full_name):
             return None
 
         # Parse full name into first and last name
@@ -179,15 +180,11 @@ class IndividualToDomainsEnricher(Enricher):
         phone = contact.get("phone_number", "")
 
         # Skip if email is redacted or invalid
-        if (
-            "REDACTED" in email
-            or "REDACTED FOR PRIVACY" in email
-            or not self.__is_valid_email(email)
-        ):
+        if is_hidden(email) or not self.__is_valid_email(email):
             email = ""
 
         # Skip if phone is redacted
-        if "REDACTED" in phone or "REDACTED FOR PRIVACY" in phone:
+        if is_hidden(phone):
             phone = ""
 
         # Extract address information
@@ -197,13 +194,13 @@ class IndividualToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if address is redacted
-        if "REDACTED" in address or "REDACTED FOR PRIVACY" in address:
+        if is_hidden(address):
             address = ""
-        if "REDACTED" in city or "REDACTED FOR PRIVACY" in city:
+        if is_hidden(city):
             city = ""
-        if "REDACTED" in zip_code or "REDACTED FOR PRIVACY" in zip_code:
+        if is_hidden(zip_code):
             zip_code = ""
-        if "REDACTED" in country or "REDACTED FOR PRIVACY" in country:
+        if is_hidden(country):
             country = ""
 
         # Create individual object
@@ -233,7 +230,7 @@ class IndividualToDomainsEnricher(Enricher):
         country = contact.get("country_name", "")
 
         # Skip if any part is redacted
-        if any("REDACTED" in field for field in [address, city, zip_code, country]):
+        if any(is_hidden(field) for field in [address, city, zip_code, country]):
             return None
 
         if not all([address, city, zip_code, country]):
