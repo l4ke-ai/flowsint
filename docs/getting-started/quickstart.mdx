@@ -22,7 +22,7 @@ last_updated_at: "2026-05-15"
 Клонируйте репозиторий и выполните команду запуска.
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
+git clone https://github.com/l4ke-ai/flowsint.git
 cd flowsint
 make prod
 ```
@@ -31,11 +31,7 @@ make prod
 
 Приложение должно автоматически открыться по адресу http://localhost:5173.
 
-> Образы, которые скачивает `make prod`, собраны из оригинального репозитория и показывают английский интерфейс. Русский интерфейс этого форка собирается из исходников:
->
-> ```bash
-> docker compose -f docker-compose.prod.yml -f docker-compose.ru.yml up -d --build
-> ```
+Команда собирает все части Flowsint из исходного кода, первая сборка занимает несколько минут. Для обновления выполните `git pull` и снова `make prod`.
 
 ### Создайте первое расследование
 
