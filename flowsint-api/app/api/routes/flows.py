@@ -74,13 +74,13 @@ def get_flows(
     category: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_flow_service(db)
     return service.get_all_flows(category, current_user.id)
 
 
 @router.get("/raw_materials")
-async def get_material_list():
+async def get_material_list() -> Any:
     enrichers = ENRICHER_REGISTRY.list_by_categories()
     enricher_categories = {
         category: [
@@ -131,7 +131,7 @@ async def get_material_list():
 
 
 @router.get("/input_type/{input_type}")
-async def get_material_by_input_type(input_type: str):
+async def get_material_by_input_type(input_type: str) -> Any:
     enrichers = ENRICHER_REGISTRY.list_by_input_type(input_type)
     return {"items": enrichers}
 
@@ -141,7 +141,7 @@ def create_flow(
     payload: FlowCreate,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_flow_service(db)
     return service.create(
         name=payload.name,
@@ -157,7 +157,7 @@ def get_flow_by_id(
     flow_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_flow_service(db)
     try:
         return service.get_by_id(flow_id, current_user.id)
@@ -173,7 +173,7 @@ def update_flow(
     payload: FlowUpdate,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_flow_service(db)
     try:
         return service.update(
@@ -190,7 +190,7 @@ def delete_flow(
     flow_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> None:
     service = create_flow_service(db)
     try:
         service.delete(flow_id, current_user.id)
@@ -207,7 +207,7 @@ async def launch_flow(
     payload: launchFlowPayload,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_flow_service(db)
     try:
         flow = service.get_by_id(UUID(flow_id), current_user.id)
@@ -244,6 +244,7 @@ async def launch_flow(
                 entities,
                 payload.sketch_id,
                 str(current_user.id),
+                flow.name,
             ],
         )
         return {"id": task.id}
@@ -260,7 +261,7 @@ async def launch_flow(
 @router.post("/{flow_id}/compute", response_model=FlowComputationResponse)
 def compute_flows(
     request: FlowComputationRequest, current_user: Profile = Depends(get_current_user)
-):
+) -> Any:
     initial_data = generate_sample_data(request.inputType or "string")
     flow_branches = compute_flow_branches(initial_data, request.nodes, request.edges)
     return FlowComputationResponse(flowBranches=flow_branches, initialData=initial_data)
@@ -319,9 +320,9 @@ def compute_flow_branches(
     node_map = {node.id: node for node in nodes}
     branches = []
     branch_counter = 0
-    enricher_outputs = {}
+    enricher_outputs: Dict[str, Dict[str, Any]] = {}
 
-    def calculate_path_length(start_node: str, visited: set = None) -> int:
+    def calculate_path_length(start_node: str, visited: Optional[set] = None) -> float:
         if visited is None:
             visited = set()
         if start_node in visited:
@@ -369,7 +370,7 @@ def compute_flow_branches(
         path: List[str],
         branch_visited: set,
         steps: List[FlowStep],
-        parent_outputs: Dict[str, Any] = None,
+        parent_outputs: Optional[Dict[str, Any]] = None,
     ) -> None:
         nonlocal branch_counter
 
@@ -484,7 +485,7 @@ def compute_flow_branches(
 
 def process_node_data(node: FlowNode, inputs: Dict[str, Any]) -> Dict[str, Any]:
     """Process node data based on node type and inputs"""
-    outputs = {}
+    outputs: Dict[str, Any] = {}
     output_types = node.data["outputs"].get("properties", [])
 
     for output in output_types:

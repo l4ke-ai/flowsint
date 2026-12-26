@@ -214,7 +214,6 @@ def test_stale_processing_row_is_not_reused(client, setup, db_session):
 
 
 def test_balance_endpoint(client, setup, monkeypatch):
-    from flowsint_core.core.services import himera_import_service as svc
     from flowsint_core.himera.openrouter import Balance, OpenRouterClient
 
     async def fake_balance(self):

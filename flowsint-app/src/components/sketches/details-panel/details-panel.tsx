@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/popover'
 import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { itemText, itemsOfTexts } from '@/lib/item-text'
 import { FieldType, FormField, findActionItemByKey } from '@/lib/action-items'
 import { CopyButton } from '@/components/copy'
 import {
@@ -436,7 +438,7 @@ const DetailsPanel = memo(() => {
   )
 
   const handlePropertyBlur = useCallback(
-    (key: string, value: string | string[] | boolean) => {
+    (key: string, value: string | unknown[] | boolean) => {
       const newFd = {
         ...formDataRef.current,
         nodeProperties: { ...formDataRef.current.nodeProperties, [key]: value }
@@ -480,7 +482,7 @@ const DetailsPanel = memo(() => {
 
   const copyField = (value: any): string | undefined => {
     if (typeof value === 'string') return value
-    else if (Array.isArray(value) && value.length > 0) return value.join(',')
+    else if (Array.isArray(value) && value.length > 0) return value.map(itemText).join(',')
     else return undefined
   }
 
@@ -495,7 +497,9 @@ const DetailsPanel = memo(() => {
     )
   }
 
-  const propertiesFields = Object.entries(formData.nodeProperties)
+  const propertiesFields = Object.entries(formData.nodeProperties).filter(
+    ([key]) => key !== 'nodeKey'
+  )
   const metadataFields = Object.entries(formData.nodeMetadata).filter(([key]) => key !== 'notes')
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -614,20 +618,31 @@ const DetailsPanel = memo(() => {
                   ) : getNodePropertyType(key) === 'list' ? (
                     canEdit ? (
                       <TagsInput
-                        value={(value as string[] | undefined) || []}
-                        onChange={(tags) => handlePropertyBlur(key, tags)}
+                        value={Array.isArray(value) ? value.map(itemText) : []}
+                        onChange={(tags) => handlePropertyBlur(key, itemsOfTexts(value, tags))}
                         orientation="vertical"
                         placeholder={
                           (value as string[] | undefined)?.length === 0
                             ? t('Empty')
-                            : t('Enter {{field}}', { field: t(key).toLowerCase() })
+                            : t('Enter {{field}}', {
+                                field: t(key.replace(/_/g, ' ')).toLowerCase()
+                              })
                         }
                       />
                     ) : (
                       <span className="text-muted-foreground truncate">
-                        {Array.isArray(value) ? value.join(', ') : formatValue(value)}
+                        {Array.isArray(value) ? value.map(itemText).join(', ') : formatValue(value)}
                       </span>
                     )
+                  ) : Array.isArray(value) && value.length > 0 ? (
+                    // Not editable: a text field would replace the items with a string
+                    <div className="flex flex-col items-end gap-1 min-w-0">
+                      {value.map((item, index) => (
+                        <Badge key={index} variant="secondary" className="max-w-full truncate">
+                          {itemText(item)}
+                        </Badge>
+                      ))}
+                    </div>
                   ) : canEdit ? (
                     <PropertyInput
                       value={String(value || '')}

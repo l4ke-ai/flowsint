@@ -17,6 +17,7 @@ from flowsint_core.templates.types import Template
 
 from ..llm import (
     ChatMessage,
+    LLMProvider,
     MessageRole,
     create_llm_provider,
     provider_needs_vault_key,
@@ -54,6 +55,7 @@ A template has the following fields:
   - `type` (str, required): The Flowsint type to return (e.g. "Ip", "Domain", "SocialAccount")
   - `is_array` (bool, default false): Whether the response produces multiple outputs
   - `array_path` (str, optional): Dot-notation path to the array in response (e.g. "data.results")
+  - `relationship` (str, optional): Name of the graph relationship from the input to the output, in capitals with underscores (e.g. "RESOLVES_TO", "HAS_EMAIL"). Set it whenever the output is a different entity than the input
 
 ### Optional fields:
 - `description` (str): Human-readable description of what the template does
@@ -164,7 +166,7 @@ class TemplateGeneratorService(BaseService):
         super().__init__(db=db)
         self._vault_service = vault_service
 
-    def _get_llm_provider(self, owner_id: UUID):
+    def _get_llm_provider(self, owner_id: UUID) -> LLMProvider:
         provider_name = os.environ.get("LLM_PROVIDER", "mistral")
         if not provider_needs_vault_key(provider_name):
             return create_llm_provider(provider=provider_name)

@@ -61,8 +61,10 @@ class WebsiteToSubdomains(Enricher):
 
         for website in data:
             try:
+                domain = (website.url.host or "").removeprefix("www.")
                 api_request = requests.get(
-                    f"https://api.c99.nl/subdomainfinder?key={api_key}&domain={website.url}",
+                    "https://api.c99.nl/subdomainfinder",
+                    params={"key": api_key, "domain": domain},
                     timeout=30,
                 )
 
@@ -79,12 +81,7 @@ class WebsiteToSubdomains(Enricher):
 
                 for subdomain in response_json.get("subdomains", []):
                     url = subdomain.get("subdomain")
-                    if website.url not in [
-                        f"http://{url}",
-                        f"https://{url}",
-                        f"http://www.{url}",
-                        f"https://www.{url}",
-                    ]:
+                    if url not in (domain, f"www.{domain}"):
                         ip = subdomain.get("ip")
 
                         cloudflare = []

@@ -9,6 +9,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.vault import VaultProtocol
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
@@ -107,13 +108,17 @@ class DomainToWhoisHistoryEnricher(Enricher):
 
                     # Extract organization
                     org_name = registrant.get("organization")
-                    organization = Organization(name=org_name) if org_name else None
+                    organization = (
+                        Organization(name=org_name)
+                        if org_name and not self.__is_redacted(org_name)
+                        else None
+                    )
 
                     # Extract registrant email
                     email_str = registrant.get("email")
                     email = (
                         Email(email=email_str)
-                        if email_str and self.__is_valid_email(email_str)
+                        if self.__is_valid_email(email_str) and not is_hidden(email_str)
                         else None
                     )
 
@@ -179,10 +184,9 @@ class DomainToWhoisHistoryEnricher(Enricher):
         """Check if a value is redacted or privacy-protected."""
         if not value:
             return True
-        upper = value.upper()
-        return "REDACTED" in upper or "PRIVACY" in upper or "ANONYMISED" in upper
+        return is_hidden(value)
 
-    def __is_valid_email(self, email: str) -> bool:
+    def __is_valid_email(self, email: Optional[str]) -> bool:
         if not email:
             return False
         pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
@@ -273,20 +277,19 @@ class DomainToWhoisHistoryEnricher(Enricher):
             self.create_relationship(whois_obj.domain, whois_obj, "HAS_WHOIS")
 
             # Create organization node if available
-            if (
-                whois_obj.organization
-                and whois_obj.organization.name not in processed_organizations
-            ):
-                processed_organizations.add(whois_obj.organization.name)
-                self.create_node(whois_obj.organization)
+            if whois_obj.organization:
+                if whois_obj.organization.name not in processed_organizations:
+                    processed_organizations.add(whois_obj.organization.name)
+                    self.create_node(whois_obj.organization)
                 self.create_relationship(
                     whois_obj.organization, whois_obj.domain, "HAS_DOMAIN"
                 )
 
             # Create email node if available
-            if whois_obj.email and whois_obj.email.email not in processed_emails:
-                processed_emails.add(whois_obj.email.email)
-                self.create_node(whois_obj.email)
+            if whois_obj.email:
+                if whois_obj.email.email not in processed_emails:
+                    processed_emails.add(whois_obj.email.email)
+                    self.create_node(whois_obj.email)
                 self.create_relationship(whois_obj, whois_obj.email, "REGISTERED_BY")
 
             # Process each contact type for individuals and locations
@@ -301,21 +304,20 @@ class DomainToWhoisHistoryEnricher(Enricher):
                     if ind_id not in processed_individuals:
                         processed_individuals.add(ind_id)
                         self.create_node(individual)
-                        self.create_relationship(
-                            individual,
-                            whois_obj.domain,
-                            f"IS_{contact_type.upper()}_CONTACT",
-                        )
+                    # The node is created once, but every role is linked
+                    self.create_relationship(
+                        individual,
+                        whois_obj.domain,
+                        f"IS_{contact_type.upper()}_CONTACT",
+                    )
 
                     # Individual emails
                     if individual.email_addresses:
                         for email_obj in individual.email_addresses:
-                            if (
-                                email_obj.email
-                                and email_obj.email not in processed_emails
-                            ):
-                                processed_emails.add(email_obj.email)
-                                self.create_node(email_obj)
+                            if email_obj.email:
+                                if email_obj.email not in processed_emails:
+                                    processed_emails.add(email_obj.email)
+                                    self.create_node(email_obj)
                                 self.create_relationship(
                                     individual, email_obj, "HAS_EMAIL"
                                 )
@@ -327,9 +329,9 @@ class DomainToWhoisHistoryEnricher(Enricher):
                     if loc_id not in processed_locations:
                         processed_locations.add(loc_id)
                         self.create_node(location)
-                        self.create_relationship(
-                            whois_obj.domain, location, "REGISTERED_IN"
-                        )
+                    self.create_relationship(
+                        whois_obj.domain, location, "REGISTERED_IN"
+                    )
 
             self.log_graph_message(
                 f"WHOIS history for {domain_name} -> registrar: {whois_obj.registrar} "

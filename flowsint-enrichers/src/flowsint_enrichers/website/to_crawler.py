@@ -6,7 +6,7 @@ from tools.network.reconcrawl import ReconCrawlTool
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
-from flowsint_core.core.url_safety import validate_url_safe
+from flowsint_core.core.url_safety import safe_get, validate_url_safe
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.email import Email
 from flowsint_types.phone import Phone
@@ -72,6 +72,10 @@ class WebsiteToCrawler(Enricher):
                         "verbose": False,
                     },
                 )
+                if not crawl_result:
+                    # The crawler hides errors: find out if the site is available
+                    safe_get(str(website.url), timeout=10).raise_for_status()
+
                 website_result = {
                     "website": str(
                         website.url
@@ -124,6 +128,7 @@ class WebsiteToCrawler(Enricher):
                             "message": f"No emails or phones found for website {str(website.url)}."
                         },
                     )
+                    continue
                 elif not website_result["emails"]:
                     Logger.info(
                         self.sketch_id,
@@ -142,16 +147,6 @@ class WebsiteToCrawler(Enricher):
                 Logger.error(
                     self.sketch_id,
                     {"message": f"Error crawling {str(website.url)}: {str(e)}"},
-                )
-                # Add empty result for failed website
-                results.append(
-                    {
-                        "website": str(
-                            website.url
-                        ),  # Store as string instead of Website object
-                        "emails": [],
-                        "phones": [],
-                    }
                 )
                 continue
 

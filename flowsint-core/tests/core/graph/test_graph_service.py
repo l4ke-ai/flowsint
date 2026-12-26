@@ -399,27 +399,6 @@ class TestUpdateRelationship:
         )
 
 
-class TestMergeNodes:
-    def test_merge_nodes(self):
-        mock_repo = MagicMock()
-        mock_repo.merge_nodes.return_value = "new-elem"
-
-        service = GraphService(sketch_id="sketch-1", repository=mock_repo)
-        result = service.merge_nodes(
-            old_node_ids=["old-1", "old-2"],
-            new_node_data={"type": "domain"},
-            new_node_id="old-1",
-        )
-
-        assert result == "new-elem"
-        mock_repo.merge_nodes.assert_called_once_with(
-            old_node_ids=["old-1", "old-2"],
-            new_node_data={"type": "domain"},
-            new_node_id="old-1",
-            sketch_id="sketch-1",
-        )
-
-
 class TestBatchCreateNodes:
     def test_batch_create_nodes(self):
         mock_repo = MagicMock()

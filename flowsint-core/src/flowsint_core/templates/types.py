@@ -11,6 +11,9 @@ class TemplateInput(BaseModel):
     )
 
 
+RELATIONSHIP_PATTERN = r"^[A-Z][A-Z0-9_]{0,63}$"
+
+
 class TemplateOutput(BaseModel):
     type: str = Field(
         ..., description="Flowsint Type that the template should return as an output."
@@ -24,6 +27,20 @@ class TemplateOutput(BaseModel):
         default=None,
         description="Dot-notation path to array in response (e.g., 'data.results')",
     )
+    relationship: Optional[str] = Field(
+        default=None,
+        pattern=RELATIONSHIP_PATTERN,
+        description="Name of the relationship from the input to the output, "
+        "e.g. RESOLVES_TO",
+    )
+
+    @property
+    def relationship_name(self) -> str:
+        if self.relationship:
+            return self.relationship
+        if self.type == "SocialAccount":
+            return "HAS_SOCIAL_ACCOUNT"
+        return "IS_RELATED_TO"
 
 
 class TemplateHttpRequestHeader(BaseModel):

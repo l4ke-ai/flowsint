@@ -479,19 +479,22 @@ class TemplateEnricher(Enricher):
                     item_results = await self._process_single_input(client, input_obj)
                     results.extend(item_results)
                 except SSRFError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"SSRF blocked: {e}"},
                     )
                     continue
                 except TemplateRenderError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Template render error: {e}"},
                     )
                     continue
                 except httpx.HTTPStatusError as e:
-                    Logger.info(
+                    # Many APIs answer 404 when they know nothing about the value
+                    missing = e.response.status_code == 404
+                    log = Logger.warn if missing else Logger.error
+                    log(
                         self.sketch_id,
                         {
                             "message": f"HTTP error {e.response.status_code} for {self.request.url}: {e}"
@@ -499,19 +502,19 @@ class TemplateEnricher(Enricher):
                     )
                     continue
                 except httpx.TimeoutException:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Request timeout for {self.request.url}"},
                     )
                     continue
                 except TemplateEnricherError as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {"message": f"Template enricher error: {e}"},
                     )
                     continue
                 except Exception as e:
-                    Logger.info(
+                    Logger.error(
                         self.sketch_id,
                         {
                             "message": f"Unexpected error processing {self.request.url}: {e}"
@@ -524,15 +527,19 @@ class TemplateEnricher(Enricher):
     def postprocess(
         self, results: List[Any], input_data: Optional[List[Any]] = None
     ) -> List[Any]:
-        """Log results and return them."""
-        input_data = input_data or []
-        for input, output in zip(input_data, results):
-            self.create_node(input)
-            self.create_node(output)
-            self.create_relationship(input, output, "HAS_SOCIAL_ACCOUNT")
-            self.log_graph_message(
-                f"[{self.template.name.upper()}] {input.nodeLabel} -> {output.nodeLabel}"
-            )
+        """Link every result to its input. process_inputs() passes one input."""
+        for input in input_data or []:
+            for output in results:
+                self.create_node(input)
+                self.create_node(output)
+                # A lookup of an IP that returns the same IP only completes its node
+                if type(input) is not type(output) or input.nodeKey != output.nodeKey:
+                    self.create_relationship(
+                        input, output, self.template.output.relationship_name
+                    )
+                self.log_graph_message(
+                    f"[{self.template.name.upper()}] {input.nodeLabel} -> {output.nodeLabel}"
+                )
         return results
 
     def get_raw_response(self) -> Dict[str, Any] | None:

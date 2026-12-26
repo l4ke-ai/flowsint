@@ -85,6 +85,12 @@ class SocialAccount(FlowsintType):
         title="Associated phones",
     )
 
+    def compute_key(self) -> Optional[str]:
+        """The user name on its platform; without a platform the profile address."""
+        if self.profile_url and not (self.username and self.platform):
+            return self.profile_url
+        return self.id
+
     @model_validator(mode="after")
     def compute_label_and_id(self) -> Self:
         # Compute unique ID from username and platform

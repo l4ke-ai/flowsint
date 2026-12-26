@@ -381,6 +381,14 @@ class Organization(FlowsintType):
         None, description="Complements SIAE type", title="SIAE Type"
     )
 
+    def compute_key(self) -> Optional[str]:
+        """The registration number, the name if there is none."""
+        for field in ("siren", "ogrn", "inn"):
+            number = getattr(self, field, None)
+            if number:
+                return f"{field}:{number}"
+        return self.nodeLabel
+
     @model_validator(mode="after")
     def compute_label(self) -> Self:
         # Use the full name if available, otherwise use name
@@ -393,7 +401,7 @@ class Organization(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an organization from a raw string."""
         return cls(name=line.strip())
 

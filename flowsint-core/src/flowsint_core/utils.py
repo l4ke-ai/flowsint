@@ -1,5 +1,6 @@
 import inspect
 import ipaddress
+import json
 import re
 from typing import Any, Dict, List, Optional, Type
 from urllib.parse import urlparse
@@ -46,55 +47,6 @@ def is_valid_domain(url_or_domain: str) -> bool:
 
         return True
     except Exception:
-        return False
-
-
-def is_root_domain(domain: str) -> bool:
-    """
-    Determine if a domain is a root domain or subdomain.
-
-    Args:
-        domain: The domain string to check
-
-    Returns:
-        True if it's a root domain (e.g., example.com), False if it's a subdomain (e.g., sub.example.com)
-    """
-    try:
-        # Remove protocol if present
-        if "://" in domain:
-            parsed = urlparse(domain)
-            domain = parsed.hostname or domain
-
-        # Split by dots
-        parts = domain.split(".")
-
-        # Handle common country code TLDs that have 2 parts (e.g., .co.uk, .com.au, .org.uk)
-        common_cc_tlds = [
-            ".co.uk",
-            ".com.au",
-            ".org.uk",
-            ".net.uk",
-            ".gov.uk",
-            ".ac.uk",
-            ".co.nz",
-            ".com.sg",
-            ".co.jp",
-            ".co.kr",
-            ".com.br",
-            ".com.mx",
-        ]
-
-        # Check if the domain ends with a common country code TLD
-        for cc_tld in common_cc_tlds:
-            if domain.endswith(cc_tld):
-                # For country code TLDs, we need exactly 3 parts (e.g., example.co.uk)
-                return len(parts) == 3
-
-        # For regular TLDs, a root domain has 2 parts (e.g., example.com)
-        # A subdomain has 3 or more parts (e.g., sub.example.com, www.sub.example.com)
-        return len(parts) == 2
-    except Exception:
-        # If we can't parse it, assume it's not a root domain
         return False
 
 
@@ -229,6 +181,28 @@ def get_label_color(label: str) -> str:
 Primitive = (str, int, float, bool)
 
 
+# Marks a list item that Neo4j cannot store: its lists hold only simple values
+_JSON = "json:"
+
+
+def _to_text(item: Any) -> str:
+    if isinstance(item, str) and item == from_text(item):
+        return item
+    if isinstance(item, dict):
+        item = {key: value for key, value in item.items() if value is not None}
+    return _JSON + json.dumps(item, ensure_ascii=False, sort_keys=True)
+
+
+def from_text(item: Any) -> Any:
+    """The list item that flatten() was given."""
+    if not isinstance(item, str) or not item.startswith(_JSON):
+        return item
+    try:
+        return json.loads(item[len(_JSON) :])
+    except ValueError:  # a text of the user that only looks like ours
+        return item
+
+
 def flatten(
     data: Any, prefix: str = "", *, remove_empty: bool = False, separator: str = "."
 ) -> Dict[str, Any]:
@@ -252,13 +226,19 @@ def flatten(
                 flattened[new_key] = value
 
             elif isinstance(value, list):
-                if all(isinstance(item, Primitive) for item in value):
+                if all(
+                    isinstance(item, Primitive) and item == from_text(item)
+                    for item in value
+                ):
                     if remove_empty:
                         value = [item for item in value if item != ""]
                         if not value:
                             continue
                     flattened[new_key] = value
-                # else ignore (Neo4j incompatible)
+                else:
+                    flattened[new_key] = [
+                        _to_text(item) for item in value if item is not None
+                    ]
 
             elif isinstance(value, dict):
                 flattened.update(
@@ -282,6 +262,8 @@ def unflatten(data: Dict[str, Any], *, separator: str = ".") -> Dict[str, Any]:
                 current[part] = {}
             current = current[part]
 
+        if isinstance(value, list):
+            value = [from_text(item) for item in value]
         current[parts[-1]] = value
 
     return result
@@ -304,8 +286,6 @@ def get_inline_relationships(
 
 def to_json_serializable(obj: Any) -> Any:
     """Convert any object to a JSON-serializable format."""
-    import json
-
     from pydantic import BaseModel
 
     try:

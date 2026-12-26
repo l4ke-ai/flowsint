@@ -557,7 +557,7 @@ export function ImportPreview({
       }
     } catch (error) {
       setIsImporting(false)
-      toast.error(error?.message)
+      toast.error(error instanceof Error ? error.message : String(error))
     }
   }, [mappingsById, sketchId, onSuccess, refetchGraph, edges, regenerateLayout, currentLayoutType])
 

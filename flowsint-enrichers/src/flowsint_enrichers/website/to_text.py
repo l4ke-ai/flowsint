@@ -1,9 +1,9 @@
 from typing import List, Optional
 
-import requests
 from bs4 import BeautifulSoup
 
 from flowsint_core.core.enricher_base import Enricher
+from flowsint_core.core.logger import Logger
 from flowsint_core.core.url_safety import safe_get
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.phrase import Phrase
@@ -45,11 +45,11 @@ class WebsiteToText(Enricher):
             soup = BeautifulSoup(response.text, "html.parser")
             text = soup.get_text()
             return text
-        except requests.exceptions.RequestException as e:
-            print(f"Error fetching the URL: {e}")
-            return None
         except Exception as e:
-            print(f"An error occurred: {e}")
+            Logger.error(
+                self.sketch_id,
+                {"message": f"Error reading the text of {website_url}: {e}"},
+            )
             return None
 
     def postprocess(

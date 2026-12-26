@@ -34,13 +34,14 @@ class InMemoryGraphRepository:
 
     def create_node(self, node_obj: Dict[str, Any], sketch_id: str) -> Optional[str]:
         """Create or update a single node. Returns element ID."""
-        node_label = node_obj.get("nodeLabel")
+        node_key = node_obj.get("nodeKey")
         node_type = node_obj.get("nodeType")
 
         # Check if node already exists (MERGE behavior)
         for element_id, data in self._nodes.items():
             if (
-                data.get("nodeLabel") == node_label
+                data.get("nodeKey") == node_key
+                and data.get("nodeType") == node_type
                 and data.get("sketch_id") == sketch_id
             ):
                 # Update existing node
@@ -58,6 +59,27 @@ class InMemoryGraphRepository:
             "_labels": [node_type] if node_type else ["Node"],
         }
         return element_id
+
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys."""
+        return [
+            {"id": id, "data": node}
+            for id, node in self._nodes.items()
+            if node.get("sketch_id") == sketch_id and not node.get("nodeKey")
+        ]
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID; a taken key is made unique."""
+        for id, key in keys.items():
+            kind = self._nodes[id].get("nodeType")
+            taken = any(
+                other_id != id
+                and other.get("nodeKey") == key
+                and other.get("nodeType") == kind
+                and other.get("sketch_id") == sketch_id
+                for other_id, other in self._nodes.items()
+            )
+            self._nodes[id]["nodeKey"] = f"{key}#{id}" if taken else key
 
     def update_node(
         self, element_id: str, updates: Dict[str, Any], sketch_id: str
@@ -126,7 +148,7 @@ class InMemoryGraphRepository:
                     node.get("sketch_id") == sketch_id
                     and node.get("deleted_at") is None
                 ):
-                    result.append({"data": node})
+                    result.append({"id": node_id, "data": node})
         return result
 
     def update_nodes_positions(
@@ -152,9 +174,9 @@ class InMemoryGraphRepository:
     def create_relationship(self, rel_obj: Dict[str, Any], sketch_id: str) -> None:
         """Create a relationship between two nodes."""
         rel_obj.get("from_type")
-        from_label = rel_obj.get("from_label")
+        from_key = rel_obj.get("from_key")
         rel_obj.get("to_type")
-        to_label = rel_obj.get("to_label")
+        to_key = rel_obj.get("to_key")
         rel_label = rel_obj.get("rel_label", "RELATED_TO")
 
         # Find source and target nodes
@@ -166,9 +188,9 @@ class InMemoryGraphRepository:
                 continue
             if node.get("deleted_at") is not None:
                 continue
-            if node.get("nodeLabel") == from_label:
+            if node.get("nodeKey") == from_key:
                 source_id = eid
-            if node.get("nodeLabel") == to_label:
+            if node.get("nodeKey") == to_key:
                 target_id = eid
 
         if source_id and target_id:
@@ -334,44 +356,16 @@ class InMemoryGraphRepository:
 
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
-        """Merge multiple nodes into one. Returns new element ID."""
-        if not old_node_ids:
-            return None
-
-        # Determine target node ID
-        if new_node_id and new_node_id in old_node_ids:
-            target_id = new_node_id
-            self._nodes[target_id].update(new_node_data)
-            self._nodes[target_id]["deleted_at"] = None
-        else:
-            target_id = self._generate_element_id("node")
-            self._nodes[target_id] = {
-                **new_node_data,
-                "sketch_id": sketch_id,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "deleted_at": None,
-            }
-
-        # Transfer relationships
-        for eid, edge in list(self._edges.items()):
-            if edge.get("deleted_at") is not None:
-                continue
-            if edge.get("source") in old_node_ids and edge.get("source") != target_id:
-                edge["source"] = target_id
-            if edge.get("target") in old_node_ids and edge.get("target") != target_id:
-                edge["target"] = target_id
-
-        # Soft delete old nodes (except target)
-        deleted_at = datetime.now(timezone.utc).isoformat()
-        for node_id in old_node_ids:
-            if node_id != target_id and node_id in self._nodes:
-                self._nodes[node_id]["deleted_at"] = deleted_at
-
+        """Set the properties and delete the nodes; the relationships are only
+        moved by Neo4j, see test_merge_nodes_neo4j.py."""
+        self._nodes[target_id].update(properties)
+        for id in merged_ids:
+            self._nodes[id].update(deleted_at="now", nodeKey=f"merged:{id}")
         return target_id
 
     # -------------------------------------------------------------------------

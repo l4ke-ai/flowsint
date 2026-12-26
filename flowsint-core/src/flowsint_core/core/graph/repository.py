@@ -5,11 +5,24 @@ This module provides a repository pattern implementation for Neo4j,
 handling raw GraphDict object and operations with batching support.
 """
 
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .connection import Neo4jConnection
-from .types import GraphDict
+from .types import NEW_KEY, GraphDict
+
+
+def _label(name: Any, parameter: str) -> str:
+    """How to refer to a node label in a query.
+
+    Neo4j uses no index for a label that comes as a parameter, so each write
+    would read all the nodes of the type. A label with anything but letters,
+    digits, spaces, "_" and "-" stays a parameter: it could change the query.
+    """
+    if isinstance(name, str) and re.fullmatch(r"[\w -]+", name):
+        return f"`{name}`"
+    return f"$(${parameter})"
 
 
 class Neo4jGraphRepository:
@@ -55,6 +68,7 @@ class Neo4jGraphRepository:
         if not self._connection:
             return None
 
+        self._index([node_obj])
         query, params = self._build_node_query(node_obj, sketch_id)
         result = self._connection.query(query, params)
         return result[0]["id"] if result else None
@@ -90,6 +104,7 @@ class Neo4jGraphRepository:
             **kwargs: Operation parameters
         """
         if operation_type == "node":
+            self._index([kwargs["node_obj"]])
             query, params = self._build_node_query(**kwargs)
         elif operation_type == "relationship":
             query, params = self._build_relationship_query(**kwargs)
@@ -102,28 +117,45 @@ class Neo4jGraphRepository:
         if len(self._batch_operations) >= self._batch_size:
             self.flush_batch()
 
+    def _index(self, nodes: List[GraphDict]) -> None:
+        """Let the queries find nodes of these types by key and by label."""
+        if not self._connection:
+            return
+        for label in {_label(node.get("nodeType"), "") for node in nodes}:
+            if label.startswith("`"):
+                self._connection.ensure_index(label, ("sketch_id", "nodeKey"))
+                self._connection.ensure_index(label, ("sketch_id", "nodeLabel"))
+
     def _build_node_query(
         self, node_obj: GraphDict, sketch_id: str
     ) -> Tuple[str, Dict[str, Any]]:
-        node_label = node_obj.get("nodeLabel")
-        node_type = node_obj.get("nodeType")
-
-        # paramètres Neo4j
+        node_key = node_obj["nodeKey"]
         params = {
             "props": node_obj,  # flat with keys containing "."
-            "node_type": node_type,
-            "node_label": node_label,
+            "node_type": node_obj.get("nodeType"),
+            "node_label": node_obj.get("nodeLabel"),
+            "node_key": node_key,
+            "adopt": not node_key.startswith(NEW_KEY),
             "sketch_id": sketch_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
+        # A node from before the keys may still have none, see
+        # GraphService._add_missing_keys(). It is found by its label once.
         query = """
-        MERGE (n:$($node_type) { nodeLabel: $node_label, sketch_id: $sketch_id })
-        ON CREATE SET n.created_at = $created_at
+        OPTIONAL MATCH (keyed:<label> { nodeKey: $node_key, sketch_id: $sketch_id })
+        WITH count(keyed) AS keyed
+        OPTIONAL MATCH (old:<label> { nodeLabel: $node_label, sketch_id: $sketch_id })
+        WHERE keyed = 0 AND $adopt AND old.nodeKey IS NULL
+        WITH old LIMIT 1
+        FOREACH (node IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
+            SET node.nodeKey = $node_key)
+        MERGE (n:<label> { nodeKey: $node_key, sketch_id: $sketch_id })
+        ON CREATE SET n.created_at = $created_at, n.nodeLabel = $node_key
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
         RETURN elementId(n) AS id
-        """
+        """.replace("<label>", _label(node_obj.get("nodeType"), "node_type"))
 
         return query, params
 
@@ -133,30 +165,32 @@ class Neo4jGraphRepository:
         sketch_id: str,
     ) -> Tuple[str, Dict[str, Any]]:
         from_type = rel_obj["from_type"]
-        from_label = rel_obj["from_label"]
+        from_key = rel_obj["from_key"]
         to_type = rel_obj["to_type"]
-        to_label = rel_obj["to_label"]
+        to_key = rel_obj["to_key"]
         rel_label = rel_obj["rel_label"]
 
         params = {
             "from_type": from_type,
             "to_type": to_type,
             "rel_label": rel_label,
-            "from_label": from_label,
-            "to_label": to_label,
+            "from_key": from_key,
+            "to_key": to_key,
             "sketch_id": sketch_id,
             "props": rel_obj,
         }
 
         query = """
-        MATCH (from:$($from_type) {nodeLabel: $from_label, sketch_id: $sketch_id})
+        MATCH (from:<from> {nodeKey: $from_key, sketch_id: $sketch_id})
         WHERE from.deleted_at IS NULL
-        MATCH (to:$($to_type) {nodeLabel: $to_label, sketch_id: $sketch_id})
+        MATCH (to:<to> {nodeKey: $to_key, sketch_id: $sketch_id})
         WHERE to.deleted_at IS NULL
         MERGE (from)-[r:$($rel_label) {sketch_id: $sketch_id}]->(to)
         SET r += $props, r.sketch_id = $sketch_id
         SET r.deleted_at = null
-        """
+        """.replace("<from>", _label(from_type, "from_type")).replace(
+            "<to>", _label(to_type, "to_type")
+        )
 
         return query, params
 
@@ -216,6 +250,8 @@ class Neo4jGraphRepository:
 
         if not nodes:
             return {"nodes_created": 0, "node_ids": [], "errors": []}
+
+        self._index(nodes)
 
         # Build all queries
         batch_operations = []
@@ -395,6 +431,61 @@ class Neo4jGraphRepository:
         except Exception as e:
             errors.append(f"Batch execution failed: {str(e)}")
             return {"edges_created": 0, "errors": errors}
+
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys, the deleted ones last."""
+        if not self._connection:
+            return []
+        query = """
+        MATCH (n)
+        WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NULL AND n.nodeType IS NOT NULL
+        RETURN elementId(n) AS id, properties(n) AS data
+        ORDER BY n.deleted_at IS NOT NULL, n.created_at
+        """
+        return self._connection.query(query, {"sketch_id": sketch_id})
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID.
+
+        If another node of the type has the key, the node gets a key of its own:
+        two nodes with one key would both receive every later write.
+        """
+        if not self._connection or not keys:
+            return
+        taken = {
+            (row["type"], row["key"])
+            for row in self._connection.query(
+                """
+                MATCH (n)
+                WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NOT NULL
+                RETURN n.nodeType AS type, n.nodeKey AS key
+                """,
+                {"sketch_id": sketch_id},
+            )
+        }
+        types = self._connection.query(
+            """
+            UNWIND $ids AS id
+            MATCH (n) WHERE elementId(n) = id AND n.sketch_id = $sketch_id
+            RETURN id, n.nodeType AS type
+            """,
+            {"ids": list(keys), "sketch_id": sketch_id},
+        )
+        rows = []
+        for node in types:
+            id, key = node["id"], keys[node["id"]]
+            if (node["type"], key) in taken:
+                key = f"{key}#{id}"
+            taken.add((node["type"], key))
+            rows.append({"id": id, "key": key})
+        self._connection.execute_write(
+            """
+            UNWIND $rows AS row
+            MATCH (n) WHERE elementId(n) = row.id
+            SET n.nodeKey = row.key
+            """,
+            {"rows": rows},
+        )
 
     def update_node(
         self, element_id: str, updates: GraphDict, sketch_id: str
@@ -722,7 +813,7 @@ class Neo4jGraphRepository:
         UNWIND $node_ids AS node_id
         MATCH (n)
         WHERE elementId(n) = node_id AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
-        RETURN properties(n) as data
+        RETURN elementId(n) AS id, properties(n) AS data
         """
 
         result = self._connection.query(
@@ -733,120 +824,91 @@ class Neo4jGraphRepository:
 
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
         """
-        Merge multiple nodes into one, transferring all relationships.
+        Move the relationships of nodes to another node and delete the nodes.
+
+        All or nothing: the queries run in one transaction. A relationship that
+        the target already has is not repeated, and those between the merged
+        nodes are not moved.
 
         Args:
-            old_node_ids: List of element IDs of nodes to merge
-            new_node_data: Properties for the merged node
-            new_node_id: Optional element ID if reusing an existing node
-            sketch_id: Investigation sketch ID
+            merged_ids: Element IDs of the nodes that disappear
+            target_id: Element ID of the node that stays
+            properties: Properties to set on the target, None removes one
+            sketch_id: Investigation sketch ID (for safety)
 
         Returns:
-            Element ID of the merged node
+            Element ID of the target, None if it is not in the sketch
         """
-        if not self._connection or not old_node_ids:
+        if not self._connection or not merged_ids:
             return None
 
-        node_type = new_node_data.get("type", "Node")
-        properties = {}
-        properties["sketch_id"] = sketch_id
-        params: Dict[str, Any]
-
-        is_reusing_node = new_node_id and new_node_id in old_node_ids
-
-        if is_reusing_node:
-            set_clause = ", ".join(f"n.{key} = ${key}" for key in properties.keys())
-            create_query = f"""
-            MATCH (n)
-            WHERE elementId(n) = $nodeId AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
-            SET {set_clause}
-            RETURN elementId(n) as newElementId
-            """
-            params = {"nodeId": new_node_id, "sketch_id": sketch_id, **properties}
-        else:
-            properties["created_at"] = datetime.now(timezone.utc).isoformat()
-            create_query = """
-            CREATE (n:$($node_type))
-            SET n = $properties
-            RETURN elementId(n) as newElementId
-            """
-            params = {"node_type": node_type, "properties": properties}
-
-        result = self._connection.query(create_query, params)
-        if not result:
-            return None
-
-        new_node_element_id: str = result[0]["newElementId"]
-
-        copy_relationships_query = """
-        MATCH (new) WHERE elementId(new) = $newElementId
-
-        UNWIND $oldNodeIds AS oldNodeId
-                MATCH (old) WHERE elementId(old) = oldNodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-
-        WITH new, collect(old) as oldNodes
-        UNWIND oldNodes as old
-        MATCH (src)-[r]->(old)
-                WHERE elementId(src) NOT IN $oldNodeIds
-                    AND elementId(src) <> $newElementId
-                    AND src.deleted_at IS NULL
-                    AND r.deleted_at IS NULL
-        WITH new, src, type(r) as relType, properties(r) as relProps, r
-        MERGE (src)-[newRel:RELATED_TO {sketch_id: $sketch_id}]->(new)
-        SET newRel = relProps
-                SET newRel.deleted_at = null
-
-        WITH new, $oldNodeIds as oldNodeIds
-        UNWIND oldNodeIds AS oldNodeId
-                MATCH (old) WHERE elementId(old) = oldNodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-
-        MATCH (old)-[r]->(dst)
-                WHERE elementId(dst) NOT IN oldNodeIds
-                    AND elementId(dst) <> $newElementId
-                    AND dst.deleted_at IS NULL
-                    AND r.deleted_at IS NULL
-        WITH new, dst, type(r) as relType, properties(r) as relProps
-        MERGE (new)-[newRel:RELATED_TO {sketch_id: $sketch_id}]->(dst)
-        SET newRel = relProps
-                SET newRel.deleted_at = null
+        params = {
+            "merged_ids": merged_ids,
+            "target_id": target_id,
+            "sketch_id": sketch_id,
+        }
+        move = """
+        MATCH (target) WHERE elementId(target) = $target_id
+            AND target.sketch_id = $sketch_id AND target.deleted_at IS NULL
+        MATCH {old}
+        WHERE elementId(old) IN $merged_ids AND old.sketch_id = $sketch_id
+            AND r.sketch_id = $sketch_id AND r.deleted_at IS NULL
+            AND other.deleted_at IS NULL AND other <> target
+            AND NOT elementId(other) IN $merged_ids
+        MERGE {new}
+        ON CREATE SET moved = properties(r)
+        ON MATCH SET moved += CASE
+            WHEN moved.deleted_at IS NULL THEN {{}} ELSE properties(r) END
+        SET moved.deleted_at = null
         """
-
-        self._connection.query(
-            copy_relationships_query,
-            {
-                "newElementId": new_node_element_id,
-                "oldNodeIds": old_node_ids,
-                "sketch_id": sketch_id,
-            },
+        edge = "[moved:$(type(r)) {sketch_id: $sketch_id}]"
+        [updated, *_] = self._connection.execute_batch(
+            [
+                (
+                    """
+                    MATCH (n) WHERE elementId(n) = $target_id
+                        AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
+                    SET n += $properties
+                    RETURN elementId(n) AS id
+                    """,
+                    {**params, "properties": properties},
+                ),
+                (
+                    move.format(
+                        old="(old)-[r]->(other)", new=f"(target)-{edge}->(other)"
+                    ),
+                    params,
+                ),
+                (
+                    move.format(
+                        old="(other)-[r]->(old)", new=f"(other)-{edge}->(target)"
+                    ),
+                    params,
+                ),
+                (
+                    # Without the old key nothing written later brings the node back
+                    """
+                    MATCH (old)
+                    WHERE elementId(old) IN $merged_ids AND old.sketch_id = $sketch_id
+                        AND old.deleted_at IS NULL
+                    SET old.deleted_at = $deleted_at,
+                        old.nodeKey = 'merged:' + elementId(old)
+                    WITH old
+                    MATCH (old)-[r]-()
+                    WHERE r.sketch_id = $sketch_id AND r.deleted_at IS NULL
+                    SET r.deleted_at = $deleted_at
+                    """,
+                    {**params, "deleted_at": datetime.now(timezone.utc).isoformat()},
+                ),
+            ]
         )
-
-        nodes_to_delete = [nid for nid in old_node_ids if nid != new_node_element_id]
-        if nodes_to_delete:
-            delete_query = """
-            UNWIND $nodeIds AS nodeId
-            MATCH (old)
-            WHERE elementId(old) = nodeId AND old.sketch_id = $sketch_id AND old.deleted_at IS NULL
-            OPTIONAL MATCH (old)-[r]-()
-            WHERE r.sketch_id = $sketch_id AND r.deleted_at IS NULL
-            SET old.deleted_at = $deleted_at
-            SET r.deleted_at = $deleted_at
-            """
-            self._connection.query(
-                delete_query,
-                {
-                    "nodeIds": nodes_to_delete,
-                    "sketch_id": sketch_id,
-                    "deleted_at": datetime.now(timezone.utc).isoformat(),
-                },
-            )
-
-        return new_node_element_id
+        return updated[0]["id"] if updated else None
 
     def get_neighbors(self, node_id: str, sketch_id: str) -> Dict[str, Any]:
         """

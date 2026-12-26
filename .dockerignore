@@ -64,3 +64,6 @@ build/
 temp/
 tmp/
 Makefile
+
+# Passport scans
+docs-input/

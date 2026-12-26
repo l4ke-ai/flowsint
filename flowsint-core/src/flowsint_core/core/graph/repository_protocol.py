@@ -31,6 +31,14 @@ class GraphRepositoryProtocol(Protocol):
         """Update a node by its element ID. Returns element ID."""
         ...
 
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys, as {"id", "data"}."""
+        ...
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID; a taken key is made unique."""
+        ...
+
     def delete_nodes(self, node_ids: List[str], sketch_id: str) -> int:
         """Delete nodes by their element IDs. Returns count deleted."""
         ...
@@ -90,12 +98,12 @@ class GraphRepositoryProtocol(Protocol):
     # Merge operations
     def merge_nodes(
         self,
-        old_node_ids: List[str],
-        new_node_data: Dict[str, Any],
-        new_node_id: Optional[str],
+        merged_ids: List[str],
+        target_id: str,
+        properties: Dict[str, Any],
         sketch_id: str,
     ) -> Optional[str]:
-        """Merge multiple nodes into one. Returns new element ID."""
+        """Move relationships to the target and delete the merged nodes."""
         ...
 
     # Batch operations

@@ -79,10 +79,12 @@ class MyEnricher(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]: ...
 
     def postprocess(self, results, input_data):
-        for src, dst in zip(input_data, results):
+        # The base class passes one input at a time: all results belong to it.
+        for src in input_data:
             self.create_node(src)
-            self.create_node(dst)
-            self.create_relationship(src, dst, "RESOLVES_TO")
+            for dst in results:
+                self.create_node(dst)
+                self.create_relationship(src, dst, "RESOLVES_TO")
         return results
 
 
@@ -122,6 +124,8 @@ api_key = self.get_secret("MY_API_KEY")  # vault-resolved during async_init
 **Never hardcode keys.** Always declare a `vaultSecret` param. Document the expected vault key name in the docstring.
 
 ## Graph operations (postprocess)
+
+`scan` and `postprocess` run separately for each input, so every result belongs to the only item of `input_data`. Reset any state kept in `self` at the start of `scan`. Set the class attribute `takes_all_inputs = True` only if `scan` needs all inputs at once (e.g. one request for all); then record in `scan` which input each result came from.
 
 `create_node(obj)` and `create_relationship(from_obj, to_obj, rel_label="IS_RELATED_TO")` take Pydantic objects directly. Don't manually construct node dicts — pass the typed instance.
 
@@ -174,6 +178,7 @@ Full template + patterns: `docs/developers/managing-types.mdx`.
 - Adding fields to an existing type just because the new enricher needs them, when the field doesn't conceptually belong there. Propose a new type instead.
 - Hardcoding API keys, even "temporarily."
 - Writing manual node dicts in `postprocess` instead of passing Pydantic objects.
+- Pairing inputs and results with `zip()`: an input can have several results, and only the first would be linked.
 - Swallowing exceptions silently — every `except` must log.
 - Casting strings to a type by hand inside `scan` when `preprocess` (in the base class) already validates `InputType` via `TypeAdapter`.
 - Editing `registry.py` to register an enricher manually — the decorator does it.

@@ -11,11 +11,12 @@ import {
 import { Info, Merge, MinusCircleIcon, PlusCircleIcon } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
-import { GraphNode } from '@/types'
 import { NodeDisplayCard } from '../../create-relation'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { mergeProperties } from '@/lib/merge-properties'
 import { cn, deepObjectDiff } from '@/lib/utils'
+import { useGraphControls } from '@/stores/graph-controls-store'
 import { sketchService } from '@/api/sketch-service'
 import { useParams } from '@tanstack/react-router'
 
@@ -25,28 +26,24 @@ export function MergeDialog() {
   const selectedNodes = useGraphStore((state) => state.selectedNodes || [])
   const openMergeDialog = useGraphStore((state) => state.openMergeDialog)
   const setOpenMergeDialog = useGraphStore((state) => state.setOpenMergeDialog)
+  const clearSelectedNodes = useGraphStore((state) => state.clearSelectedNodes)
+  const setCurrentNodeId = useGraphStore((state) => state.setCurrentNodeId)
+  const refetchGraph = useGraphControls((state) => state.refetchGraph)
   const [priorityIndex, setPriorityIndex] = useState(0)
 
-  // old/preview are pure functions of selectedNodes + priorityIndex — no
-  // need for state synced via an effect, useMemo computes them directly.
+  // Pure functions of selectedNodes + priorityIndex — no need for state synced
+  // via an effect, useMemo computes them directly.
   const priorityEntity = selectedNodes[priorityIndex]
-  const old = useMemo<GraphNode | null>(() => {
-    if (selectedNodes.length === 0 || !priorityEntity) return null
-    const otherEntitiesToMerge = selectedNodes.filter((node) => node?.id != priorityEntity?.id)
+  const preview = useMemo(() => {
+    if (!priorityEntity) return null
+    const others = selectedNodes
+      .filter((node) => node.id !== priorityEntity.id)
+      .map((node) => node.nodeProperties)
     return {
-      ...otherEntitiesToMerge.reduce(
-        (acc, entity) => ({
-          ...acc,
-          ...entity
-        }),
-        {} as GraphNode
-      )
+      others: mergeProperties({}, others),
+      merged: mergeProperties(priorityEntity.nodeProperties, others)
     }
   }, [selectedNodes, priorityEntity])
-  const preview = useMemo<GraphNode | null>(() => {
-    if (!old || !priorityEntity) return null
-    return { ...old, ...priorityEntity }
-  }, [old, priorityEntity])
 
   const handleSubmit = async (e: { preventDefault: () => void }) => {
     e.preventDefault()
@@ -54,25 +51,27 @@ export function MergeDialog() {
     if (!selectedNodes.every((n) => n.nodeType === selectedNodes[0].nodeType))
       return toast.error(t('Cannot merge entities of different types.'))
     const entitiesToMerge = selectedNodes.map((node) => node.id)
-    // Extract only id and data to avoid circular references from neighbors/links
     const body = JSON.stringify({
       oldNodes: entitiesToMerge,
       newNode: {
-        id: preview.id,
-        data: preview.data
+        id: priorityEntity.id
       }
     })
     return toast.promise(
       (async () => {
         await sketchService.mergeNodes(sketchId as string, body)
         setOpenMergeDialog(false)
+        setPriorityIndex(0)
+        clearSelectedNodes()
+        setCurrentNodeId(null)
+        refetchGraph()
       })(),
       {
         loading: t('Merging entities...'),
         success: t('Entities successfully merged.'),
         error: (error) => {
           console.log(error)
-          return 'Unexpected error during merging.'
+          return t('Unexpected error during merging.')
         }
       }
     )
@@ -134,14 +133,11 @@ export function MergeDialog() {
               ))}
             </RadioGroup>
           </div>
-          {preview && old && (
+          {preview && (
             <div className="space-y-2 text-sm">
               <p>{t('Merged attributes')}</p>
               <div className="rounded-md border overflow-hidden">
-                <KeyValueDisplayDiff
-                  oldRecord={old.nodeProperties}
-                  newRecord={preview.nodeProperties}
-                />
+                <KeyValueDisplayDiff oldRecord={preview.others} newRecord={preview.merged} />
               </div>
             </div>
           )}

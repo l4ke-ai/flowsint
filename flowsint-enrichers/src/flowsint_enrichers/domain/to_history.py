@@ -9,6 +9,7 @@ from tools.network.whoxy import WhoxyTool
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.whois_privacy import is_hidden
 from flowsint_types.address import Location
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
@@ -31,9 +32,9 @@ class DomainToHistoryEnricher(Enricher):
         self,
         sketch_id: Optional[str] = None,
         scan_id: Optional[str] = None,
-        vault=None,
+        vault: Any = None,
         params: Optional[Dict[str, Any]] = None,
-    ):
+    ) -> None:
         super().__init__(
             sketch_id=sketch_id,
             scan_id=scan_id,
@@ -41,6 +42,7 @@ class DomainToHistoryEnricher(Enricher):
             vault=vault,
             params=params,
         )
+        self._api_called = False
 
     @classmethod
     def required_params(cls) -> bool:
@@ -73,14 +75,22 @@ class DomainToHistoryEnricher(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         """Find infos related to domains using whoxy api."""
         domains: List[OutputType] = []
-        self._extracted_data = []  # Store all extracted data for postprocess
-        self._extracted_individuals = []  # Store extracted individuals for testing
-        self._extracted_organizations = []  # Store extracted organizations for testing
+        self._extracted_data: List[
+            Dict[str, Any]
+        ] = []  # Store all extracted data for postprocess
+        self._extracted_individuals: List[
+            Dict[str, Any]
+        ] = []  # Store extracted individuals for testing
+        self._extracted_organizations: List[
+            Dict[str, Any]
+        ] = []  # Store extracted organizations for testing
         api_key = self.get_secret("WHOXY_API_KEY", os.getenv("WHOXY_API_KEY"))
 
-        for i, domain in enumerate(data):
-            if i > 0:
+        for domain in data:
+            # scan() is called for each domain, the pause is needed between calls.
+            if self._api_called:
                 time.sleep(1)
+            self._api_called = True
             infos_data = self.__get_infos_from_whoxy(domain.domain, api_key)
             if infos_data and "whois_records" in infos_data:
                 # Process each WHOIS record
@@ -111,7 +121,7 @@ class DomainToHistoryEnricher(Enricher):
                             self.__process_contacts_during_scan(extracted_info)
         return domains
 
-    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]):
+    def __process_contacts_during_scan(self, extracted_info: Dict[str, Any]) -> None:
         """Process contacts and extract individuals and organizations during scan method."""
         domain_name = extracted_info["domain"].domain
         contacts = extracted_info["contacts"]
@@ -178,7 +188,7 @@ class DomainToHistoryEnricher(Enricher):
         """Check if a value is redacted."""
         if not value:
             return True
-        return "REDACTED FOR PRIVACY" in value.upper() or "PRIVACY" in value.upper()
+        return is_hidden(value)
 
     def __extract_individual_from_contact(
         self, contact: Dict[str, Any], contact_type: str
@@ -309,11 +319,12 @@ class DomainToHistoryEnricher(Enricher):
                 self.create_node(domain_obj)
 
                 # Create relationship between original domain and found domain
-                original_domain_obj = Domain(domain=original_domain_name)
-                domain_obj_rel = Domain(domain=domain_name)
-                self.create_relationship(
-                    original_domain_obj, domain_obj_rel, "HAS_RELATED_DOMAIN"
-                )
+                if domain_name != original_domain_name:
+                    original_domain_obj = Domain(domain=original_domain_name)
+                    domain_obj_rel = Domain(domain=domain_name)
+                    self.create_relationship(
+                        original_domain_obj, domain_obj_rel, "HAS_RELATED_DOMAIN"
+                    )
 
             # Create individual node if not already processed
             individual_id = (
@@ -323,30 +334,32 @@ class DomainToHistoryEnricher(Enricher):
                 processed_individuals.add(individual_id)
                 self.create_node(individual)
 
-                # Create relationship between individual and domain
-                domain_obj_contact = Domain(domain=domain_name)
-                self.create_relationship(
-                    individual, domain_obj_contact, f"IS_{contact_type.upper()}_CONTACT"
-                )
+            # The node is created once, but every role of the contact is linked
+            domain_obj_contact = Domain(domain=domain_name)
+            self.create_relationship(
+                individual, domain_obj_contact, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             # Process email addresses
             if individual.email_addresses:
                 for email_obj in individual.email_addresses:
                     email_str = email_obj.email
-                    if email_str and email_str not in processed_emails:
-                        processed_emails.add(email_str)
+                    if email_str:
                         email_node = Email(email=email_str)
-                        self.create_node(email_node)
+                        if email_str not in processed_emails:
+                            processed_emails.add(email_str)
+                            self.create_node(email_node)
                         self.create_relationship(individual, email_node, "HAS_EMAIL")
 
             # Process phone numbers
             if individual.phone_numbers:
                 for phone_obj in individual.phone_numbers:
                     phone_str = phone_obj.number
-                    if phone_str and phone_str not in processed_phones:
-                        processed_phones.add(phone_str)
+                    if phone_str:
                         phone_node = Phone(number=phone_str)
-                        self.create_node(phone_node)
+                        if phone_str not in processed_phones:
+                            processed_phones.add(phone_str)
+                            self.create_node(phone_node)
                         self.create_relationship(individual, phone_node, "HAS_PHONE")
 
             # Process physical address from contact data
@@ -359,7 +372,7 @@ class DomainToHistoryEnricher(Enricher):
                 if address_id not in processed_addresses:
                     processed_addresses.add(address_id)
                     self.create_node(address)
-                    self.create_relationship(individual, address, "LIVES_AT")
+                self.create_relationship(individual, address, "LIVES_AT")
 
             self.log_graph_message(
                 f"Processed individual {individual.full_name} ({contact_type}) for domain {domain_name}"
@@ -382,11 +395,11 @@ class DomainToHistoryEnricher(Enricher):
                 processed_organizations.add(organization.name)
                 self.create_node(organization)
 
-                # Create relationship between organization and domain
-                domain_obj_org = Domain(domain=domain_name)
-                self.create_relationship(
-                    organization, domain_obj_org, f"IS_{contact_type.upper()}_CONTACT"
-                )
+            # Create relationship between organization and domain
+            domain_obj_org = Domain(domain=domain_name)
+            self.create_relationship(
+                organization, domain_obj_org, f"IS_{contact_type.upper()}_CONTACT"
+            )
 
             self.log_graph_message(
                 f"Processed organization {organization.name} ({contact_type}) for domain {domain_name}"

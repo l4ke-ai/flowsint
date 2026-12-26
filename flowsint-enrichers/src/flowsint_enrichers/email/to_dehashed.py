@@ -104,7 +104,7 @@ class EmailToDehashed(Enricher):
                     response_json = api_request.json()
                 except Exception as e:
                     Logger.error(
-                        None,
+                        self.sketch_id,
                         {
                             "message": f"(EmailToDehashed) Failed to parse JSON for {email.email}: {e}"
                         },
@@ -112,6 +112,15 @@ class EmailToDehashed(Enricher):
                     continue
 
                 dehashed_entries = response_json.get("entries", [])
+                if not dehashed_entries and api_request.status_code == 200:
+                    Logger.info(
+                        self.sketch_id,
+                        {
+                            "message": f"(EmailToDehashed) Nothing found for '{email.email}'."
+                        },
+                    )
+                    continue
+
                 if not dehashed_entries:
                     Logger.error(
                         self.sketch_id,
@@ -125,7 +134,9 @@ class EmailToDehashed(Enricher):
                 if api_balance:
                     Logger.info(
                         self.sketch_id,
-                        f"(EmailToDehashed) Your remaining API balance is {api_balance}.",
+                        {
+                            "message": f"(EmailToDehashed) Your remaining API balance is {api_balance}."
+                        },
                     )
 
                 for entry in dehashed_entries:

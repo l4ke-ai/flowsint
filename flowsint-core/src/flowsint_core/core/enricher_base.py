@@ -1,5 +1,6 @@
 import asyncio
 from abc import ABC, abstractmethod
+from hashlib import sha256
 from typing import Any, Dict, List, Optional, Type
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, create_model
@@ -8,8 +9,11 @@ from pydantic.config import ConfigDict
 from flowsint_types import FlowsintType
 
 from ..utils import resolve_type
+from .enums import EventLevel
 from .graph import GraphService, create_graph_service
-from .logger import Logger
+from .graph.serializer import GraphSerializer
+from .logger import Logger, collect_errors
+from .redaction import remember_secret
 from .url_safety import validate_url_safe
 from .vault import VaultProtocol
 
@@ -114,6 +118,11 @@ class Enricher(ABC):
     InputType = NotImplemented
     OutputType = NotImplemented
 
+    # Inputs are processed one at a time, so that a result cannot be linked to
+    # an input it was not found by. Set to True if scan() needs all of them at
+    # once, for example to send them in one request.
+    takes_all_inputs: bool = False
+
     def __init__(
         self,
         sketch_id: Optional[str] = None,
@@ -129,6 +138,10 @@ class Enricher(ABC):
         self.params_schema = params_schema or []
         self.ParamsModel = build_params_model(self.params_schema)
         self.params: Dict[str, Any] = params or {}
+        # Errors of the last run, and whether it has found anything
+        self.errors: List[str] = []
+        self.found = False
+        self._inputs: List[FlowsintType] = []
 
         # Initialize graph service (uses singleton connection by default)
         if graph_service:
@@ -183,6 +196,7 @@ class Enricher(ABC):
                         secret = self.vault.get_secret(param_name)
 
                     if secret is not None:
+                        remember_secret(secret)
                         resolved[param_name] = secret
                     elif param.get("required", False):
                         raise Exception(
@@ -363,7 +377,10 @@ class Enricher(ABC):
         """
         value = self.params.get(key_name, default)
         # If the value is None, return the default instead (allows fallback to env vars)
-        return value if value is not None else default
+        secret = value if value is not None else default
+        # The default is usually a key from the environment.
+        remember_secret(secret)
+        return secret
 
     def preprocess(self, values: List) -> List:
         """
@@ -404,10 +421,6 @@ class Enricher(ABC):
                     item = {primary_field: item}
 
                 validated = adapter.validate_python(item)
-                # Validators recompute nodeLabel; keep the stored MERGE key so
-                # edges from this input reach the existing node.
-                if isinstance(item, dict) and item.get("nodeLabel"):
-                    validated.nodeLabel = item["nodeLabel"]
                 cleaned.append(validated)
             except Exception:
                 continue
@@ -431,27 +444,86 @@ class Enricher(ABC):
     ) -> List[Dict[str, Any]]:
         return results
 
+    async def process_inputs(self, inputs: List[Any]) -> List[Dict[str, Any]]:
+        """Run scan() and postprocess(), separately for each input.
+
+        A failed input does not stop the others. The error is raised only if
+        every input has failed.
+        """
+        if self.takes_all_inputs or len(inputs) == 1:
+            self._set_inputs(inputs)
+            return self.postprocess(await self.scan(inputs), inputs)
+
+        results: List[Dict[str, Any]] = []
+        errors: List[Exception] = []
+        for item in inputs:
+            self._set_inputs([item])
+            try:
+                results.extend(self.postprocess(await self.scan([item]), [item]))
+            except Exception as e:
+                errors.append(e)
+                Logger.error(
+                    self.sketch_id,
+                    {
+                        "message": f"Enricher {self.name()} failed for {getattr(item, 'nodeLabel', item)}: {e}"
+                    },
+                )
+        if errors and len(errors) == len(inputs):
+            raise errors[-1]
+        return results
+
+    def _set_inputs(self, inputs: List[Any]) -> None:
+        """Remember what is being processed, see _set_key()."""
+        self._inputs = [item for item in inputs if isinstance(item, FlowsintType)]
+        for item in self._inputs:
+            item.nodeKey = GraphSerializer.node_key(item)
+
+    @property
+    def outcome(self) -> EventLevel:
+        """COMPLETED, WARNING for a partial result, FAILED if there are only errors."""
+        if not self.errors:
+            return EventLevel.COMPLETED
+        return EventLevel.WARNING if self.found else EventLevel.FAILED
+
+    def log_outcome(self, title: str) -> None:
+        """The last line of a run in the log."""
+        text = {
+            EventLevel.COMPLETED: "finished."
+            if self.found
+            else "finished, nothing found.",
+            EventLevel.WARNING: "finished with errors, the result is partial.",
+            EventLevel.FAILED: "failed.",
+        }[self.outcome]
+        Logger.completed(
+            self.sketch_id, {"message": f"{title} {text}"}, outcome=self.outcome
+        )
+
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
+        """Run the enricher. Does not raise: failures are in `self.errors`."""
+        with collect_errors() as self.errors:
+            results = await self._execute(values)
+        self.found = bool(results)
         if self.name() != "enricher_orchestrator":
+            self.log_outcome(f"Enricher {self.name()}")
+        return results
+
+    async def _execute(self, values: List[Any]) -> List[Dict[str, Any]]:
+        is_flow = self.name() == "enricher_orchestrator"
+        if not is_flow:
             Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
         try:
-            await self.async_init()
-            preprocessed = self.preprocess(values)
-            results = await self.scan(preprocessed)
-            processed = self.postprocess(results, preprocessed)
-
-            # Flush any pending batch operations
-            self._graph_service.flush()
-
-            if self.name() != "enricher_orchestrator":
-                Logger.completed(
-                    self.sketch_id, {"message": f"Enricher {self.name()} finished."}
-                )
+            try:
+                await self.async_init()
+                preprocessed = self.preprocess(values)
+                processed = await self.process_inputs(preprocessed)
+            finally:
+                # What was found before a failure must not be lost
+                self._graph_service.flush()
 
             return processed
 
         except Exception as e:
-            if self.name() != "enricher_orchestrator":
+            if not is_flow:
                 Logger.error(
                     self.sketch_id,
                     {"message": f"Enricher {self.name()} errored: {str(e)}"},
@@ -477,7 +549,51 @@ class Enricher(ABC):
             node_obj: Either a Pydantic object or node label string
             **properties: Additional node properties or overrides
         """
-        self._graph_service.create_node_from_flowsint_type(node_obj=node_obj)
+        self._set_key(node_obj)
+        if any(
+            node_obj.nodeKey == item.nodeKey for item in self._inputs_like(node_obj)
+        ):
+            # The user or an import may have given the input its label
+            self._graph_service.create_node_from_flowsint_type(
+                node_obj=node_obj, keep_label=True
+            )
+        else:
+            self._graph_service.create_node_from_flowsint_type(node_obj=node_obj)
+
+    def _inputs_like(self, node_obj: Any) -> List[FlowsintType]:
+        """The inputs that are the same entity, for one built anew from its value."""
+        if not isinstance(node_obj, FlowsintType):
+            return []
+        identity = node_obj.compute_key() or node_obj.nodeLabel
+        return [
+            item
+            for item in self._inputs
+            if identity
+            and type(item) is type(node_obj)
+            and identity == (item.compute_key() or item.nodeLabel)
+        ]
+
+    def _set_key(self, node_obj: Any) -> None:
+        """Give the entity the key of the input it stands for.
+
+        A person found by an enricher often has nothing but a name. Such a person
+        is the same one only if found again from the same input.
+        """
+        if not isinstance(node_obj, FlowsintType) or node_obj.nodeKey:
+            return
+        same = self._inputs_like(node_obj)
+        if same:
+            node_obj.nodeKey = same[0].nodeKey
+        elif not node_obj.compute_key():
+            source = ",".join(
+                f"{type(item).__name__.lower()}:{item.nodeKey}" for item in self._inputs
+            )
+            # Without even a name, the same data is the same person
+            name = (
+                node_obj.nodeLabel
+                or sha256(node_obj.model_dump_json().encode()).hexdigest()
+            )
+            node_obj.nodeKey = f"{name}|{source}"
 
     def create_relationship(
         self,
@@ -499,6 +615,8 @@ class Enricher(ABC):
             to_obj: Either a Pydantic object (target) or source node key property
             rel_label: Either relationship type (Pydantic) or source node key value
         """
+        self._set_key(from_obj)
+        self._set_key(to_obj)
         self._graph_service.create_relationship(
             from_obj=from_obj, to_obj=to_obj, rel_label=rel_label
         )

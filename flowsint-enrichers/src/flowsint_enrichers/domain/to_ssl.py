@@ -36,15 +36,18 @@ class DomainToTLS(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         results: List[OutputType] = []
 
-        Logger.info(self.sketch_id, f"(DomainToTLS) Received {len(data)} inputs")
+        Logger.info(
+            self.sketch_id,
+            {"message": f"(DomainToTLS) Received {len(data)} inputs"},
+        )
         for domain in data:
             try:
                 tool = HttpxTool()
                 httpx_results = tool.launch(target=domain.domain, args=["-tls-probe"])
 
                 if not httpx_results:
-                    Logger.error(
-                        None,
+                    Logger.info(
+                        self.sketch_id,
                         {
                             "message": f"(DomainToTLS) No results for the domain '{domain.domain}'"
                         },

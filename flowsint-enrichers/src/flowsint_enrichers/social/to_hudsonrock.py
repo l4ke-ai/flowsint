@@ -34,7 +34,8 @@ class HudsonRockToUsername(Enricher):
         for username in data:
             try:
                 api_request = requests.get(
-                    f"https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username?username={username.value}",
+                    "https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-username",
+                    params={"username": username.value},
                     timeout=30,
                 )
 
@@ -49,7 +50,7 @@ class HudsonRockToUsername(Enricher):
                 response_json = api_request.json()
 
                 if response_json["total_user_services"] == 0:
-                    Logger.error(
+                    Logger.info(
                         self.sketch_id,
                         {
                             "message": f"(HudsonRockToUsername) did not find anything for the username '{username.value}'."

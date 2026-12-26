@@ -7,6 +7,9 @@ from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.domain import Domain
 from flowsint_types.ip import Ip
 
+# The domain does not exist or has no address; other codes are failures
+NOT_FOUND = (socket.EAI_NONAME, socket.EAI_NODATA)
+
 
 @flowsint_enricher
 class ResolveEnricher(Enricher):
@@ -46,7 +49,9 @@ class ResolveEnricher(Enricher):
                 results.append(ip_obj)
                 self.domain_ip_mapping.append((d, ip_obj))
             except Exception as e:
-                Logger.info(
+                unknown = isinstance(e, socket.gaierror) and e.errno in NOT_FOUND
+                log = Logger.info if unknown else Logger.error
+                log(
                     self.sketch_id,
                     {"message": f"Error resolving {d.domain}: {e}"},
                 )
