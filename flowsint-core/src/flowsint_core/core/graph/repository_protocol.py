@@ -31,6 +31,14 @@ class GraphRepositoryProtocol(Protocol):
         """Update a node by its element ID. Returns element ID."""
         ...
 
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys, as {"id", "data"}."""
+        ...
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID; a taken key is made unique."""
+        ...
+
     def delete_nodes(self, node_ids: List[str], sketch_id: str) -> int:
         """Delete nodes by their element IDs. Returns count deleted."""
         ...

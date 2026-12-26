@@ -34,6 +34,7 @@ def test_serializer():
         "id": "id",
         "nodeLabel": "nodeLabel",
         "nodeType": "domain",
+        "nodeKey": "domain.com",
         "nodeColor": "nodeColor",
         "nodeFlag": "blue",
         "nodeSize": 4,
@@ -257,9 +258,9 @@ class TestGraphEdgeToGraphDict:
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "LINKS_TO")
         assert result == {
             "from_type": "domain",
-            "from_label": "source.com",
+            "from_key": "source.com",
             "to_type": "domain",
-            "to_label": "target.com",
+            "to_key": "target.com",
             "rel_label": "LINKS_TO",
         }
 
@@ -281,9 +282,9 @@ class TestGraphEdgeToGraphDict:
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "RESOLVES")
         assert result == {
             "from_type": "ip",
-            "from_label": "source",
+            "from_key": "1.1.1.1",
             "to_type": "domain",
-            "to_label": "target",
+            "to_key": "example.com",
             "rel_label": "RESOLVES",
         }
 
@@ -299,9 +300,9 @@ class TestGraphEdgeToGraphDict:
         result = GraphSerializer.graph_edge_to_neo4j_dict(from_obj, to_obj, "HOSTS")
         assert result == {
             "from_type": "domain",
-            "from_label": "source.com",
+            "from_key": "source.com",
             "to_type": "ip",
-            "to_label": "target",
+            "to_key": "1.1.1.1",
             "rel_label": "HOSTS",
         }
 

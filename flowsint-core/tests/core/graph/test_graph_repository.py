@@ -45,6 +45,7 @@ class TestCreateNode:
 
         node_obj = {
             "nodeLabel": "example.com",
+            "nodeKey": "example.com",
             "nodeType": "domain",
             "nodeProperties.domain": "example.com",
         }
@@ -58,7 +59,7 @@ class TestCreateNode:
         repo = repo_without_connection()
 
         result = repo.create_node(
-            {"nodeLabel": "test", "nodeType": "domain"}, "sketch-1"
+            {"nodeLabel": "test", "nodeKey": "test", "nodeType": "domain"}, "sketch-1"
         )
 
         assert result is None
@@ -69,7 +70,8 @@ class TestCreateNode:
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         result = repo.create_node(
-            {"nodeLabel": "test", "nodeType": "domain"}, sketch_id="sketch-1"
+            {"nodeLabel": "test", "nodeKey": "test", "nodeType": "domain"},
+            sketch_id="sketch-1",
         )
 
         assert result is None
@@ -82,9 +84,9 @@ class TestCreateRelationship:
 
         rel_obj = {
             "from_type": "domain",
-            "from_label": "source.com",
+            "from_key": "source.com",
             "to_type": "ip",
-            "to_label": "1.1.1.1",
+            "to_key": "1.1.1.1",
             "rel_label": "RESOLVES_TO",
         }
 
@@ -97,9 +99,9 @@ class TestCreateRelationship:
 
         rel_obj = {
             "from_type": "domain",
-            "from_label": "source.com",
+            "from_key": "source.com",
             "to_type": "ip",
-            "to_label": "1.1.1.1",
+            "to_key": "1.1.1.1",
             "rel_label": "RESOLVES_TO",
         }
 
@@ -114,6 +116,7 @@ class TestBuildNodeQuery:
 
         node_obj = {
             "nodeLabel": "example.com",
+            "nodeKey": "example.com",
             "nodeType": "domain",
         }
 
@@ -134,9 +137,9 @@ class TestBuildRelationshipQuery:
 
         rel_obj = {
             "from_type": "domain",
-            "from_label": "source.com",
+            "from_key": "source.com",
             "to_type": "ip",
-            "to_label": "1.1.1.1",
+            "to_key": "1.1.1.1",
             "rel_label": "RESOLVES_TO",
         }
 
@@ -147,8 +150,8 @@ class TestBuildRelationshipQuery:
         assert params["from_type"] == "domain"
         assert params["to_type"] == "ip"
         assert params["rel_label"] == "RESOLVES_TO"
-        assert params["from_label"] == "source.com"
-        assert params["to_label"] == "1.1.1.1"
+        assert params["from_key"] == "source.com"
+        assert params["to_key"] == "1.1.1.1"
         assert params["sketch_id"] == "sketch-1"
 
 
@@ -159,7 +162,7 @@ class TestBatchOperations:
 
         repo.add_to_batch(
             "node",
-            node_obj={"nodeLabel": "test", "nodeType": "domain"},
+            node_obj={"nodeLabel": "test", "nodeKey": "test", "nodeType": "domain"},
             sketch_id="sketch-1",
         )
 
@@ -173,9 +176,9 @@ class TestBatchOperations:
             "relationship",
             rel_obj={
                 "from_type": "domain",
-                "from_label": "a.com",
+                "from_key": "a.com",
                 "to_type": "ip",
-                "to_label": "1.1.1.1",
+                "to_key": "1.1.1.1",
                 "rel_label": "REL",
             },
             sketch_id="sketch-1",
@@ -197,14 +200,14 @@ class TestBatchOperations:
 
         repo.add_to_batch(
             "node",
-            node_obj={"nodeLabel": "test1", "nodeType": "domain"},
+            node_obj={"nodeLabel": "test1", "nodeKey": "test1", "nodeType": "domain"},
             sketch_id="sketch-1",
         )
         assert len(repo._batch_operations) == 1
 
         repo.add_to_batch(
             "node",
-            node_obj={"nodeLabel": "test2", "nodeType": "domain"},
+            node_obj={"nodeLabel": "test2", "nodeKey": "test2", "nodeType": "domain"},
             sketch_id="sketch-1",
         )
 
@@ -285,8 +288,8 @@ class TestBatchCreateNodes:
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         nodes = [
-            {"nodeLabel": "a.com", "nodeType": "domain"},
-            {"nodeLabel": "b.com", "nodeType": "domain"},
+            {"nodeLabel": "a.com", "nodeKey": "a.com", "nodeType": "domain"},
+            {"nodeLabel": "b.com", "nodeKey": "b.com", "nodeType": "domain"},
         ]
 
         result = repo.batch_create_nodes(nodes, sketch_id="sketch-1")
@@ -299,7 +302,8 @@ class TestBatchCreateNodes:
         repo = repo_without_connection()
 
         result = repo.batch_create_nodes(
-            [{"nodeLabel": "test", "nodeType": "domain"}], sketch_id="sketch-1"
+            [{"nodeLabel": "test", "nodeKey": "test", "nodeType": "domain"}],
+            sketch_id="sketch-1",
         )
 
         assert result["nodes_created"] == 0
@@ -320,7 +324,8 @@ class TestBatchCreateNodes:
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         result = repo.batch_create_nodes(
-            [{"nodeLabel": "test", "nodeType": "domain"}], sketch_id="sketch-1"
+            [{"nodeLabel": "test", "nodeKey": "test", "nodeType": "domain"}],
+            sketch_id="sketch-1",
         )
 
         assert result["nodes_created"] == 0
@@ -335,9 +340,9 @@ class TestBatchCreateEdges:
         edges = [
             {
                 "from_type": "domain",
-                "from_label": "a.com",
+                "from_key": "a.com",
                 "to_type": "ip",
-                "to_label": "1.1.1.1",
+                "to_key": "1.1.1.1",
                 "rel_label": "RESOLVES",
             }
         ]
@@ -891,7 +896,7 @@ def test_batch_edge_endpoints_are_bound_to_the_sketch():
     assert params["sketch_id_0"] == "s"
 
 
-SKETCH_OVERRIDE = {"sketch_id": "other-sketch", "nodeLabel": "x"}
+SKETCH_OVERRIDE = {"sketch_id": "other-sketch", "nodeLabel": "x", "nodeKey": "x"}
 
 
 @pytest.mark.parametrize(

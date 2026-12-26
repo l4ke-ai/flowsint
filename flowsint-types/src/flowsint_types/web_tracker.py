@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class WebTracker(FlowsintType):
     """Represents a web tracking technology with privacy and compliance information."""
 
+    identity_fields = ("name", "tracker_id")
+
     tracker_id: str = Field(
         ...,
         description="Unique tracker identifier",
@@ -75,7 +77,7 @@ class WebTracker(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a web tracker from a raw string."""
         return cls(tracker_id=line.strip())
 

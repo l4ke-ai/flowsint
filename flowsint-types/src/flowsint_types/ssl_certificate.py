@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class SSLCertificate(FlowsintType):
     """Represents an SSL/TLS certificate with validation and security details."""
 
+    identity_fields = ("subject", "serial_number")
+
     subject: str = Field(
         ...,
         description="Certificate subject (domain name)",
@@ -84,7 +86,7 @@ class SSLCertificate(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an SSL certificate from a raw string."""
         return cls(subject=line.strip())
 

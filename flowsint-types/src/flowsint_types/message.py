@@ -10,6 +10,8 @@ from .registry import flowsint_type
 class Message(FlowsintType):
     """Represents a message with content, metadata, and security analysis."""
 
+    identity_fields = ("platform", "message_id")
+
     message_id: str = Field(
         ...,
         description="Unique message identifier",

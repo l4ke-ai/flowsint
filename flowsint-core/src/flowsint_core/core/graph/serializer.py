@@ -6,13 +6,14 @@ into Neo4j-compatible primitive types, following the Single Responsibility Princ
 """
 
 from typing import Any, Callable, Dict, List, Optional, Type, Union
+from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
 
 from flowsint_core.utils import flatten, unflatten
 from flowsint_types import FlowsintType
 
-from .types import GraphEdge, GraphNode, NodeMetadata
+from .types import NEW_KEY, GraphEdge, GraphNode, NodeMetadata
 
 # Callable that resolves a type name to a FlowsintType subclass (or None).
 TypeResolver = Callable[[str], Optional[Type[FlowsintType]]]
@@ -85,7 +86,28 @@ class GraphSerializer:
 
     @staticmethod
     def graph_node_to_flowsint_type(node: GraphNode) -> FlowsintType:
-        return node.nodeProperties
+        entity: FlowsintType = node.nodeProperties
+        entity.nodeKey = node.nodeKey
+        return entity
+
+    @staticmethod
+    def node_key(node: Union[FlowsintType, GraphNode]) -> str:
+        """The key given to the node, or else the one that follows from its data.
+
+        A node whose data does not identify it, such as a person with nothing
+        but a name, gets a key of its own and is not merged with any other.
+        """
+        if node.nodeKey:
+            return node.nodeKey
+        entity = node if isinstance(node, FlowsintType) else node.nodeProperties
+        if not isinstance(entity, FlowsintType):
+            try:
+                entity = GraphSerializer.parse_flowsint_type(
+                    entity or {}, node.nodeType
+                )
+            except ValueError:  # custom type or data that does not fit the type
+                return node.nodeLabel or ""
+        return entity.compute_key() or f"{NEW_KEY}{uuid4()}"
 
     @staticmethod
     def neo4j_dict_to_graph_node(
@@ -110,9 +132,8 @@ class GraphSerializer:
         node_properties = node_dict.get("nodeProperties", {})
         node_metadata = node_dict.get("nodeMetadata", {})
 
-        node_properties.pop(
-            "nodeLabel", None
-        )  # remove nodeLabel from original pydantic
+        for name in ("nodeLabel", "nodeKey"):  # they belong to the node
+            node_properties.pop(name, None)
 
         entity = GraphSerializer.parse_flowsint_type(
             node_properties, node_type, type_resolver=type_resolver
@@ -121,6 +142,7 @@ class GraphSerializer:
             id=node_id,
             nodeLabel=nodeLabel,
             nodeType=node_type,
+            nodeKey=node_dict.get("nodeKey"),
             nodeColor=node_dict.get("nodeColor"),
             nodeSize=node_dict.get("nodeSize"),
             nodeImage=node_dict.get("nodeImage"),
@@ -149,6 +171,7 @@ class GraphSerializer:
             nodeShape=node_shape,
             nodeLabel=node_label or "",
             nodeType=node_type,
+            nodeKey=GraphSerializer.node_key(entity),
             nodeProperties=entity,
             nodeMetadata=NodeMetadata(),
         )
@@ -174,10 +197,10 @@ class GraphSerializer:
             if isinstance(node_properties, BaseModel)
             else node_properties
         )
+        neo4j_dict["nodeKey"] = GraphSerializer.node_key(node)
         neo4j_dict_flatten = flatten(neo4j_dict, remove_empty=False)
-        neo4j_dict_flatten.pop(
-            "nodeProperties.nodeLabel", None
-        )  # remove nodeLabel from original pydantic
+        for name in ("nodeLabel", "nodeKey"):  # they belong to the node
+            neo4j_dict_flatten.pop(f"nodeProperties.{name}", None)
         return neo4j_dict_flatten
 
     @staticmethod
@@ -196,10 +219,10 @@ class GraphSerializer:
         to_obj: Union[FlowsintType, GraphNode],
         label: str,
     ) -> Dict[str, Any]:
-        """Build a Neo4j relationship dict for matching nodes by type and label.
+        """Build a Neo4j relationship dict for matching nodes by type and key.
 
         Creates a relationship descriptor that identifies source and target nodes
-        by their nodeType and nodeLabel, allowing relationship creation without IDs.
+        by their nodeType and nodeKey, allowing relationship creation without IDs.
         """
         from_type = (
             from_obj.__class__.__name__.lower()
@@ -213,9 +236,9 @@ class GraphSerializer:
         )
         return {
             "from_type": from_type,
-            "from_label": from_obj.nodeLabel,
+            "from_key": GraphSerializer.node_key(from_obj),
             "to_type": to_type,
-            "to_label": to_obj.nodeLabel,
+            "to_key": GraphSerializer.node_key(to_obj),
             "rel_label": label,
         }
 

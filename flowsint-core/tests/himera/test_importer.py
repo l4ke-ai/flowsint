@@ -29,7 +29,7 @@ class MergingGraph:
     def batch_create_nodes(self, nodes):
         ids = []
         for n in nodes:
-            key = (n["nodeType"], n["nodeLabel"])
+            key = (n["nodeType"], n["nodeKey"])
             self.nodes.setdefault(key, {}).update(n)
             ids.append(f"{key[0]}|{key[1]}")
         return {"nodes_created": len(ids), "node_ids": ids, "errors": []}

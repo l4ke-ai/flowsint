@@ -37,6 +37,10 @@ class Port(FlowsintType):
             raise ValueError(f"Port number must be between 0 and 65535, got {v}")
         return v
 
+    def compute_key(self) -> Optional[str]:
+        """A port is a port of some address, which this type does not know."""
+        return None
+
     @model_validator(mode="after")
     def compute_label(self) -> Self:
         # Include service and protocol if available
@@ -49,7 +53,7 @@ class Port(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse a port from a raw string."""
         return cls(number=int(line.strip()))
 

@@ -22,7 +22,8 @@ MODEL = ModelInfo(
 
 
 def load_json(name: str) -> Dict[str, Any]:
-    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    data: Dict[str, Any] = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    return data
 
 
 def synthetic_pdf() -> bytes:
@@ -157,7 +158,8 @@ class FakeOpenRouter:
 
 def batch_records_of(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     text = messages[1]["content"]
-    return json.loads(text.split("\n\nRecords:\n", 1)[1])
+    records: List[Dict[str, Any]] = json.loads(text.split("\n\nRecords:\n", 1)[1])
+    return records
 
 
 def perfect_entities_handler(by_record: Optional[Dict[str, Any]] = None) -> Handler:

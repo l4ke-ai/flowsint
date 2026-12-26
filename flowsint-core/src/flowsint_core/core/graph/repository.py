@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .connection import Neo4jConnection
-from .types import GraphDict
+from .types import NEW_KEY, GraphDict
 
 
 class Neo4jGraphRepository:
@@ -105,21 +105,29 @@ class Neo4jGraphRepository:
     def _build_node_query(
         self, node_obj: GraphDict, sketch_id: str
     ) -> Tuple[str, Dict[str, Any]]:
-        node_label = node_obj.get("nodeLabel")
-        node_type = node_obj.get("nodeType")
-
-        # paramètres Neo4j
+        node_key = node_obj["nodeKey"]
         params = {
             "props": node_obj,  # flat with keys containing "."
-            "node_type": node_type,
-            "node_label": node_label,
+            "node_type": node_obj.get("nodeType"),
+            "node_label": node_obj.get("nodeLabel"),
+            "node_key": node_key,
+            "adopt": not node_key.startswith(NEW_KEY),
             "sketch_id": sketch_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
+        # A node from before the keys may still have none, see
+        # GraphService._add_missing_keys(). It is found by its label once.
         query = """
-        MERGE (n:$($node_type) { nodeLabel: $node_label, sketch_id: $sketch_id })
-        ON CREATE SET n.created_at = $created_at
+        OPTIONAL MATCH (keyed:$($node_type) { nodeKey: $node_key, sketch_id: $sketch_id })
+        WITH count(keyed) AS keyed
+        OPTIONAL MATCH (old:$($node_type) { nodeLabel: $node_label, sketch_id: $sketch_id })
+        WHERE keyed = 0 AND $adopt AND old.nodeKey IS NULL
+        WITH old LIMIT 1
+        FOREACH (node IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
+            SET node.nodeKey = $node_key)
+        MERGE (n:$($node_type) { nodeKey: $node_key, sketch_id: $sketch_id })
+        ON CREATE SET n.created_at = $created_at, n.nodeLabel = $node_key
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
         RETURN elementId(n) AS id
@@ -133,25 +141,25 @@ class Neo4jGraphRepository:
         sketch_id: str,
     ) -> Tuple[str, Dict[str, Any]]:
         from_type = rel_obj["from_type"]
-        from_label = rel_obj["from_label"]
+        from_key = rel_obj["from_key"]
         to_type = rel_obj["to_type"]
-        to_label = rel_obj["to_label"]
+        to_key = rel_obj["to_key"]
         rel_label = rel_obj["rel_label"]
 
         params = {
             "from_type": from_type,
             "to_type": to_type,
             "rel_label": rel_label,
-            "from_label": from_label,
-            "to_label": to_label,
+            "from_key": from_key,
+            "to_key": to_key,
             "sketch_id": sketch_id,
             "props": rel_obj,
         }
 
         query = """
-        MATCH (from:$($from_type) {nodeLabel: $from_label, sketch_id: $sketch_id})
+        MATCH (from:$($from_type) {nodeKey: $from_key, sketch_id: $sketch_id})
         WHERE from.deleted_at IS NULL
-        MATCH (to:$($to_type) {nodeLabel: $to_label, sketch_id: $sketch_id})
+        MATCH (to:$($to_type) {nodeKey: $to_key, sketch_id: $sketch_id})
         WHERE to.deleted_at IS NULL
         MERGE (from)-[r:$($rel_label) {sketch_id: $sketch_id}]->(to)
         SET r += $props, r.sketch_id = $sketch_id
@@ -395,6 +403,61 @@ class Neo4jGraphRepository:
         except Exception as e:
             errors.append(f"Batch execution failed: {str(e)}")
             return {"edges_created": 0, "errors": errors}
+
+    def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
+        """Nodes written before nodes had keys, the deleted ones last."""
+        if not self._connection:
+            return []
+        query = """
+        MATCH (n)
+        WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NULL AND n.nodeType IS NOT NULL
+        RETURN elementId(n) AS id, properties(n) AS data
+        ORDER BY n.deleted_at IS NOT NULL, n.created_at
+        """
+        return self._connection.query(query, {"sketch_id": sketch_id})
+
+    def set_node_keys(self, keys: Dict[str, str], sketch_id: str) -> None:
+        """Set keys by element ID.
+
+        If another node of the type has the key, the node gets a key of its own:
+        two nodes with one key would both receive every later write.
+        """
+        if not self._connection or not keys:
+            return
+        taken = {
+            (row["type"], row["key"])
+            for row in self._connection.query(
+                """
+                MATCH (n)
+                WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NOT NULL
+                RETURN n.nodeType AS type, n.nodeKey AS key
+                """,
+                {"sketch_id": sketch_id},
+            )
+        }
+        types = self._connection.query(
+            """
+            UNWIND $ids AS id
+            MATCH (n) WHERE elementId(n) = id AND n.sketch_id = $sketch_id
+            RETURN id, n.nodeType AS type
+            """,
+            {"ids": list(keys), "sketch_id": sketch_id},
+        )
+        rows = []
+        for node in types:
+            id, key = node["id"], keys[node["id"]]
+            if (node["type"], key) in taken:
+                key = f"{key}#{id}"
+            taken.add((node["type"], key))
+            rows.append({"id": id, "key": key})
+        self._connection.execute_write(
+            """
+            UNWIND $rows AS row
+            MATCH (n) WHERE elementId(n) = row.id
+            SET n.nodeKey = row.key
+            """,
+            {"rows": rows},
+        )
 
     def update_node(
         self, element_id: str, updates: GraphDict, sketch_id: str
@@ -722,7 +785,7 @@ class Neo4jGraphRepository:
         UNWIND $node_ids AS node_id
         MATCH (n)
         WHERE elementId(n) = node_id AND n.sketch_id = $sketch_id AND n.deleted_at IS NULL
-        RETURN properties(n) as data
+        RETURN elementId(n) AS id, properties(n) AS data
         """
 
         result = self._connection.query(
