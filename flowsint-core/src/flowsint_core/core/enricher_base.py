@@ -8,6 +8,7 @@ from pydantic.config import ConfigDict
 from flowsint_types import FlowsintType
 
 from ..utils import resolve_type
+from .enums import EventLevel
 from .graph import GraphService, create_graph_service
 from .logger import Logger, collect_errors
 from .redaction import remember_secret
@@ -135,8 +136,9 @@ class Enricher(ABC):
         self.params_schema = params_schema or []
         self.ParamsModel = build_params_model(self.params_schema)
         self.params: Dict[str, Any] = params or {}
-        # Errors logged by the last execute()
+        # Errors of the last run, and whether it has found anything
         self.errors: List[str] = []
+        self.found = False
 
         # Initialize graph service (uses singleton connection by default)
         if graph_service:
@@ -465,10 +467,34 @@ class Enricher(ABC):
             raise errors[-1]
         return results
 
+    @property
+    def outcome(self) -> EventLevel:
+        """COMPLETED, WARNING for a partial result, FAILED if there are only errors."""
+        if not self.errors:
+            return EventLevel.COMPLETED
+        return EventLevel.WARNING if self.found else EventLevel.FAILED
+
+    def log_outcome(self, title: str) -> None:
+        """The last line of a run in the log."""
+        text = {
+            EventLevel.COMPLETED: "finished."
+            if self.found
+            else "finished, nothing found.",
+            EventLevel.WARNING: "finished with errors, the result is partial.",
+            EventLevel.FAILED: "failed.",
+        }[self.outcome]
+        Logger.completed(
+            self.sketch_id, {"message": f"{title} {text}"}, outcome=self.outcome
+        )
+
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         """Run the enricher. Does not raise: failures are in `self.errors`."""
         with collect_errors() as self.errors:
-            return await self._execute(values)
+            results = await self._execute(values)
+        self.found = bool(results)
+        if self.name() != "enricher_orchestrator":
+            self.log_outcome(f"Enricher {self.name()}")
+        return results
 
     async def _execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         is_flow = self.name() == "enricher_orchestrator"
@@ -482,11 +508,6 @@ class Enricher(ABC):
             finally:
                 # What was found before a failure must not be lost
                 self._graph_service.flush()
-
-            if not is_flow:
-                Logger.completed(
-                    self.sketch_id, {"message": f"Enricher {self.name()} finished."}
-                )
 
             return processed
 
