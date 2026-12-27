@@ -69,7 +69,7 @@ class MergingGraph:
     def batch_create_edges_by_element_id(self, edges):
         for e in edges:
             self.edges[tuple(sorted((k, str(v)) for k, v in e.items()))] = e
-        return {"edges_created": len(edges), "errors": []}
+        return {"edges_created": len(edges), "edges_existing": 0, "errors": []}
 
 
 @pytest.fixture

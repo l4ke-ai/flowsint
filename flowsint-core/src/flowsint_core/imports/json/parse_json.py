@@ -1,8 +1,13 @@
 import json
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-from flowsint_core.core.graph.serializer import TypeResolver
-from flowsint_types import Individual
+from flowsint_core.core.graph.serializer import (
+    EDGE_INTERNAL,
+    EDGE_SHOWN,
+    GraphSerializer,
+    TypeResolver,
+)
+from flowsint_types import FlowsintType, Individual
 
 from ..types import Edge, Entity, EntityPreview, FileParseResult
 from ..utils import create_entity_preview
@@ -67,6 +72,7 @@ def parse_json(
                         to_obj=to_obj.obj,
                         to_id=to_obj.node_id,
                         label=label,
+                        properties=edge.get("properties", {}),
                     )
                 )
         return FileParseResult(
@@ -91,12 +97,49 @@ def _get_nodes(
             results.append(
                 EntityPreview(
                     node_id=node_id,
-                    obj=preview.obj,
+                    obj=_stored_entity(node, type_resolver) or preview.obj,
                     detected_type=preview.detected_type,
                 )
             )
 
     return results
+
+
+def _stored_entity(
+    node: Dict[str, Any], type_resolver: Optional[TypeResolver]
+) -> Optional[FlowsintType]:
+    """The entity of a node that Flowsint has exported, with all its attributes."""
+    properties = node.get("nodeProperties")
+    if not isinstance(properties, dict):
+        return None
+    try:
+        entity = GraphSerializer.parse_flowsint_type(
+            properties, str(node.get("nodeType")).lower(), type_resolver=type_resolver
+        )
+    except ValueError:
+        return None
+    if node.get("nodeLabel"):
+        entity.nodeLabel = str(node["nodeLabel"])
+    entity.nodeKey = None
+    key = node.get("nodeKey")
+    # A key that follows from the data does so again after an edit
+    if key and key != entity.compute_key():
+        entity.nodeKey = str(key)
+    return entity
+
+
+def relationship_properties(edge: Dict[str, Any]) -> Dict[str, Any]:
+    """The properties of a relationship as Flowsint exports them."""
+    own = edge.get("properties")
+    found = {
+        **{name: edge.get(name) for name in EDGE_SHOWN},
+        **(own if isinstance(own, dict) else {}),
+    }
+    return {
+        str(name): value if isinstance(value, (str, int, float)) else json.dumps(value)
+        for name, value in found.items()
+        if value is not None and name not in EDGE_INTERNAL
+    }
 
 
 def _parse_node(
@@ -156,6 +199,7 @@ def _get_edges(edges: List[Dict]) -> List[Dict]:
             "source": source,
             "target": target,
             "label": label if label else "IS_RELATED_TO",
+            "properties": relationship_properties(edge),
         }
         results.append(edge_obj)
 

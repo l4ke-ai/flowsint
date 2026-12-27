@@ -295,7 +295,7 @@ class HimeraGraphImporter:
             edges.extend(self._mention_edges(entities, index, node_ids, key))
         if edges:
             written = self._graph.batch_create_edges_by_element_id(edges)
-            out.edges_written = written.get("edges_created", len(edges))
+            out.edges_written = written["edges_created"] + written["edges_existing"]
             out.errors.extend(written.get("errors", []))
         return out
 

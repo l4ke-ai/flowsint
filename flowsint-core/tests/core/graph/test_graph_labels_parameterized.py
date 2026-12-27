@@ -77,4 +77,4 @@ def test_batch_edge_with_null_label_defaults_to_related_to():
     )
 
     [(_, params)] = connection.execute_batch.call_args.args[0]
-    assert params["rel_type_0"] == "RELATED_TO"
+    assert params["rel_type"] == "RELATED_TO"

@@ -102,6 +102,7 @@ class GraphRepositoryProtocol(Protocol):
         target_id: str,
         properties: Dict[str, Any],
         sketch_id: str,
+        key: Optional[str] = None,
     ) -> Optional[str]:
         """Move relationships to the target and delete the merged nodes."""
         ...

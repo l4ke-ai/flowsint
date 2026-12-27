@@ -311,147 +311,90 @@ class Neo4jGraphRepository:
             errors.append(f"Batch execution failed: {str(e)}")
             return {"nodes_created": 0, "node_ids": [], "errors": errors}
 
-    def batch_create_edges(
-        self,
-        edges: List[Dict[str, Any]],
-        sketch_id: str,
-    ) -> Dict[str, Any]:
-        """
-        Create multiple edges/relationships in a single batch transaction.
-
-        Args:
-            edges: List of edge dictionaries, each with:
-                - rel_obj: Source node GraphDict model
-
-        Returns:
-            Dictionary with:
-                - edges_created: Number of successfully created edges
-                - errors: List of error messages for failed edges
-        """
-        if not self._connection:
-            return {"edges_created": 0, "errors": ["No database connection"]}
-
-        if not edges:
-            return {"edges_created": 0, "errors": []}
-
-        # Build all queries
-        batch_operations = []
-        errors = []
-
-        for idx, edge in enumerate(edges):
-            try:
-                query, params = self._build_relationship_query(
-                    rel_obj=edge, sketch_id=sketch_id
-                )
-                batch_operations.append((query, params))
-            except Exception as e:
-                errors.append(f"Edge {idx}: {str(e)}")
-
-        # Execute batch
-        if not batch_operations:
-            return {"edges_created": 0, "errors": errors}
-
-        try:
-            # Execute all operations in a single transaction
-            self._connection.execute_batch(batch_operations)
-
-            return {
-                "edges_created": len(batch_operations),
-                "errors": errors,
-            }
-        except Exception as e:
-            errors.append(f"Batch execution failed: {str(e)}")
-            return {"edges_created": 0, "errors": errors}
-
     def batch_create_edges_by_element_id(
         self,
         edges: List[GraphDict],
         sketch_id: str,
     ) -> GraphDict:
         """
-        Create multiple edges/relationships using element IDs in a single batch transaction.
+        Create multiple relationships between known nodes in a single transaction.
 
-        This method is more reliable than batch_create_edges when you have the element IDs,
-        as it doesn't need to match nodes by their properties.
+        A relationship with the same ends, type and properties is not repeated.
 
         Args:
             edges: List of edge dictionaries, each with:
                 - from_element_id: Source node element ID
                 - to_element_id: Target node element ID
                 - rel_label: Relationship type/label
-                - properties: Optional dict of relationship properties
+                - any other names: Properties of the relationship
             sketch_id: Investigation sketch ID
 
         Returns:
             Dictionary with:
-                - edges_created: Number of successfully created edges
+                - edges_created: Number of new relationships
+                - edges_existing: Number of those that were there already
                 - errors: List of error messages for failed edges
         """
+        summary: GraphDict = {"edges_created": 0, "edges_existing": 0, "errors": []}
+        errors = summary["errors"]
         if not self._connection:
-            return {"edges_created": 0, "errors": ["No database connection"]}
+            errors.append("No database connection")
+            return summary
 
-        if not edges:
-            return {"edges_created": 0, "errors": []}
-
-        # Build all queries
+        # The names of the properties may come from a file, so they are a
+        # parameter as well: in the text of the query they could change it
+        query = """
+        MATCH (from) WHERE elementId(from) = $from_id
+            AND from.sketch_id = $sketch_id AND from.deleted_at IS NULL
+        MATCH (to) WHERE elementId(to) = $to_id
+            AND to.sketch_id = $sketch_id AND to.deleted_at IS NULL
+        OPTIONAL MATCH (from)-[same:$($rel_type)]->(to)
+        WHERE all(name IN keys($props) WHERE same[name] = $props[name])
+        WITH from, to, same ORDER BY same.deleted_at IS NOT NULL LIMIT 1
+        WITH from, to, same, same IS NULL OR same.deleted_at IS NOT NULL AS created
+        FOREACH (_ IN CASE WHEN same IS NULL THEN [1] ELSE [] END |
+            CREATE (from)-[new:$($rel_type)]->(to) SET new = $props)
+        FOREACH (old IN CASE WHEN same IS NULL THEN [] ELSE [same] END |
+            SET old.deleted_at = null)
+        RETURN created
+        """
         batch_operations = []
-        errors = []
-
+        numbers = []
         for idx, edge in enumerate(edges):
-            try:
-                from_element_id = edge.get("from_element_id")
-                to_element_id = edge.get("to_element_id")
-                rel_label = edge.get("rel_label") or "RELATED_TO"
-
-                if not from_element_id or not to_element_id:
-                    errors.append(
-                        f"Edge {idx}: Missing required fields (from_element_id or to_element_id)"
-                    )
-                    continue
-
-                edge["sketch_id"] = sketch_id
-
-                # Build relationship properties string
-                props_str = ", ".join([f"{k}: ${k}_{idx}" for k in edge.keys()])
-                rel_props = (
-                    f"{{{props_str}}}" if props_str else "{sketch_id: $sketch_id}"
+            props = {name: value for name, value in edge.items() if value is not None}
+            from_id = props.pop("from_element_id", None)
+            to_id = props.pop("to_element_id", None)
+            rel_type = props.pop("rel_label", None) or "RELATED_TO"
+            if not from_id or not to_id:
+                errors.append(
+                    f"Edge {idx}: Missing required fields (from_element_id or to_element_id)"
                 )
-
-                query = f"""
-                MATCH (from) WHERE elementId(from) = $from_id_{idx} AND from.sketch_id = $sketch_id_{idx}
-                MATCH (to) WHERE elementId(to) = $to_id_{idx} AND to.sketch_id = $sketch_id_{idx}
-                MERGE (from)-[r:$($rel_type_{idx}) {rel_props}]->(to)
-                """
-
-                # Build params with unique keys for batch execution
-                params = {
-                    f"from_id_{idx}": from_element_id,
-                    f"to_id_{idx}": to_element_id,
-                    f"rel_type_{idx}": rel_label,
-                }
-                # Add serialized properties with index suffix
-                for k, v in edge.items():
-                    params[f"{k}_{idx}"] = v
-
-                batch_operations.append((query, params))
-            except Exception as e:
-                errors.append(f"Edge {idx}: {str(e)}")
-
-        # Execute batch
-        if not batch_operations:
-            return {"edges_created": 0, "errors": errors}
-
-        try:
-            # Execute all operations in a single transaction
-            self._connection.execute_batch(batch_operations)
-
-            return {
-                "edges_created": len(batch_operations),
-                "errors": errors,
+                continue
+            params = {
+                "from_id": from_id,
+                "to_id": to_id,
+                "rel_type": rel_type,
+                "sketch_id": sketch_id,
+                "props": {**props, "sketch_id": sketch_id},
             }
+            batch_operations.append((query, params))
+            numbers.append(idx)
+
+        if not batch_operations:
+            return summary
+        try:
+            results = self._connection.execute_batch(batch_operations)
         except Exception as e:
             errors.append(f"Batch execution failed: {str(e)}")
-            return {"edges_created": 0, "errors": errors}
+            return summary
+        for idx, rows in zip(numbers, results):
+            if not rows:
+                errors.append(f"Edge {idx}: a node of it is not in the sketch")
+            elif rows[0]["created"]:
+                summary["edges_created"] += 1
+            else:
+                summary["edges_existing"] += 1
+        return summary
 
     def get_nodes_without_key(self, sketch_id: str) -> List[Dict[str, Any]]:
         """Nodes written before nodes had keys, the deleted ones last."""
@@ -850,6 +793,7 @@ class Neo4jGraphRepository:
         target_id: str,
         properties: Dict[str, Any],
         sketch_id: str,
+        key: Optional[str] = None,
     ) -> Optional[str]:
         """
         Move the relationships of nodes to another node and delete the nodes.
@@ -864,6 +808,7 @@ class Neo4jGraphRepository:
             target_id: Element ID of the node that stays
             properties: Properties to set on the target, None removes one
             sketch_id: Investigation sketch ID (for safety)
+            key: New key of the target, made unique if another node has it
 
         Returns:
             Element ID of the target, None if it is not in the sketch
@@ -948,6 +893,20 @@ class Neo4jGraphRepository:
                     SET r.deleted_at = $deleted_at
                     """,
                     {**params, "deleted_at": datetime.now(timezone.utc).isoformat()},
+                ),
+                (
+                    # Last, when the merged nodes have given up their keys
+                    """
+                    MATCH (target) WHERE elementId(target) = $target_id
+                        AND target.sketch_id = $sketch_id
+                        AND target.deleted_at IS NULL AND $key IS NOT NULL
+                    OPTIONAL MATCH (other {sketch_id: $sketch_id, nodeKey: $key})
+                    WHERE other <> target AND other.nodeType = target.nodeType
+                    WITH target, count(other) AS others
+                    SET target.nodeKey = CASE WHEN others = 0 THEN $key
+                        ELSE $key + '#' + elementId(target) END
+                    """,
+                    {**params, "key": key},
                 ),
             ]
         )

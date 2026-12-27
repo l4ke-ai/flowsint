@@ -38,7 +38,7 @@ class MergingGraph:
         for e in edges:
             frozen = tuple(sorted((k, str(v)) for k, v in e.items()))
             self.edges[frozen] = e
-        return {"edges_created": len(edges), "errors": []}
+        return {"edges_created": len(edges), "edges_existing": 0, "errors": []}
 
 
 async def _extract():
