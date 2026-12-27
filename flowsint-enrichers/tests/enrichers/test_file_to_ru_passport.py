@@ -165,12 +165,15 @@ def make_scan(tmp_path, name="scan.jpg", data=b"jpeg"):
 def test_scan_inside_input_dir_is_accepted(tmp_path):
     scan = make_scan(tmp_path)
     file = File(filename="scan.jpg", path=str(scan))
-    assert resolve_scan_path(file, str(tmp_path)) == scan.resolve()
+    assert resolve_scan_path(file, str(tmp_path), "sketch") == scan.resolve()
 
 
 def test_filename_only_is_looked_up_in_input_dir(tmp_path):
     scan = make_scan(tmp_path)
-    assert resolve_scan_path(File(filename="scan.jpg"), str(tmp_path)) == scan.resolve()
+    assert (
+        resolve_scan_path(File(filename="scan.jpg"), str(tmp_path), "sketch")
+        == scan.resolve()
+    )
 
 
 def test_path_outside_input_dir_is_refused(tmp_path):
@@ -180,7 +183,9 @@ def test_path_outside_input_dir_is_refused(tmp_path):
     inside = tmp_path / "in"
     inside.mkdir()
     with pytest.raises(PassportScanError, match="outside"):
-        resolve_scan_path(File(filename="x.jpg", path=str(secret)), str(inside))
+        resolve_scan_path(
+            File(filename="x.jpg", path=str(secret)), str(inside), "sketch"
+        )
 
 
 def test_parent_traversal_in_path_is_refused(tmp_path):
@@ -189,7 +194,7 @@ def test_parent_traversal_in_path_is_refused(tmp_path):
     make_scan(tmp_path, "secret.jpg")
     file = File(filename="x.jpg", path=str(inside / ".." / "secret.jpg"))
     with pytest.raises(PassportScanError, match="outside"):
-        resolve_scan_path(file, str(inside))
+        resolve_scan_path(file, str(inside), "sketch")
 
 
 def test_traversal_in_filename_cannot_escape(tmp_path):
@@ -197,7 +202,7 @@ def test_traversal_in_filename_cannot_escape(tmp_path):
     inside.mkdir()
     make_scan(tmp_path, "secret.jpg")
     with pytest.raises(PassportScanError, match="not found"):
-        resolve_scan_path(File(filename="../secret.jpg"), str(inside))
+        resolve_scan_path(File(filename="../secret.jpg"), str(inside), "sketch")
 
 
 def test_symlink_escaping_the_dir_is_refused(tmp_path):
@@ -207,25 +212,27 @@ def test_symlink_escaping_the_dir_is_refused(tmp_path):
     link = inside / "link.jpg"
     link.symlink_to(secret)
     with pytest.raises(PassportScanError, match="outside"):
-        resolve_scan_path(File(filename="link.jpg", path=str(link)), str(inside))
+        resolve_scan_path(
+            File(filename="link.jpg", path=str(link)), str(inside), "sketch"
+        )
 
 
 def test_non_image_is_refused(tmp_path):
     make_scan(tmp_path, "scan.pdf")
     with pytest.raises(PassportScanError, match="must be a .jpeg, .jpg, .png file"):
-        resolve_scan_path(File(filename="scan.pdf"), str(tmp_path))
+        resolve_scan_path(File(filename="scan.pdf"), str(tmp_path), "sketch")
 
 
 def test_missing_file_is_reported(tmp_path):
     with pytest.raises(PassportScanError, match="not found"):
-        resolve_scan_path(File(filename="nope.jpg"), str(tmp_path))
+        resolve_scan_path(File(filename="nope.jpg"), str(tmp_path), "sketch")
 
 
 def test_oversized_scan_is_refused(tmp_path, monkeypatch):
     make_scan(tmp_path, data=b"12345")
     monkeypatch.setattr(mod, "MAX_SCAN_BYTES", 4)
     with pytest.raises(PassportScanError, match="larger than"):
-        resolve_scan_path(File(filename="scan.jpg"), str(tmp_path))
+        resolve_scan_path(File(filename="scan.jpg"), str(tmp_path), "sketch")
 
 
 # ---------------------------------------------------------------------------

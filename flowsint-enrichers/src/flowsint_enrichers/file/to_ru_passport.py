@@ -146,11 +146,11 @@ def parse_passport(
     return ParsedPassport(individual, identifier, skipped)
 
 
-def resolve_scan_path(file: File, input_dir: str) -> Path:
-    """Return the scan path, refusing anything outside ``input_dir``."""
+def resolve_scan_path(file: File, input_dir: str, sketch_id: str) -> Path:
+    """Return the scan path, refusing anything enrichers may not read."""
     try:
         return resolve_input_file(
-            file, input_dir, IMAGE_SUFFIXES, MAX_SCAN_BYTES, "scan"
+            file, input_dir, sketch_id, IMAGE_SUFFIXES, MAX_SCAN_BYTES, "scan"
         )
     except InputFileError as e:
         raise PassportScanError(str(e)) from e
@@ -253,7 +253,7 @@ class FileToRuPassport(Enricher):
         )
         for file in data:
             try:
-                scan = resolve_scan_path(file, directory)
+                scan = resolve_scan_path(file, directory, self.sketch_id)
                 parsed = parse_passport(await self._recognize(scan), min_confidence)
             except PassportScanError as e:
                 Logger.error(

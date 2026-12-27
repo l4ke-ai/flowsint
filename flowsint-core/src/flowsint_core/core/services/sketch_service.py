@@ -4,11 +4,14 @@ Sketch service for managing sketches and graph operations.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, BinaryIO, Dict, List, Optional, Union
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from flowsint_types.file import File
+
+from ..files import save_file
 from ..graph import GraphNode, create_graph_service
 from ..models import Sketch
 from ..repositories import InvestigationRepository, SketchRepository
@@ -103,6 +106,16 @@ class SketchService(BaseService):
         mark_deleted([sketch])
         self._commit()
         finish_deletions_or_retry_later(self._db)
+
+    def add_file(
+        self, sketch_id: UUID, user_id: UUID, filename: str, content: BinaryIO
+    ) -> File:
+        """Store a file of the sketch. Its node is created separately."""
+        self._get_sketch_with_permission(sketch_id, user_id, ["update"])
+        try:
+            return save_file(sketch_id, filename, content)
+        except ValueError as e:
+            raise ValidationError(str(e)) from e
 
     # --- Graph operations ---
 

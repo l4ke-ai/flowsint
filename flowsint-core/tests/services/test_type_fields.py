@@ -27,9 +27,9 @@ def fields():
         ("Individual", "email_addresses", "list"),
         ("Individual", "phone_numbers", "list"),
         ("Individual", "ip_addresses", "list"),
+        ("Individual", "previous_addresses", "list"),
         ("ASN", "cidrs", "list"),
         # One text is not enough for these
-        ("Individual", "previous_addresses", "text"),
         ("Individual", "current_address", "text"),
         ("Organization", "dirigeants", "text"),
         ("Leak", "leak", "text"),
