@@ -1,6 +1,6 @@
 import { fetchWithAuth } from './api'
 import { localizeSchema } from '@/i18n'
-import type { Enricher } from '@/types/enricher'
+import type { Enricher, NextSteps } from '@/types/enricher'
 
 export const enricherService = {
   get: async (type?: string): Promise<Enricher[]> => {
@@ -23,6 +23,12 @@ export const enricherService = {
     const url = `/api/enrichers/templates/${templateId}`
     return fetchWithAuth(url, {
       method: 'GET'
+    })
+  },
+  getNextSteps: async (sketchId: string, nodeId: string): Promise<NextSteps> => {
+    return fetchWithAuth('/api/enrichers/next-steps', {
+      method: 'POST',
+      body: JSON.stringify({ sketch_id: sketchId, node_id: nodeId })
     })
   },
   launch: async (enricherName: string, body: BodyInit): Promise<unknown> => {

@@ -33,6 +33,7 @@ def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
         # A legacy Column(), see run_enricher
         scan.error = "\n".join(dict.fromkeys(enricher.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
     scan.details = to_json_serializable(results)
+    scan.results_count = len(results) if isinstance(results, (list, dict)) else None
     scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
 
@@ -44,6 +45,7 @@ def run_enricher(
     sketch_id: str | None,
     owner_id: Optional[str] = None,
     params: Optional[dict] = None,
+    node_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     session = SessionLocal()
 
@@ -55,6 +57,7 @@ def run_enricher(
             name=enricher_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
+            node_ids=node_ids,
         )
         session.add(scan)
         session.commit()
@@ -128,6 +131,7 @@ def run_template_enricher(
     sketch_id: str | None,
     owner_id: str,
     params: Optional[dict] = None,
+    node_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Run an enricher defined by a YAML template stored in the database."""
     session = SessionLocal()
@@ -140,6 +144,7 @@ def run_template_enricher(
             name=template_name,
             status=EventLevel.PENDING,
             sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
+            node_ids=node_ids,
         )
         session.add(scan)
         session.commit()

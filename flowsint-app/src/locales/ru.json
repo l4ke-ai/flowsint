@@ -2476,7 +2476,6 @@
   "affiliation": "принадлежность",
   "breach": "утечка",
   "nodeLabel": "метка узла",
-  "\n    TEST TRANSFORM: Generate dummy domains for testing SSE incremental updates.\n    ": "ТЕСТОВОЕ ПРЕОБРАЗОВАНИЕ: генерирует фиктивные домены для проверки инкрементальных обновлений SSE.",
   "Also resolve AAAA (IPv6) records": "Также разрешать AAAA-записи (IPv6)",
   "Enable service/version detection": "Включить определение сервисов и версий",
   "Enrich Organization with data from SIRENE (France only).": "Обогащение организации данными SIRENE (только Франция).",
@@ -2516,7 +2515,6 @@
   "The Whoxy API key to use for domain lookups.": "API-ключ Whoxy для поиска по доменам.",
   "The veriphone API key for phone number carrier lookups.": "API-ключ veriphone для определения оператора по номеру телефона.",
   "Timeout in milliseconds. Default: 1000": "Таймаут в миллисекундах. По умолчанию: 1000",
-  "ToDummyEnricher": "ToDummyEnricher",
   "Your C99.nl API key": "Ваш API-ключ C99.nl",
   "Your Dehashed API key.": "Ваш API-ключ Dehashed.",
   "[ASNMAP] Takes a domain and returns its corresponding ASN.": "[ASNMAP] Принимает домен и возвращает соответствующий ASN.",
@@ -2706,5 +2704,16 @@
   "[sudrf.ru] Find court cases that mention the name. A match of the name does not prove identity.": "[sudrf.ru] Находит судебные дела, где упомянуто это имя. Совпадение имени не доказывает, что это тот же человек.",
   "Token of the sudrf-mcp server (its MCP_BEARER_TOKEN).": "Токен сервера sudrf-mcp (его MCP_BEARER_TOKEN).",
   "Codes of the regions whose courts to search, for example: 77, 50.": "Коды регионов, в судах которых искать, например: 77, 50.",
-  "Article of the Criminal Code, only for criminal cases: 159 or 159.2.": "Статья УК РФ, только для уголовных дел: 159 или 159.2."
+  "Article of the Criminal Code, only for criminal cases: 159 or 159.2.": "Статья УК РФ, только для уголовных дел: 159 или 159.2.",
+  "What's next?": "Что дальше?",
+  "Thinking...": "Думаю...",
+  "Could not get suggestions.": "Не удалось получить советы.",
+  "Everything that fits this node has already been launched.": "Всё, что подходит этому узлу, уже запускали.",
+  "Suggested by AI. It saw no values, only types and history.": "Советует ИИ. Он видел только типы и историю, без самих данных.",
+  "Suggested by rules and history: AI is not configured.": "По правилам и истории: ИИ не настроен.",
+  "Suggested by rules and history: AI did not answer.": "По правилам и истории: ИИ не ответил.",
+  "Needs a key: {{keys}}": "Нужен ключ: {{keys}}",
+  "Found something in {{found}} of {{runs}} launches": "Нашёл что-то в {{found}} из {{runs}} запусков",
+  "Failed on this node before": "На этом узле уже завершался с ошибкой",
+  "Launch {{name}}": "Запустить {{name}}"
 }
