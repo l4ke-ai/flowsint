@@ -1174,10 +1174,25 @@
   dependencies:
     "@tybys/wasm-util" "^0.10.1"
 
+"@noble/ciphers@^2.4.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/ciphers/-/ciphers-2.5.0.tgz#375b8d9c5fb73c2d7a7333d4ed3f942ef193ee46"
+  integrity sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==
+
+"@noble/hashes@^2.4.0":
+  version "2.5.1"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.5.1.tgz#28ca68ac4244b2f989330d09c70d9d9e28acf594"
+  integrity sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==
+
 "@opentelemetry/api@1.9.0":
   version "1.9.0"
   resolved "https://registry.npmjs.org/@opentelemetry/api/-/api-1.9.0.tgz"
   integrity sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==
+
+"@pdfmake/svg-to-pdfkit@~0.2.0":
+  version "0.2.0"
+  resolved "https://registry.yarnpkg.com/@pdfmake/svg-to-pdfkit/-/svg-to-pdfkit-0.2.0.tgz#3766549c264890ed97cbe12a4aac3fa4e26735fc"
+  integrity sha512-wDfCqF2XQXyWIEOLZZcZSGGmeWw+idJaaBS6jRHUZsak3nMtotniNBbkDj9GNeOmLM34Ewktm45vzHnWuZTSBQ==
 
 "@pixi/colord@^2.9.6":
   version "2.9.6"
@@ -2693,6 +2708,21 @@
   resolved "https://registry.npmjs.org/@types/normalize-package-data/-/normalize-package-data-2.4.4.tgz"
   integrity sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==
 
+"@types/pdfkit@*":
+  version "0.17.7"
+  resolved "https://registry.yarnpkg.com/@types/pdfkit/-/pdfkit-0.17.7.tgz#e2f3c032268d2af946bfe172c9bba405ed94ba53"
+  integrity sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==
+  dependencies:
+    "@types/node" "*"
+
+"@types/pdfmake@^0.3.6":
+  version "0.3.6"
+  resolved "https://registry.yarnpkg.com/@types/pdfmake/-/pdfmake-0.3.6.tgz#4b5048f579faf91352b5464beb59a5bf7064671c"
+  integrity sha512-nyWKZ4dnhipg/9uhBmh8GQy+Q4NU61ur8bgPFoZdwfHMf6bms8KQWTNTQjcCsvHxe7CSjiCb1Tw6Ssbnew2MOQ==
+  dependencies:
+    "@types/node" "*"
+    "@types/pdfkit" "*"
+
 "@types/react-dom@^19.2.2":
   version "19.2.2"
   resolved "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.2.2.tgz"
@@ -3300,6 +3330,11 @@ braces@^3.0.3, braces@~3.0.2:
   integrity sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==
   dependencies:
     fill-range "^7.1.1"
+
+brotli@^2.2.0:
+  version "2.2.0"
+  resolved "https://registry.yarnpkg.com/brotli/-/brotli-2.2.0.tgz#dbfd9fe6e81bd48532a090c186e6d28411499c2d"
+  integrity sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==
 
 browserslist@^4.24.0, browserslist@^4.24.4:
   version "4.27.0"
@@ -4367,6 +4402,11 @@ devlop@^1.0.0, devlop@^1.1.0:
   dependencies:
     dequal "^2.0.0"
 
+dfa@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/dfa/-/dfa-2.0.0.tgz#42cad47b92e68cfce7958985fae349daaf024f19"
+  integrity sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==
+
 diff@^8.0.2:
   version "8.0.2"
   resolved "https://registry.npmjs.org/diff/-/diff-8.0.2.tgz"
@@ -4952,6 +4992,11 @@ fdir@^6.5.0:
   resolved "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz"
   integrity sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==
 
+fflate@^0.8.3, fflate@^0.8.4:
+  version "0.8.4"
+  resolved "https://registry.yarnpkg.com/fflate/-/fflate-0.8.4.tgz#a30a20ba2cadec377d4a029cb9e530e9af10c880"
+  integrity sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==
+
 figures@^3.0.0, figures@^3.1.0:
   version "3.2.0"
   resolved "https://registry.npmjs.org/figures/-/figures-3.2.0.tgz"
@@ -5056,6 +5101,18 @@ float-tooltip@^1.7:
     d3-selection "2 - 3"
     kapsule "^1.16"
     preact "10"
+
+fontkit@^3.0.0:
+  version "3.1.1"
+  resolved "https://registry.yarnpkg.com/fontkit/-/fontkit-3.1.1.tgz#c9fd809986f481695bee2c6b0f3181a7889304b3"
+  integrity sha512-ztxqBijRfmdAWqz2hNaPxQizUei5PiSBX/wuE9zbBpreOmyUMIyemE74PVjO7uxK5Dly4kTIpddC2fqIwqt+OA==
+  dependencies:
+    brotli "^2.2.0"
+    dfa "^2.0.0"
+    fflate "^0.8.4"
+    restructure "^3.0.2"
+    unicode-properties "^2.0.2"
+    unicode-trie "^3.0.0"
 
 for-each@^0.3.3, for-each@^0.3.5:
   version "0.3.5"
@@ -6265,6 +6322,13 @@ lightningcss@1.30.2:
     lightningcss-linux-x64-musl "1.30.2"
     lightningcss-win32-arm64-msvc "1.30.2"
     lightningcss-win32-x64-msvc "1.30.2"
+
+linebreak@^2.0.0, linebreak@^2.1.0:
+  version "2.2.0"
+  resolved "https://registry.yarnpkg.com/linebreak/-/linebreak-2.2.0.tgz#91b3360a69ffa0c98454c962f545b8050301af87"
+  integrity sha512-9Unc1KSp/iHJ1coR/CXVTuu99AoEjsnYq3W1Yn1Vevlq+m3DETyvD2aBbZquzzAl5hzBhlUY1GG5z9bi6UiQBQ==
+  dependencies:
+    unicode-trie "^3.0.0"
 
 lines-and-columns@^1.1.6:
   version "1.2.4"
@@ -7519,6 +7583,29 @@ pbf@^4.0.1:
   dependencies:
     resolve-protobuf-schema "^2.1.0"
 
+pdfkit@^0.21.0:
+  version "0.21.0"
+  resolved "https://registry.yarnpkg.com/pdfkit/-/pdfkit-0.21.0.tgz#890c1d4449302c728f7c13e22b1664ec29ae494f"
+  integrity sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg==
+  dependencies:
+    "@noble/ciphers" "^2.4.0"
+    "@noble/hashes" "^2.4.0"
+    fflate "^0.8.3"
+    fontkit "^3.0.0"
+    linebreak "^2.0.0"
+    png-js "^3.0.0"
+
+pdfmake@^0.3.16:
+  version "0.3.16"
+  resolved "https://registry.yarnpkg.com/pdfmake/-/pdfmake-0.3.16.tgz#4064bc2cf95906a51f227a99f4c6a00972ae0389"
+  integrity sha512-wrdckurUpvIl8xcROjIoC1bCN5/t8+sezUR2yeKYqS+QE7HDWFom5acWmWEKZ5V1sIq5k/jCc68qvg+G1qzI/w==
+  dependencies:
+    "@noble/hashes" "^2.4.0"
+    "@pdfmake/svg-to-pdfkit" "~0.2.0"
+    linebreak "^2.1.0"
+    pdfkit "^0.21.0"
+    xmldoc "^2.0.3"
+
 picocolors@^1.1.1:
   version "1.1.1"
   resolved "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz"
@@ -7569,6 +7656,13 @@ pixi.js@^8.14.1:
     ismobilejs "^1.1.1"
     parse-svg-path "^0.1.2"
     tiny-lru "^11.4.7"
+
+png-js@^3.0.0:
+  version "3.2.0"
+  resolved "https://registry.yarnpkg.com/png-js/-/png-js-3.2.0.tgz#35bf87201ec2ba9a00f7edd463b59d8e2b798465"
+  integrity sha512-lIzLljIegb24uAu6BSvetgOpkzCRCi7P80R7CYQpdywbjR3/PDxi7mCode4+e5gLx4Bw1RxycMHNVAVHe9NmHQ==
+  dependencies:
+    fflate "^0.8.3"
 
 popper.js@^1.16.0:
   version "1.16.1"
@@ -8277,6 +8371,11 @@ restore-cursor@^3.1.0:
     onetime "^5.1.0"
     signal-exit "^3.0.2"
 
+restructure@^3.0.2:
+  version "3.0.2"
+  resolved "https://registry.yarnpkg.com/restructure/-/restructure-3.0.2.tgz#e6b2fad214f78edee21797fa8160fef50eb9b49a"
+  integrity sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==
+
 robust-predicates@^3.0.2:
   version "3.0.2"
   resolved "https://registry.npmjs.org/robust-predicates/-/robust-predicates-3.0.2.tgz"
@@ -8377,6 +8476,11 @@ safe-regex-test@^1.1.0:
   version "2.1.2"
   resolved "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz"
   integrity sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==
+
+sax@^1.4.3:
+  version "1.8.1"
+  resolved "https://registry.yarnpkg.com/sax/-/sax-1.8.1.tgz#15ead9f64ca92bd97beae32dca8ed8010a93f9ca"
+  integrity sha512-eeTfYeNqx5qwVmnVcjreqzKR0tI7o/eTIKSEUjD3Wwje1jnjM0tJSvt4uCgn3HuXbBe7gC58sGhMklF6uCSOpQ==
 
 scheduler@^0.27.0:
   version "0.27.0"
@@ -9174,6 +9278,20 @@ undici-types@~7.16.0:
   resolved "https://registry.npmjs.org/undici-types/-/undici-types-7.16.0.tgz"
   integrity sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==
 
+unicode-properties@^2.0.2:
+  version "2.0.2"
+  resolved "https://registry.yarnpkg.com/unicode-properties/-/unicode-properties-2.0.2.tgz#c7dbb7cdca5072503218f9e52e823e63f5dd2fe0"
+  integrity sha512-7MWOxBC6aT/+xeMKjdnp3GEuAMLmu0uRGD3jAN3PrGnjKynnellVkvQ6OYdeSIBwSdo67+zvgs1//7Qenb9iSA==
+  dependencies:
+    unicode-trie "^3.0.0"
+
+unicode-trie@^3.0.0:
+  version "3.0.0"
+  resolved "https://registry.yarnpkg.com/unicode-trie/-/unicode-trie-3.0.0.tgz#1c8aa406bd8e1510baa7cf7c23e6cb65bebe9a33"
+  integrity sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==
+  dependencies:
+    fflate "^0.8.3"
+
 unicorn-magic@^0.1.0:
   version "0.1.0"
   resolved "https://registry.npmjs.org/unicorn-magic/-/unicorn-magic-0.1.0.tgz"
@@ -9540,6 +9658,13 @@ wrappy@1:
   version "1.0.2"
   resolved "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz"
   integrity sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==
+
+xmldoc@^2.0.3:
+  version "2.0.3"
+  resolved "https://registry.yarnpkg.com/xmldoc/-/xmldoc-2.0.3.tgz#65b4226b753ea6cd4601f3f56d52338941d38380"
+  integrity sha512-6gRk4NY/Jvg67xn7OzJuxLRsGgiXBaPUQplVJ/9l99uIugxh4FTOewYz5ic8WScj7Xx/2WvhENiQKwkK9RpE4w==
+  dependencies:
+    sax "^1.4.3"
 
 xtend@^4.0.0, xtend@~4.0.1:
   version "4.0.2"

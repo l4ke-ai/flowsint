@@ -1,3 +1,4 @@
+import type { ExportedSketch } from '@/lib/sketch-report'
 import { fetchWithAuth } from './api'
 import { localizeSchema } from '@/i18n'
 import type {
@@ -185,24 +186,9 @@ export const sketchService = {
       body: JSON.stringify({ positions })
     })
   },
-  exportSketch: async (sketchId: string, format: 'json' = 'json'): Promise<unknown> => {
-    const response = await fetchWithAuth(`/api/sketches/${sketchId}/export?format=${format}`, {
+  exportSketch: async (sketchId: string): Promise<ExportedSketch> => {
+    return fetchWithAuth(`/api/sketches/${sketchId}/export?format=json`, {
       method: 'GET'
     })
-
-    if (format === 'json') {
-      const data = await response
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `sketch-${sketchId}.json`
-      document.body.appendChild(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
-    }
-
-    return response
   }
 }
