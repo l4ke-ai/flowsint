@@ -86,7 +86,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## 🧩 Обогатители
 
-Встроено 55 обогатителей. Больше половины работают без ключей, остальным нужен ключ внешнего сервиса. Ключи сохраняются в зашифрованном хранилище: раздел «Хранилище» в интерфейсе.
+Встроено 57 обогатителей. Больше половины работают без ключей, остальным нужен ключ внешнего сервиса. Ключи сохраняются в зашифрованном хранилище: раздел «Хранилище» в интерфейсе.
 
 ### Российские источники
 
@@ -95,6 +95,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 | [`identifier_to_egrul`](./docs/egrul-enricher.md) | находит компанию или ИП по ИНН, ОГРН, ОГРНИП | сервер `mcp-egrul` с выгрузкой ФНС |
 | [`organization_to_egrul`](./docs/egrul-enricher.md) | находит компанию по названию, руководителя и учредителей | сервер `mcp-egrul` с выгрузкой ФНС |
 | [`individual_to_court_cases`](./docs/court-cases-enricher.md) | ищет судебные дела по ФИО | сервер `sudrf-mcp`, доступ по запросу |
+| [`individual_to_opensanctions`, `organization_to_opensanctions`](./docs/opensanctions-enricher.md) | ищут записи о санкциях и должностях, которые могут относиться к человеку или компании | свой сервер `yente` или ключ OpenSanctions |
 | [`file_to_ru_passport`](./docs/ru-passport-enricher.md) | читает ФИО, дату рождения и номер со скана паспорта РФ | локальный сервис OCR |
 | [`file_to_himera_report`](./docs/himera-import.md) | разбирает PDF-отчёт Himera Search: люди, контакты, записи | ключ OpenRouter |
 
