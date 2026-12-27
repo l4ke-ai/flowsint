@@ -4,6 +4,7 @@ Near-identical enrichers may share a module that lists their names in COVERS.
 """
 
 import importlib
+import json
 import re
 from pathlib import Path
 
@@ -41,3 +42,14 @@ def test_every_enricher_module_is_loaded():
         if re.search(r"^@flowsint_enricher\b", path.read_text(), re.MULTILINE)
     }
     assert declared == {e["module"] for e in ENRICHER_REGISTRY.list()}
+
+
+def test_every_enricher_and_parameter_has_a_russian_name():
+    app = HERE.parents[2] / "flowsint-app/src/locales/ru.json"
+    names = json.loads(app.read_text(encoding="utf-8"))
+    expected = set()
+    for enricher in ENRICHER_REGISTRY.list():
+        expected.add(f"enricher:{enricher['name']}")
+        expected |= {f"param:{p['name']}" for p in enricher["params_schema"]}
+    missing = expected - names.keys()
+    assert not missing, f"add to flowsint-app/src/locales/ru.json: {sorted(missing)}"

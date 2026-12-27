@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs'
 import { MemoizedMarkdown } from '../chat/memoized-markdown'
 import { cn } from '@/lib/utils'
 
+import { enricherTitle, paramTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 const ParamsDialog = () => {
   const openParamsDialog = useFlowStore((s) => s.openParamsDialog)
@@ -68,7 +69,7 @@ const ParamsDialog = () => {
           onValueChange={(value) => setParams({ ...params, [param.name]: value })}
         >
           <SelectTrigger id={param.name} className="w-full">
-            <SelectValue placeholder={`Select ${param.name}`} />
+            <SelectValue placeholder={t('Select {{name}}', { name: paramTitle(param.name) })} />
           </SelectTrigger>
           <SelectContent>
             {param.options.map((option) => (
@@ -85,7 +86,7 @@ const ParamsDialog = () => {
       <Input
         id={param.name}
         type={param.type}
-        placeholder={param.default ?? param.name}
+        placeholder={param.default}
         value={params[param.name] || ''}
         onChange={(e) => setParams({ ...params, [param.name]: e.target.value })}
       />
@@ -99,7 +100,10 @@ const ParamsDialog = () => {
       <DialogContent className="!w-[90vw] !max-w-[900px] h-[90vh] overflow-y-auto flex flex-col">
         <DialogHeader>
           <DialogTitle>
-            {t('Configure')} <span className="text-primary">{selectedNode.data.class_name}</span>
+            {t('Configure')}{' '}
+            <span className="text-primary">
+              {enricherTitle(selectedNode.data.name, selectedNode.data.class_name)}
+            </span>
           </DialogTitle>
           <div className={cn('justify-start', 'flex w-full')}>
             <div className={cn('w-full', 'p-3 rounded-xl max-w-full', 'flex flex-col gap-2')}>
@@ -120,7 +124,7 @@ const ParamsDialog = () => {
                 <div className="space-y-2" key={param.name}>
                   <div className="flex items-start flex-col">
                     <Label htmlFor={param.name} className="text-sm font-medium">
-                      {param.name}
+                      {paramTitle(param.name)}
                       {param.required && <span className="text-destructive ml-1">*</span>}
                     </Label>
                     <p className="text-sm opacity-60">{param.description}</p>
