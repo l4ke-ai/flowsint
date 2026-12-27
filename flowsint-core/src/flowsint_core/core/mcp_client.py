@@ -276,6 +276,11 @@ class McpConnection:
                 return self._validate(model, _parse(content.text))
         raise McpBadResponseError(self._message("the resource has no data"))
 
+    @property
+    def task_id(self) -> str | None:
+        """The long task of the last call, if the server has started one."""
+        return self._tasks.task_id
+
     def _message(self, text: str) -> str:
         return f"MCP server '{self.server}': {text}"
 
