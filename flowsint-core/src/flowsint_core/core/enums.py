@@ -12,6 +12,7 @@ class EventLevel(str, Enum):
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
     GRAPH_APPEND = "GRAPH_APPEND"
 
     @classmethod

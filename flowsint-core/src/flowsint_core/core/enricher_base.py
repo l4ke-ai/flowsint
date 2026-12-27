@@ -445,6 +445,7 @@ class Enricher(Run, ABC):
         results: List[Dict[str, Any]] = []
         errors: List[Exception] = []
         for item in inputs:
+            await asyncio.sleep(0)  # A scan can be stopped here
             self._set_inputs([item])
             try:
                 results.extend(self.postprocess(await self.scan([item]), [item]))

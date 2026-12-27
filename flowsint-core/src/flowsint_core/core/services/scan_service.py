@@ -2,7 +2,7 @@
 Scan service for managing scans.
 """
 
-from typing import List
+from typing import Any, List
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -24,8 +24,8 @@ class ScanService(BaseService):
         scan_repo: ScanRepository,
         sketch_repo: SketchRepository,
         investigation_repo: InvestigationRepository,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(db, **kwargs)
         self._scan_repo = scan_repo
         self._sketch_repo = sketch_repo
@@ -55,6 +55,19 @@ class ScanService(BaseService):
         if sketch:
             self._check_permission(user_id, sketch.investigation_id, ["read"])
 
+        return scan
+
+    def stop(self, scan_id: UUID, user_id: UUID) -> Scan:
+        """Ask the worker to stop a running scan. See tasks/stopping.py."""
+        scan = self._scan_repo.get_by_id(scan_id)
+        sketch = scan and self._sketch_repo.get_by_id(scan.sketch_id)
+        if not scan or not sketch:
+            raise NotFoundError("Scan not found")
+        self._check_permission(user_id, sketch.investigation_id, ["update"])
+
+        self._scan_repo.stop(scan_id)
+        self._commit()
+        self._refresh(scan)
         return scan
 
     def delete(self, scan_id: UUID, user_id: UUID) -> None:

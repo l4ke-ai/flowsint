@@ -18,6 +18,7 @@ from ..core.run import Run
 from ..core.services import create_enricher_template_service, create_vault_service
 from ..core.template_enricher import TemplateEnricher
 from ..templates.types import Template
+from .stopping import ScanStopped, run_until_stopped
 
 # Auto-discover and register all enrichers
 load_all_enrichers()
@@ -27,7 +28,10 @@ db: Session = next(get_db())
 MAX_ERROR_LENGTH = 10_000
 
 
-def save_outcome(scan: Scan, results: Any, enricher: Run) -> None:
+def save_outcome(session: Session, scan: Scan, results: Any, enricher: Run) -> None:
+    session.refresh(scan, with_for_update=True)
+    if scan.status == EventLevel.CANCELLED:
+        return  # Stopped by the user just before the end
     scan.status = enricher.outcome
     if enricher.errors:
         # A legacy Column(), see run_enricher
@@ -88,12 +92,24 @@ def run_enricher(
 
         # Deserialize objects back into Pydantic models
         # The preprocess method in Enricher will handle these already-parsed objects
-        results = asyncio.run(enricher.execute(values=serialized_objects))
+        results = asyncio.run(
+            run_until_stopped(
+                enricher.execute(values=serialized_objects), SessionLocal, scan_id
+            )
+        )
 
-        save_outcome(scan, results, enricher)
+        save_outcome(session, scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
+
+    except ScanStopped:
+        Logger.completed(
+            sketch_id or "system",
+            {"message": f"Enricher {enricher_name} was stopped."},
+            outcome=EventLevel.WARNING,
+        )
+        return {"result": None}
 
     except Exception as ex:
         session.rollback()
@@ -177,12 +193,24 @@ def run_template_enricher(
             params=params or {},
         )
 
-        results = asyncio.run(enricher.execute(values=serialized_objects))
+        results = asyncio.run(
+            run_until_stopped(
+                enricher.execute(values=serialized_objects), SessionLocal, scan_id
+            )
+        )
 
-        save_outcome(scan, results, enricher)
+        save_outcome(session, scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
+
+    except ScanStopped:
+        Logger.completed(
+            sketch_id or "system",
+            {"message": f"Enricher {template_name} was stopped."},
+            outcome=EventLevel.WARNING,
+        )
+        return {"result": None}
 
     except Exception as ex:
         session.rollback()
