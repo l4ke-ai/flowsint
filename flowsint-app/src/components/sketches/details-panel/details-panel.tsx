@@ -36,6 +36,7 @@ import { toast } from 'sonner'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/query-keys'
 import IconPicker from '@/components/shared/icon-picker'
+import { isLongText, LongText } from './long-text'
 import NextStepsPanel from './next-steps'
 import Relationships from './relationships'
 import NeighborsGraph from './neighbors'
@@ -233,14 +234,21 @@ const isWebAddress = (value: string) => /^https?:\/\//.test(value) && URL.canPar
 function PropertyRow({
   label,
   copyValue,
+  stacked = false,
   children
 }: {
   label: string
   copyValue?: string
+  stacked?: boolean
   children: React.ReactNode
 }) {
   return (
-    <div className="grid grid-cols-[40%_1fr] items-center gap-2 px-6 py-1.5 group hover:bg-muted/50 transition-colors">
+    <div
+      className={cn(
+        'grid items-center gap-2 px-6 py-1.5 group hover:bg-muted/50 transition-colors',
+        !stacked && 'grid-cols-[40%_1fr]'
+      )}
+    >
       <span className="text-sm text-muted-foreground truncate">{t(label.replace(/_/g, ' '))}</span>
       <div className="min-w-0 text-sm flex items-center gap-1.5">
         <div className="min-w-0 flex-1">{children}</div>
@@ -595,7 +603,12 @@ const DetailsPanel = memo(() => {
           <CollapsibleSection label={t('Properties')} defaultOpen noBorderTop>
             {propertiesFields.length > 0 ? (
               propertiesFields.map(([key, value]) => (
-                <PropertyRow key={key} label={key} copyValue={copyField(value)}>
+                <PropertyRow
+                  key={key}
+                  label={key}
+                  copyValue={copyField(value)}
+                  stacked={isLongText(value) && !isWebAddress(value)}
+                >
                   {typeof value === 'boolean' ? (
                     canEdit ? (
                       <Switch
@@ -622,6 +635,11 @@ const DetailsPanel = memo(() => {
                       <Link2 className="size-3 shrink-0" />
                       <span className="truncate">{new URL(value).hostname}</span>
                     </a>
+                  ) : isLongText(value) ? (
+                    <LongText
+                      value={value}
+                      onBlur={canEdit ? (val) => handlePropertyBlur(key, val) : undefined}
+                    />
                   ) : value && typeof value === 'object' && value.constructor === Object ? (
                     <PopoverProperty label={key} property={value as object} />
                   ) : getNodePropertyType(key) === 'list' ? (
