@@ -367,7 +367,7 @@ class SketchService(BaseService):
             enable_batching=False,
             type_resolver=resolver,
         )
-        graph_data = graph_service.get_sketch_graph()
+        graph_data = graph_service.get_sketch_graph(complete=True)
 
         if format == "json":
             return {
