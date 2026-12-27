@@ -117,7 +117,7 @@ async def start_himera_import(
     force: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> HimeraImportRead:
     """Upload a Himera Search PDF and start the OpenRouter analysis."""
     sid = _parse_uuid(sketch_id, "Sketch")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -146,7 +146,7 @@ def get_active_himera_import(
     sketch_id: str,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Optional[HimeraImportRead]:
     """Analysis to resume when the import panel is reopened (or null)."""
     service = create_himera_import_service(db)
     try:
@@ -163,13 +163,16 @@ async def get_openrouter_balance(
     sketch_id: str,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     """OpenRouter credits left for the key used by this user's Himera imports."""
     from flowsint_core.himera.openrouter import OpenRouterError
 
     service = create_himera_import_service(db)
     try:
-        return await service.balance(_parse_uuid(sketch_id, "Sketch"), current_user.id)
+        balance: Dict[str, Any] = await service.balance(
+            _parse_uuid(sketch_id, "Sketch"), current_user.id
+        )
+        return balance
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except PermissionDeniedError:
@@ -186,7 +189,7 @@ def get_himera_import(
     import_id: str,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> HimeraImportRead:
     """Status and, once completed, the extraction result for the preview."""
     service = create_himera_import_service(db)
     try:
@@ -209,7 +212,7 @@ def execute_himera_import(
     payload: HimeraExecuteInput,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     """Write the entities/relationships confirmed in the preview into the graph."""
     sid = _parse_uuid(sketch_id, "Sketch")
     service = create_himera_import_service(db)
@@ -233,5 +236,7 @@ def execute_himera_import(
         raise HTTPException(status_code=403, detail="Forbidden")
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    status = "completed_with_errors" if summary["errors"] else "completed"
+    status = "completed"
+    if summary["errors"]:
+        status = "completed_with_errors" if summary["nodes_written"] else "failed"
     return {"status": status, **summary}

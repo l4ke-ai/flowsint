@@ -36,13 +36,11 @@ def mock_db_session():
 
 @pytest.fixture
 def mock_get_db(mock_db_session):
-    """Mock the get_db generator."""
+    """Mock the factory of database sessions."""
 
-    def mock_generator():
-        yield mock_db_session
-
-    with patch("flowsint_core.core.logger.get_db", mock_generator):
-        yield mock_generator
+    factory = Mock(return_value=mock_db_session)
+    with patch("flowsint_core.core.logger.SessionLocal", factory):
+        yield factory
 
 
 @pytest.fixture

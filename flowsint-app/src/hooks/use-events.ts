@@ -4,6 +4,7 @@ import { logService } from '@/api/log-service'
 import { queryKeys } from '@/api/query-keys'
 import { useAuthStore } from '@/stores/auth-store'
 import { connectSSE } from '@/api/sse'
+import { joinLogs } from '@/lib/join-logs'
 import type { Event } from '@/types/event'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
@@ -51,7 +52,7 @@ export function useEvents(sketch_id: string | undefined) {
     return dispose
   }, [sketch_id, token])
 
-  const logs = useMemo(() => [...previousLogs, ...liveLogs].slice(-100), [previousLogs, liveLogs])
+  const logs = useMemo(() => joinLogs(previousLogs, liveLogs), [previousLogs, liveLogs])
 
   return {
     logs,
