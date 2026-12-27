@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from ..celery import celery
+from ..files import remove_sketch_files
 from ..graph import create_graph_service
 from ..models import Analysis, Investigation, Sketch
 from .exceptions import DatabaseError
@@ -50,6 +51,7 @@ def _remove_sketch(db: Session, sketch_id: UUID) -> None:
         create_graph_service(
             sketch_id=str(sketch_id), enable_batching=False
         ).delete_all_sketch_nodes()
+        remove_sketch_files(sketch_id)
         db.delete(sketch)
     db.commit()
 

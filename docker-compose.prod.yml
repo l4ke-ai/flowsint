@@ -85,6 +85,7 @@ services:
       - "127.0.0.1:5001:5001"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - files_prod:/data/files
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-flowsint}:${POSTGRES_PASSWORD:-flowsint}@postgres:5432/${POSTGRES_DB:-flowsint}
       - SSRF_ALLOWED_PRIVATE_HOSTS=${SSRF_ALLOWED_PRIVATE_HOSTS:-}
@@ -134,6 +135,7 @@ services:
       ]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - files_prod:/data/files
     group_add:
       # Enrichers that run tools in Docker need the group of the socket. The
       # default is the container's own group, which changes nothing.
@@ -204,6 +206,7 @@ networks:
     driver: bridge
 
 volumes:
+  files_prod:
   pg_data_prod:
   neo4j_data_prod:
   neo4j_logs_prod:

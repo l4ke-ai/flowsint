@@ -218,7 +218,9 @@ class FileToMetadata(Enricher):
         return [await self._read(file) for file in data]
 
     async def _read(self, file: File) -> File:
-        path = resolve_input_file(file, input_dir(), SUFFIXES, MAX_FILE_BYTES, "file")
+        path = resolve_input_file(
+            file, input_dir(), self.sketch_id, SUFFIXES, MAX_FILE_BYTES, "file"
+        )
         sha256 = await asyncio.to_thread(_sha256, path)
         if file.hash_sha256 and file.hash_sha256.lower() != sha256:
             raise InputFileError(
