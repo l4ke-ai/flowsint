@@ -15,6 +15,7 @@ import { Badge } from '../ui/badge'
 import { type EnricherItemProps } from '@/types/enricher'
 import { useIcon } from '@/hooks/use-icon'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 // Custom equality function for EnricherItem
 function areEqual(prevProps: EnricherItemProps, nextProps: EnricherItemProps) {
@@ -79,7 +80,7 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
                 <div className="flex items-center gap-2 truncate text-ellipsis">
                   {Icon && <Icon size={24} />}
                   <h3 className="text-sm font-medium truncate text-ellipsis">
-                    {enricher.class_name}
+                    {enricherTitle(enricher.name, enricher.class_name)}
                   </h3>
                 </div>
                 <p className="text-xs font-normal truncate text-ellipsis opacity-60">
@@ -128,7 +129,7 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <div className="w-1 h-6 rounded-full" style={{ backgroundColor: borderInputColor }} />
-              {enricher.class_name}
+              {enricherTitle(enricher.name, enricher.class_name)}
             </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">

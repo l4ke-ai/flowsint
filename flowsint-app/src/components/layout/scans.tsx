@@ -4,6 +4,7 @@ import { queryKeys } from '@/api/query-keys'
 import { scanService } from '@/api/scan-service'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { enricherTitle } from '@/lib/enricher-names'
 import i18n, { t } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { EventLevel } from '@/types'
@@ -49,7 +50,9 @@ export function ScanList({ scans }: { scans: Scan[] }) {
           <li key={scan.id} className="p-3 text-xs space-y-1">
             <div className="flex items-center gap-2">
               <Icon aria-hidden className={cn('h-3.5 w-3.5 shrink-0', color)} />
-              <span className="font-medium truncate">{scan.name ?? t('Unnamed scan')}</span>
+              <span className="font-medium truncate" title={scan.name ?? undefined}>
+                {scan.name ? enricherTitle(scan.name) : t('Unnamed scan')}
+              </span>
               <span className="ml-auto shrink-0">{label}</span>
             </div>
             {scan.started_at && (
