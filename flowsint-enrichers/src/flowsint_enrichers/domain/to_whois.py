@@ -7,7 +7,7 @@ from whois.exceptions import WhoisDomainNotFoundError
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_enrichers.registry import flowsint_enricher
-from flowsint_enrichers.whois_privacy import is_hidden
+from flowsint_enrichers.whois_privacy import is_hidden, shown
 from flowsint_types.domain import Domain
 from flowsint_types.email import Email
 from flowsint_types.organization import Organization
@@ -114,8 +114,8 @@ class WhoisEnricher(Enricher):
                             str(whois_info.registrar) if whois_info.registrar else None
                         ),
                         organization=organization,
-                        city=str(whois_info.city) if whois_info.city else None,
-                        country=str(whois_info.country) if whois_info.country else None,
+                        city=shown(whois_info.city),
+                        country=shown(whois_info.country),
                         email=registrant_email(whois_info),
                         creation_date=creation_date_str,
                         expiration_date=expiration_date_str,
