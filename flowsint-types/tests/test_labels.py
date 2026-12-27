@@ -198,3 +198,9 @@ def test_location_label():
         address="123 Main St", city="Paris", country="France", zip="75001"
     )
     assert location.nodeLabel == "123 Main St, Paris, France"
+
+
+def test_location_known_only_by_coordinates():
+    location = Location(address="55.755800, 37.617300", latitude=55.7558)
+    assert location.nodeLabel == "55.755800, 37.617300"
+    assert location.compute_key() == "55.755800, 37.617300||"
