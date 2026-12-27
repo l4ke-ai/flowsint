@@ -385,9 +385,8 @@ rights on the investigation, the preview needs *read*):
 `file_to_himera_report` does the same without the preview, so that a report can be a
 step of a flow, for example report → court cases of its subject.
 
-1. Put the PDF in the directory of input files, the one of
-   [the passport enricher](ru-passport-enricher.md#running-the-service): `RUDOCS_INPUT_DIR`.
-2. Add a *File* node with the name of the PDF and launch the enricher on it.
+1. Add a *File* node and [upload the PDF](file-metadata-enricher.md#uploaded-files) in its form.
+2. Launch the enricher on it.
 
 It writes what the preview has selected by default: validated entities and confirmed
 relationships. How many doubtful findings are left out is in the log; to choose among them open
