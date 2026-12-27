@@ -230,6 +230,24 @@ class HimeraImportService(BaseService):
         row.progress = dict(progress)
         self._commit()
 
+    async def import_pdf(
+        self,
+        sketch_id: UUID,
+        user_id: UUID,
+        filename: str,
+        pdf_bytes: bytes,
+        graph_service: GraphService,
+    ) -> tuple[HimeraImport, dict]:
+        """Analyse a PDF and write what is confirmed, without a preview."""
+        row, needs_processing = self.start(sketch_id, user_id, filename, pdf_bytes)
+        if needs_processing:
+            row = await self.process(row.id, pdf_bytes)
+        if row.status == "processing":
+            raise ValidationError("This PDF is being analysed already")
+        if row.status != "completed":
+            raise ValidationError(f"The analysis failed: {row.error}")
+        return row, self.execute(sketch_id, row.id, user_id, graph_service)
+
     # --------------------------------------------------------- execute
 
     def execute(

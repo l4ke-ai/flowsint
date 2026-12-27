@@ -154,7 +154,7 @@ The import uses the same key as the Flowsint chat:
 2. **Environment (fallback)** — `OPENROUTER_API_KEY` in `.env`; it is passed to the
    `api` container by `docker-compose.{dev,prod}.yml`.
 
-### Settings (environment of the `api` container)
+### Settings (environment of the `api` and `celery` containers)
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -379,6 +379,20 @@ rights on the investigation, the preview needs *read*):
 | `POST` | `/api/sketches/{sketch_id}/import/himera` (multipart `file`, optional `force`) |
 | `GET` | `/api/sketches/{sketch_id}/import/himera/{import_id}` |
 | `POST` | `/api/sketches/{sketch_id}/import/himera/{import_id}/execute` (`entity_ids`, `relationship_ids`, `include_source_records`) |
+
+### As an enricher
+
+`file_to_himera_report` does the same without the preview, so that a report can be a
+step of a flow, for example report → court cases of its subject.
+
+1. Put the PDF in the directory of input files, the one of
+   [the passport enricher](ru-passport-enricher.md#running-the-service): `RUDOCS_INPUT_DIR`.
+2. Add a *File* node with the name of the PDF and launch the enricher on it.
+
+It writes what the preview has selected by default: validated entities and confirmed
+relationships. How many doubtful findings are left out is in the log; to choose among them open
+the same PDF in the import panel, the analysis is not paid for again. The user needs *update*
+rights. The next step of a flow gets the subject of the report, not the namesakes.
 
 ## 11. Cost and limits
 

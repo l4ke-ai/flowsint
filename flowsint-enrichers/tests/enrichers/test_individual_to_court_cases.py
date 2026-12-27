@@ -280,3 +280,18 @@ def test_parsers():
         "sub_article": 0,
     }
     assert parse_article("") is None
+
+
+@pytest.mark.asyncio
+async def test_token_of_the_installation_is_used_without_one_in_the_vault(
+    sudrf, make_enricher, monkeypatch
+):
+    sudrf(row()).token = TOKEN["MCP_SUDRF_TOKEN"]
+    monkeypatch.setenv("MCP_SUDRF_TOKEN", TOKEN["MCP_SUDRF_TOKEN"])
+    enricher = make_enricher(IndividualToCourtCases, {}, {"regions": "77"})
+    assert len(await run_pipeline(enricher, person())) == 1
+
+    monkeypatch.setenv("MCP_SUDRF_TOKEN", "")
+    enricher = make_enricher(IndividualToCourtCases, {}, {"regions": "77"})
+    with pytest.raises(McpAuthError):
+        await run_pipeline(enricher, person())
