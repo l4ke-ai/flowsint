@@ -85,7 +85,8 @@ export type GraphEdge = {
 // with GraphNode/GraphEdge to match the concrete generic instantiation used
 // where <ForceGraph2D> is actually rendered.
 export type GraphViewerRef =
-  ForceGraphMethods<NodeObject<GraphNode>, LinkObject<GraphNode, GraphEdge>> | undefined
+  | ForceGraphMethods<NodeObject<GraphNode>, LinkObject<GraphNode, GraphEdge>>
+  | undefined
 
 export type PathNode = {
   id: string
