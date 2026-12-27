@@ -1,5 +1,6 @@
 """A flow step skipped for lack of inputs must be reported in the sketch console."""
 
+import asyncio
 from typing import Any, List
 from unittest.mock import MagicMock
 
@@ -60,7 +61,7 @@ def test_step_after_empty_result_is_skipped_with_console_warning(logger):
     orchestrator = FlowOrchestrator("sketch", "scan", [branch])
     orchestrator.enrichers = {"domain_to_ip-2": resolve, "ip_to_infos-3": geolocate}
 
-    orchestrator.scan(values=["gmail.com"])
+    asyncio.run(orchestrator.execute(values=["gmail.com"]))
 
     assert geolocate.calls == []
     warnings = [call.args[1]["message"] for call in logger.warn.call_args_list]

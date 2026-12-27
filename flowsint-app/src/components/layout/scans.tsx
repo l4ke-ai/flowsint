@@ -1,11 +1,21 @@
-import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, XCircle, Zap } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleStop,
+  HelpCircle,
+  Loader2,
+  XCircle,
+  Zap
+} from 'lucide-react'
+import { toast } from 'sonner'
 import { queryKeys } from '@/api/query-keys'
 import { scanService } from '@/api/scan-service'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { enricherTitle } from '@/lib/enricher-names'
 import i18n, { t } from '@/i18n'
+import { usePermissions } from '@/hooks/use-can'
 import { cn } from '@/lib/utils'
 import { EventLevel } from '@/types'
 import type { Scan } from '@/types/scan'
@@ -17,6 +27,8 @@ function outcome(scan: Scan) {
       return { label: t('Running'), Icon: Loader2, color: 'text-primary animate-spin' }
     case EventLevel.FAILED:
       return { label: t('Failed'), Icon: XCircle, color: 'text-destructive' }
+    case EventLevel.CANCELLED:
+      return { label: t('Stopped'), Icon: CircleStop, color: 'text-muted-foreground' }
     case EventLevel.WARNING:
       return { label: t('Partial result'), Icon: AlertTriangle, color: 'text-amber-500' }
     default:
@@ -38,7 +50,13 @@ function details(scan: Scan) {
 const isRunning = (scan: Scan) =>
   scan.status === EventLevel.PENDING || scan.status === EventLevel.RUNNING
 
-export function ScanList({ scans }: { scans: Scan[] }) {
+interface ScanListProps {
+  scans: Scan[]
+  /** Without it there is no button to stop a scan */
+  onStop?: (scanId: string) => void
+}
+
+export function ScanList({ scans, onStop }: ScanListProps) {
   if (!scans.length)
     return <p className="p-3 text-sm text-muted-foreground">{t('No scans yet.')}</p>
   return (
@@ -54,6 +72,17 @@ export function ScanList({ scans }: { scans: Scan[] }) {
                 {scan.name ? enricherTitle(scan.name) : t('Unnamed scan')}
               </span>
               <span className="ml-auto shrink-0">{label}</span>
+              {onStop && isRunning(scan) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-6 shrink-0 text-xs"
+                  title={t('What it has already found stays in the graph')}
+                  onClick={() => onStop(scan.id)}
+                >
+                  {t('Stop')}
+                </Button>
+              )}
             </div>
             {scan.started_at && (
               <time dateTime={scan.started_at} className="block text-muted-foreground">
@@ -78,6 +107,14 @@ export function ScansButton({ sketchId }: { sketchId: string }) {
     queryFn: () => scanService.getSketchScans(sketchId),
     refetchInterval: 2500
   })
+  const { canEdit } = usePermissions()
+  const queryClient = useQueryClient()
+  const { mutate: stop } = useMutation({
+    mutationFn: scanService.stop,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.scans.bySketch(sketchId) }),
+    onError: () => toast.error(t('Could not stop the scan.'))
+  })
   // The scans come latest first
   const shown = scans?.find(isRunning) ?? scans?.[0]
   const { label, Icon, color } = shown ? outcome(shown) : { label: '', Icon: Zap, color: '' }
@@ -96,7 +133,7 @@ export function ScansButton({ sketchId }: { sketchId: string }) {
         {isError && !scans ? (
           <p className="p-3 text-sm text-destructive">{t('Could not load the scans.')}</p>
         ) : (
-          <ScanList scans={scans ?? []} />
+          <ScanList scans={scans ?? []} onStop={canEdit ? stop : undefined} />
         )}
       </PopoverContent>
     </Popover>

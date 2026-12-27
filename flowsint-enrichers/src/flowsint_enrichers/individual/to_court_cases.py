@@ -5,6 +5,7 @@ birth dates, so a match of the name does not prove that it is the same person.
 See docs/court-cases-enricher.md.
 """
 
+import asyncio
 import os
 import re
 from typing import Any, Dict, List, Optional
@@ -277,14 +278,25 @@ class IndividualToCourtCases(Enricher):
                 if e.task_id is None:
                     raise
                 task_id, stopped = e.task_id, "the search took too long"
-            uri = f"sudrf://search/{task_id}"
-            cases: Cases = await mcp.read(f"{uri}/results", Cases, timeout=READ_TIMEOUT)
-            documents = [self._save(person, name, case) for case in cases.rows]
+            except asyncio.CancelledError:
+                # The user did not wait for the end
+                if mcp.task_id:
+                    await self._save_found(mcp, person, name, mcp.task_id)
+                raise
+            documents = await self._save_found(mcp, person, name, task_id)
             checks: CourtChecks = await mcp.read(
-                f"{uri}/courts", CourtChecks, timeout=READ_TIMEOUT
+                f"sudrf://search/{task_id}/courts", CourtChecks, timeout=READ_TIMEOUT
             )
         self._report(checks.root, stopped)
         return documents
+
+    async def _save_found(
+        self, mcp: McpConnection, person: Individual, name: str, task_id: str
+    ) -> List[Document]:
+        cases: Cases = await mcp.read(
+            f"sudrf://search/{task_id}/results", Cases, timeout=READ_TIMEOUT
+        )
+        return [self._save(person, name, case) for case in cases.rows]
 
     def _show_progress(self, message: str) -> None:
         Logger.info(self.sketch_id, {"message": f"[sudrf] {message}"})

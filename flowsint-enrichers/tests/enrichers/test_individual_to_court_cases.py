@@ -1,5 +1,6 @@
 """All people, courts and cases here are invented."""
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -226,6 +227,29 @@ async def test_a_timeout_keeps_what_was_found(
     assert enricher.outcome == EventLevel.WARNING
     assert any("took too long" in message for message in failures(log_records))
     assert graph.edges
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("task_id, found", [("t1", 1), (None, 0)])
+async def test_a_stopped_search_keeps_what_was_found(
+    sudrf, graph, make, monkeypatch, task_id, found
+):
+    sudrf(row())
+    waits = asyncio.Event()
+
+    async def call(self, *args, **kwargs):
+        self._tasks.task_id = task_id
+        waits.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(McpConnection, "call", call)
+    run = asyncio.create_task(make().execute([person()]))
+    await waits.wait()
+    run.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await run
+    assert len([edge for edge in graph.edges if edge[1] == "HEARD_IN"]) == found
 
 
 def test_the_search_ends_before_celery_kills_the_run():
