@@ -20,6 +20,8 @@ dependencies = [
     "reconcrawl",
     "reconspread",
     "dnspython>=2.4,<3.0",
+    # Sites change often, an old version stops working
+    "yt-dlp>=2026.12.12",
 ]
 
 [dependency-groups]
