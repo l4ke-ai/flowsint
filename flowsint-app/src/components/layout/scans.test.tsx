@@ -20,6 +20,7 @@ describe('ScanList', () => {
     ['PENDING', 'Выполняется'],
     ['COMPLETED', 'Выполнено'],
     ['WARNING', 'Частичный результат'],
+    ['CANCELLED', 'Остановлено'],
     ['FAILED', 'Сбой']
   ])('names the status %s in words', (status, label) => {
     expect(text(scan({ status }))).toContain(`>${label}<`)
@@ -43,6 +44,15 @@ describe('ScanList', () => {
 
   it('keeps the failure of an older version', () => {
     expect(text(scan({ name: null, status: 'FAILED' }))).toContain('Сбой')
+  })
+
+  it('offers to stop only a running scan, and only to who may edit', () => {
+    const html = (status: string, onStop?: () => void) =>
+      renderToStaticMarkup(<ScanList scans={[scan({ status })]} onStop={onStop} />)
+    const stop = () => undefined
+    expect(html('PENDING', stop)).toContain('Остановить')
+    expect(html('COMPLETED', stop)).not.toContain('Остановить')
+    expect(html('PENDING')).not.toContain('Остановить')
   })
 
   it('tells that there are no scans', () => {

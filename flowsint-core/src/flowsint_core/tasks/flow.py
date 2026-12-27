@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -14,6 +15,7 @@ from ..core.postgre_db import SessionLocal, get_db
 from ..core.services import create_vault_service
 from ..core.types import FlowBranch
 from .enricher import save_outcome
+from .stopping import ScanStopped, run_until_stopped
 
 db: Session = next(get_db())
 
@@ -64,14 +66,25 @@ def run_flow(
             vault=vault,
         )
 
-        # Use the synchronous scan method which internally handles the async operations
         # Pass serialized objects instead of strings - the preprocess will handle them
-        results = enricher.scan(values=serialized_objects)
+        results = asyncio.run(
+            run_until_stopped(
+                enricher.execute(values=serialized_objects), SessionLocal, scan_id
+            )
+        )
 
-        save_outcome(scan, results, enricher)
+        save_outcome(session, scan, results, enricher)
         session.commit()
 
         return {"result": scan.details}
+
+    except ScanStopped:
+        Logger.completed(
+            sketch_id or "system",
+            {"message": f"Flow {flow_name} was stopped."},
+            outcome=EventLevel.WARNING,
+        )
+        return {"result": None}
 
     except Exception as ex:
         session.rollback()

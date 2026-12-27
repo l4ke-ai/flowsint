@@ -1,10 +1,12 @@
 """Repository for Scan model."""
 
+from datetime import datetime, timezone
 from typing import List
 from uuid import UUID
 
 from sqlalchemy.orm import defer
 
+from ..enums import EventLevel
 from ..models import Scan, Sketch
 from .base import BaseRepository
 
@@ -14,6 +16,15 @@ HISTORY_LENGTH = 1000
 
 class ScanRepository(BaseRepository[Scan]):
     model = Scan
+
+    def stop(self, scan_id: UUID) -> None:
+        """Mark a running scan as stopped; one that has ended keeps its outcome."""
+        self._db.query(Scan).filter(
+            Scan.id == scan_id,
+            Scan.status.in_([EventLevel.PENDING, EventLevel.RUNNING]),
+        ).update(
+            {"status": EventLevel.CANCELLED, "completed_at": datetime.now(timezone.utc)}
+        )
 
     def get_history(self, user_id: UUID) -> List[Scan]:
         """The latest scans the user can see, in the order of launches."""

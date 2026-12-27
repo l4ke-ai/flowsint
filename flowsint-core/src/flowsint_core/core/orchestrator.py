@@ -89,18 +89,6 @@ class FlowOrchestrator(Run):
             if output_key in outputs:
                 results_mapping[output_ref] = outputs[output_key]  # type: ignore[index,call-overload]
 
-    def scan(self, values: List[Any]) -> Dict[str, Any]:
-        """
-        Synchronous implementation of scan that runs the async version in an event loop
-        """
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            results = loop.run_until_complete(self._async_scan(values))
-            return results
-        finally:
-            loop.close()
-
     def count_results(self, results: Any) -> int:
         """What all steps have found. The branches may share a step, it counts once."""
         found = {
@@ -111,10 +99,8 @@ class FlowOrchestrator(Run):
         }
         return sum(found.values())
 
-    async def _async_scan(self, values: List[Any]) -> Dict[str, Any]:
-        """
-        The actual async implementation of the scan logic
-        """
+    async def execute(self, values: List[Any]) -> Dict[str, Any]:
+        """Run the steps of every branch."""
         self.errors = []
         self.found = False
 
@@ -189,6 +175,7 @@ class FlowOrchestrator(Run):
                         outputs = enricher_results_cache[cache_key]
                     else:
                         # Execute the enricher
+                        await asyncio.sleep(0)  # A scan can be stopped here
                         outputs = await enricher.execute(enricher_inputs)
                         if not isinstance(outputs, (dict, list)):
                             raise ValueError(
