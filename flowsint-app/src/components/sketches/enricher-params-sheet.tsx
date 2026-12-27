@@ -105,7 +105,7 @@ function EnricherParamsForm({
   })
 
   const renderField = (param: EnricherParamSchemaItem) => {
-    const required = param.required ? `${param.name} is required` : false
+    const required = param.required ? t('{{name}} is required', { name: param.name }) : false
 
     if (isVaultSecret(param)) {
       return (
@@ -132,7 +132,7 @@ function EnricherParamsForm({
           render={({ field: { onChange, value, ref } }) => (
             <Select onValueChange={onChange} value={value || ''}>
               <SelectTrigger ref={ref} id={param.name} className="w-full">
-                <SelectValue placeholder={`Select ${param.name}`} />
+                <SelectValue placeholder={t('Select {{name}}', { name: param.name })} />
               </SelectTrigger>
               <SelectContent>
                 {param.options?.map((option) => (

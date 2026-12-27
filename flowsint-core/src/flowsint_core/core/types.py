@@ -6,7 +6,7 @@ Graph-related types are in flowsint_core.core.graph.types.
 """
 
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -20,7 +20,8 @@ class Event(BaseModel):
     type: EventLevel = Field(..., description="Type of event")
     payload: Dict[str, Any] = Field(..., description="Payload of the event")
     created_at: datetime = Field(
-        default_factory=datetime.now, description="Timestamp when the event was created"
+        default_factory=lambda: datetime.now(timezone.utc),
+        description="Timestamp when the event was created",
     )
 
 

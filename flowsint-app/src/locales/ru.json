@@ -2715,5 +2715,8 @@
   "Needs a key: {{keys}}": "Нужен ключ: {{keys}}",
   "Found something in {{found}} of {{runs}} launches": "Нашёл что-то в {{found}} из {{runs}} запусков",
   "Failed on this node before": "На этом узле уже завершался с ошибкой",
-  "Launch {{name}}": "Запустить {{name}}"
+  "Launch {{name}}": "Запустить {{name}}",
+  "{{name}} is required": "Нужно заполнить {{name}}",
+  "Select {{name}}": "Выберите {{name}}",
+  "(Open)": "(открыта)"
 }

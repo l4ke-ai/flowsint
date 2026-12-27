@@ -26,7 +26,7 @@ export const StatusBar = memo(() => {
             >
               <Terminal strokeWidth={1.4} className="h-3 w-3" />
               <span>
-                {t('Console')} {isOpenConsole ? '(Open)' : ''}{' '}
+                {t('Console')} {isOpenConsole ? t('(Open)') : ''}{' '}
                 <span className="text-[.7rem] opacity-60">
                   ({isMac ? '⌘' : 'ctrl'}
                   {t('D)')}
