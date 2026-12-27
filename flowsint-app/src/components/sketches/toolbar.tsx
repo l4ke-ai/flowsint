@@ -36,7 +36,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { sketchService } from '@/api/sketch-service'
 import { useParams } from '@tanstack/react-router'
-import { exportToPNG } from './graph/utils/export-to-png'
+import { graphPicture } from './graph/utils/graph-picture'
+import { download } from '@/lib/download'
+import { reportPdf, sketchReport } from '@/lib/sketch-report'
 import { PathFinder } from './graph/actions/path-finder'
 
 import { t } from '@/i18n'
@@ -205,18 +207,29 @@ export const Toolbar = memo(function Toolbar({ isLoading }: { isLoading: boolean
   )
 
   const handleExport = useCallback(
-    async (format: 'json' | 'png') => {
+    async (format: 'json' | 'png' | 'pdf') => {
       if (!sketchId) return
       try {
         if (format === 'png') {
-          await exportToPNG('null', 'null')
+          const picture = graphPicture()
+          if (!picture) throw new Error(t('Open the graph view first'))
+          const blob = await new Promise<Blob | null>((resolve) => picture.toBlob(resolve))
+          if (!blob) throw new Error(t('Failed to create the picture'))
+          download(blob, `sketch-${sketchId}.png`)
         } else {
-          await sketchService.exportSketch(sketchId, format)
+          const sketch = await sketchService.exportSketch(sketchId)
+          const blob =
+            format === 'pdf'
+              ? await reportPdf(
+                  sketchReport(sketch, new Date(), graphPicture()?.toDataURL('image/png'))
+                )
+              : new Blob([JSON.stringify(sketch, null, 2)], { type: 'application/json' })
+          download(blob, `sketch-${sketchId}.${format}`)
         }
         toast.success(t('Sketch exported as {{format}}', { format: format.toUpperCase() }))
       } catch (error) {
         toast.error(
-          `Failed to export sketch: ${error instanceof Error ? error.message : 'Unknown error'}`
+          `${t('Failed to export sketch')}: ${error instanceof Error ? error.message : 'Unknown error'}`
         )
       }
     },
@@ -400,6 +413,9 @@ export const Toolbar = memo(function Toolbar({ isLoading }: { isLoading: boolean
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleExport('png')}>
               {t('Export as PNG')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleExport('pdf')}>
+              {t('Export as PDF')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
