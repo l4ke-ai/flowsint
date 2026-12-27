@@ -243,7 +243,10 @@ def upload_file(
         raise HTTPException(status_code=403, detail="Forbidden")
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return stored.model_dump(exclude_none=True, exclude={"nodeLabel", "nodeKey"})
+    properties: Dict[str, Any] = stored.model_dump(
+        exclude_none=True, exclude={"nodeLabel", "nodeKey"}
+    )
+    return properties
 
 
 @router.post("/{sketch_id}/relations/add", response_model=None)
