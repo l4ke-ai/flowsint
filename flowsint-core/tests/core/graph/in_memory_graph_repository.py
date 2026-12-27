@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
+from flowsint_core.core.graph.repository import LAYOUT
+
 
 class InMemoryGraphRepository:
     """
@@ -44,8 +46,14 @@ class InMemoryGraphRepository:
                 and data.get("nodeType") == node_type
                 and data.get("sketch_id") == sketch_id
             ):
-                # Update existing node
-                self._nodes[element_id].update(node_obj)
+                # Update existing node, a deleted one is written anew
+                self._nodes[element_id].update(
+                    {
+                        name: value
+                        for name, value in node_obj.items()
+                        if data.get("deleted_at") or name not in LAYOUT
+                    }
+                )
                 self._nodes[element_id]["deleted_at"] = None
                 return element_id
 

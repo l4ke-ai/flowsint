@@ -1,5 +1,7 @@
 """How relationships follow a merge, which only a real Neo4j can check."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from flowsint_core.core.graph.repository import Neo4jGraphRepository
@@ -131,6 +133,45 @@ def test_failure_in_the_middle_changes_nothing(graph, ids, monkeypatch):  # noqa
 
     with pytest.raises(Exception, match="Invalid input"):
         graph.merge_nodes([ids["keep"], ids["gone"]], ids["keep"])
+
+    assert edges(graph, ids) == [("gone", "USES", "out")]
+
+
+def test_target_deleted_meanwhile_keeps_the_others(graph, ids):  # noqa: F811
+    link(graph, ids["gone"], ids["out"], "USES")
+    # After the service has read the nodes, before it writes
+    graph.delete_nodes([ids["keep"]])
+
+    merged = graph.repository.merge_nodes(
+        [ids["gone"]], ids["keep"], {}, graph.sketch_id
+    )
+
+    assert merged is None
+    assert edges(graph, ids) == [("gone", "USES", "out")]
+
+
+def test_target_deleted_by_a_transaction_not_yet_finished(graph, ids):  # noqa: F811
+    link(graph, ids["gone"], ids["out"], "USES")
+    with (
+        ThreadPoolExecutor() as pool,
+        graph.repository._connection.get_driver().session() as session,
+        session.begin_transaction() as deletion,
+    ):
+        deletion.run(
+            "MATCH (n) WHERE elementId(n) = $id SET n.deleted_at = 'x'",
+            {"id": ids["keep"]},
+        ).consume()
+        merged = pool.submit(
+            graph.repository.merge_nodes,
+            [ids["gone"]],
+            ids["keep"],
+            {"x": 1},
+            graph.sketch_id,
+        )
+        with pytest.raises(TimeoutError):
+            merged.result(timeout=1)  # waits for the deletion
+        deletion.commit()
+        assert merged.result(timeout=10) is None
 
     assert edges(graph, ids) == [("gone", "USES", "out")]
 
