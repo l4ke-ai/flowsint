@@ -97,10 +97,12 @@ async def test_a_company_with_its_numbers(egrul, graph, make_enricher):
     assert {type(node).__name__ for node in graph.nodes} == {
         "Organization",
         "Identifier",
+        "Individual",
     }
     assert set(graph.edges) == {
         (org.nodeLabel, "ORGANIZATION_HAS_IDENTIFIER", f"INN {INN}"),
         (org.nodeLabel, "ORGANIZATION_HAS_IDENTIFIER", f"OGRN {OGRN}"),
+        (org.nodeLabel, "HAS_LEADER", "ВЫДУМАННЫЙ ДИРЕКТОР"),
     }
 
 
@@ -126,9 +128,12 @@ async def test_a_second_run_gives_the_same_nodes(egrul, graph, make_enricher):
     for _ in range(2):
         source = Identifier(value=INN, scheme="inn")
         await run_pipeline(make_enricher(IdentifierToEgrul), source)
-    keys = [(type(node).__name__, node.compute_key()) for node in graph.nodes]
-    assert len(keys) == 6
-    assert len(set(keys)) == 3
+    keys = [
+        (type(node).__name__, node.nodeKey or node.compute_key())
+        for node in graph.nodes
+    ]
+    assert len(keys) == 8
+    assert len(set(keys)) == 4
 
 
 @pytest.mark.asyncio
@@ -221,3 +226,84 @@ async def test_no_server(monkeypatch, make_enricher):
     monkeypatch.setenv("MCP_SERVERS", "egrul=http://127.0.0.1:9/mcp")
     with pytest.raises(McpUnavailableError):
         await run_pipeline(make_enricher(IdentifierToEgrul), source)
+
+
+FOUNDER_INN, PARENT_INN = "770000000099", "7700000088"
+WITH_PEOPLE: dict[str, Any] = {
+    **COMPANY,
+    "director": {
+        "fio": "ВЫДУМАННЫЙ ПЕТР",
+        "position": "Директор",
+        "inn": FOUNDER_INN,
+    },
+    "founders": [
+        {
+            "type": "person",
+            "name": "ВЫДУМАННЫЙ ПЕТР",
+            "inn": FOUNDER_INN,
+            "share_percent": 33.5,
+        },
+        {"type": "person", "name": "НИКТО АННА", "inn": None, "share_percent": 0},
+        {
+            "type": "legal",
+            "name": "АО ПРИДУМКА",
+            "inn": PARENT_INN,
+            "share_percent": 50,
+        },
+        {
+            "type": "legal",
+            "name": "FICTION LTD",
+            "inn": None,
+            "share_percent": 16.5,
+        },
+    ],
+}
+
+
+@pytest.mark.asyncio
+async def test_the_director_and_the_founders(egrul, graph, make_enricher):
+    egrul.reply("search_by_inn", "inn", WITH_PEOPLE)
+    source = Identifier(value=INN, scheme="inn")
+    [org] = await run_pipeline(make_enricher(IdentifierToEgrul), source)
+
+    assert org.director == "ВЫДУМАННЫЙ ПЕТР, Директор"
+    # The server gives 0 for a share it does not know: it is not shown as 0%
+    assert org.founders == [
+        "ВЫДУМАННЫЙ ПЕТР, 33.5%",
+        "НИКТО АННА",
+        "АО ПРИДУМКА, 50%",
+        "FICTION LTD, 16.5%",
+    ]
+    name = org.nodeLabel
+    edges = [edge for edge in graph.edges if edge[2] != f"OGRN {OGRN}"]
+    assert set(edges) == {
+        (name, "ORGANIZATION_HAS_IDENTIFIER", f"INN {INN}"),
+        (name, "HAS_LEADER", "ВЫДУМАННЫЙ ПЕТР"),
+        (name, "HAS_FOUNDER", "ВЫДУМАННЫЙ ПЕТР"),
+        ("ВЫДУМАННЫЙ ПЕТР", "HAS_IDENTIFIER", f"INN {FOUNDER_INN}"),
+        (name, "HAS_FOUNDER", "НИКТО АННА"),
+        (name, "HAS_FOUNDER", "АО ПРИДУМКА"),
+        ("АО ПРИДУМКА", "ORGANIZATION_HAS_IDENTIFIER", f"INN {PARENT_INN}"),
+        (name, "HAS_FOUNDER", "FICTION LTD"),
+    }
+    keys = {n.nodeKey for n in graph.nodes if n.nodeLabel == "ВЫДУМАННЫЙ ПЕТР"}
+    assert keys == {f"inn:{FOUNDER_INN}"}
+
+
+@pytest.mark.asyncio
+async def test_the_same_name_does_not_make_one_founder(egrul, graph, make_enricher):
+    person = {"type": "person", "name": "НИКТО АННА", "share_percent": 50}
+    company = {"type": "legal", "name": "FICTION LTD", "share_percent": 50}
+    director = {"fio": "НИКТО АННА", "position": "Директор"}
+    card = {**COMPANY, "director": director, "founders": [person, company]}
+    other = {**card, "inn": "7700000003", "ogrn": "1027700000003"}
+    egrul.reply("search_by_inn", "inn", card)
+    egrul.reply("search_by_ogrn", "ogrn", other)
+    for number in (INN, "1027700000003", INN):
+        await run_pipeline(make_enricher(IdentifierToEgrul), Identifier(value=number))
+    keys = [n.nodeKey for n in graph.nodes if n.nodeLabel == "НИКТО АННА"]
+    # Two roles in two companies, and nothing new on the third run
+    assert len(keys) == 6
+    assert len(set(keys)) == 4
+    companies = {n.nodeKey for n in graph.nodes if n.nodeLabel == "FICTION LTD"}
+    assert len(companies) == 2
