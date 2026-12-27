@@ -95,6 +95,7 @@ services:
       - AUTH_SECRET=${AUTH_SECRET}
       - FLOWSINT_ENRICHER_PLUGINS=${FLOWSINT_ENRICHER_PLUGINS:-}
       - MCP_SERVERS=${MCP_SERVERS:-}
+      - YENTE_URL=${YENTE_URL:-}
       - MASTER_VAULT_KEY_V1=${MASTER_VAULT_KEY_V1}
       - LLM_PROVIDER=${LLM_PROVIDER:-mistral}
       - LLM_MODEL=${LLM_MODEL:-}
@@ -159,6 +160,7 @@ services:
       - AUTH_SECRET=${AUTH_SECRET}
       - FLOWSINT_ENRICHER_PLUGINS=${FLOWSINT_ENRICHER_PLUGINS:-}
       - MCP_SERVERS=${MCP_SERVERS:-}
+      - YENTE_URL=${YENTE_URL:-}
     healthcheck:
       # Celery has no HTTP server — Dockerfile's curl-based healthcheck always fails.
       # Use celery's own ping primitive instead.
