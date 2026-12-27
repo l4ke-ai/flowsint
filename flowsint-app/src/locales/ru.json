@@ -2987,5 +2987,22 @@
   "Read the text in the photos, a few seconds for each. Done on this server.": "Распознать текст на фотографиях: несколько секунд на каждую, на вашем сервере.",
   "How many last photos to add for one account, up to 200.": "Сколько последних фотографий добавить на один профиль, не больше 200.",
   "VK API access token (service key of your VK app). Falls back to the VK_ACCESS_TOKEN environment variable.": "Сервисный ключ вашего приложения VK. Если не выбран, берётся из переменной VK_ACCESS_TOKEN.",
-  "VK user access token (users.search does not accept a service key). Falls back to the VK_USER_TOKEN environment variable.": "Ключ пользователя VK: поиск по ФИО не работает с сервисным ключом. Если не выбран, берётся из переменной VK_USER_TOKEN."
+  "VK user access token (users.search does not accept a service key). Falls back to the VK_USER_TOKEN environment variable.": "Ключ пользователя VK: поиск по ФИО не работает с сервисным ключом. Если не выбран, берётся из переменной VK_USER_TOKEN.",
+  "enricher:username_to_telegram": "Профиль Telegram",
+  "enricher:socialaccount_to_telegram_posts": "Публикации канала Telegram",
+  "enricher:document_to_telegram_comments": "Комментарии Telegram",
+  "param:since": "Начиная с даты",
+  "param:before_post": "Старше публикации с номером",
+  "links": "Ссылки",
+  "signature": "Подпись автора",
+  "reposted from": "Репост из",
+  "retrieved at": "Получено",
+  "telegram type": "Вид аккаунта Telegram",
+  "[Telegram] The public card of a person, a bot, a group or a channel with this username. No account is needed.": "[Telegram] Открытая карточка человека, бота, группы или канала с таким именем. Аккаунт не нужен.",
+  "[Telegram] Last posts of a public channel, with the channels they are reposted from. No account is needed.": "[Telegram] Последние публикации открытого канала и каналы, из которых сделаны репосты. Аккаунт не нужен.",
+  "[Telegram] Comments under a post of a public channel, with their authors. No account is needed.": "[Telegram] Комментарии под публикацией открытого канала и их авторы. Аккаунт не нужен.",
+  "How many last posts to add for one channel, up to 500.": "Сколько последних публикаций добавить на один канал, не больше 500.",
+  "Only posts from this day on, for example 2026-01-31.": "Только публикации с этого дня, например 2026-01-31.",
+  "Only posts older than the post with this number, to go on from where the last run ended.": "Только публикации старше той, что имеет этот номер: так можно продолжить с места, где закончился прошлый запуск. Номер — последнее число в ссылке.",
+  "How many last comments to add for one post, up to 200.": "Сколько последних комментариев добавить к одной публикации, не больше 200."
 }

@@ -411,6 +411,8 @@ def test_postprocess_links_person_file_and_identifier():
     labels = [c.args[2] for c in enricher.create_relationship.call_args_list]
     assert labels == ["EXTRACTED_FROM", "HAS_IDENTIFIER"]
     assert enricher.create_node.call_count == 3
+    # The service is sure of a wrong number too
+    assert "Compare the number" in enricher.log_graph_message.call_args.args[0]
 
 
 def test_postprocess_without_identifier_adds_no_identifier_edge():
@@ -419,6 +421,7 @@ def test_postprocess_without_identifier_adds_no_identifier_edge():
     labels = [c.args[2] for c in enricher.create_relationship.call_args_list]
     assert labels == ["EXTRACTED_FROM"]
     assert enricher.create_node.call_count == 2
+    assert "number" not in enricher.log_graph_message.call_args.args[0]
 
 
 def test_postprocess_is_a_noop_without_graph_service():
