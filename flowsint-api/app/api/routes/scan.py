@@ -25,7 +25,8 @@ def get_scans(
 ) -> List[Scan]:
     """Get all scans accessible to the current user, linked to a sketch."""
     service = create_scan_service(db)
-    return service.get_accessible_scans_by_sketch_id(current_user.id, id)
+    scans: List[Scan] = service.get_accessible_scans_by_sketch_id(current_user.id, id)
+    return scans
 
 
 @router.get("/{id}", response_model=ScanRead)
