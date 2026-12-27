@@ -18,6 +18,23 @@ from .types import NEW_KEY, GraphEdge, GraphNode, NodeMetadata
 # Callable that resolves a type name to a FlowsintType subclass (or None).
 TypeResolver = Callable[[str], Optional[Type[FlowsintType]]]
 
+# Properties of a relationship that only tell how it was written
+EDGE_INTERNAL = frozenset(
+    {
+        "sketch_id",
+        "deleted_at",
+        "rel_label",
+        "from_element_id",
+        "to_element_id",
+        "from_type",
+        "from_key",
+        "to_type",
+        "to_key",
+    }
+)
+# Properties with a field of their own in GraphEdge
+EDGE_SHOWN = ("date", "caption", "type", "weight", "confidence_level")
+
 
 class GraphSerializer:
     """
@@ -206,11 +223,19 @@ class GraphSerializer:
     @staticmethod
     def neo4j_dict_to_graph_edge(edge_dict: Dict[str, Any]) -> GraphEdge:
         """Convert a Neo4j relationship record to a GraphEdge instance."""
+        data = {
+            name: value
+            for name, value in (edge_dict.get("data") or {}).items()
+            if name not in EDGE_INTERNAL and value is not None
+        }
+        shown = {name: data.pop(name) for name in EDGE_SHOWN if name in data}
         return GraphEdge(
             id=str(edge_dict.get("id")),
             source=str(edge_dict.get("source")),
             target=str(edge_dict.get("target")),
             label=str(edge_dict.get("type")),
+            properties=data,
+            **shown,
         )
 
     @staticmethod

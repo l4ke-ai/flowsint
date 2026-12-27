@@ -2816,5 +2816,12 @@
   "param:region": "Регион и язык",
   "param:max_results": "Сколько страниц найти",
   "param:VK_ACCESS_TOKEN": "Токен VK",
-  "param:VK_USER_TOKEN": "Токен пользователя VK"
+  "param:VK_USER_TOKEN": "Токен пользователя VK",
+  "evidence": "Основание",
+  "record_id": "Запись",
+  "page_start": "Первая страница",
+  "page_end": "Последняя страница",
+  "himera_report": "Отчёт Himera",
+  "himera_rel_id": "Связь в отчёте",
+  "is_source_claim": "Утверждение источника"
 }
