@@ -21,6 +21,7 @@ dependencies = [
     "reconspread",
     "dnspython>=2.4,<3.0",
     # Sites change often, an old version stops working
+    "instaloader>=4.16.1",
     "yt-dlp>=2026.12.12",
 ]
 

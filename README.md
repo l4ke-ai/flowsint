@@ -86,7 +86,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## 🧩 Обогатители
 
-Встроено 57 обогатителей. Больше половины работают без ключей, остальным нужен ключ внешнего сервиса. Ключи сохраняются в зашифрованном хранилище: раздел «Хранилище» в интерфейсе.
+Встроено 58 обогатителей. Больше половины работают без ключей, остальным нужен ключ внешнего сервиса. Ключи сохраняются в зашифрованном хранилище: раздел «Хранилище» в интерфейсе.
 
 ### Российские источники
 
@@ -158,6 +158,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `website_to_text` | текст страницы | — |
 | `website_to_archive` | [копии страницы в Wayback Machine](./docs/web-archive-enricher.md): даты и ссылки | — |
 | `website_to_video` | [видео YouTube](./docs/video-enricher.md): канал, описание, дата, комментарии | — |
+| [`username_to_instagram`](./docs/instagram-enricher.md) | читает публичный профиль Instagram и последние публикации | — |
 | `website_to_domain` | домен сайта | — |
 | `website_to_webtrackers` | трекеры и счётчики | — |
 | `tech_detect` | технологии сайта | — |
