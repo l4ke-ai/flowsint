@@ -43,6 +43,22 @@ def get_scan_by_id(
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
+@router.post("/{id}/stop", response_model=ScanRead)
+def stop_scan(
+    id: UUID,
+    db: Session = Depends(get_db),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Stop a running scan. What it has already found stays in the graph."""
+    service = create_scan_service(db)
+    try:
+        return service.stop(id, current_user.id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    except PermissionDeniedError:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_scan_by_id(
     id: UUID,

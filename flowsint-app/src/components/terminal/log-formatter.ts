@@ -69,6 +69,11 @@ export const logLevelColors = {
     emoji: '✓',
     label: 'CMPL'
   },
+  [EventLevel.CANCELLED]: {
+    color: ANSI.GRAY,
+    emoji: '■',
+    label: 'STOP'
+  },
   [EventLevel.GRAPH_APPEND]: {
     color: ANSI.MAGENTA,
     emoji: '📊',
