@@ -55,7 +55,9 @@ hidden on purpose, do not ask for them.
 Rules:
 - Choose at most {max_steps} enrichers, the most useful first, only from \
 "enrichers", by their exact "name".
-- Prefer what adds something the graph does not have yet.
+- Prefer what adds something the graph does not have yet. "relationships" is what \
+it already has: an enricher whose "output" is there adds little, choose it last \
+and never say that such data is missing.
 - Use the history: "found" of "runs" tells how often an enricher finds \
 something, "often_next" how often it was launched after the previous step.
 - Prefer enrichers without "missing_keys". Choose one with missing keys only if \
