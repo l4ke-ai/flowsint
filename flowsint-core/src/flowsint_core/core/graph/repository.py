@@ -630,14 +630,14 @@ class Neo4jGraphRepository:
         return result[0]["deleted_count"] if result else 0
 
     def get_sketch_graph(
-        self, sketch_id: str, limit: int = 100000
+        self, sketch_id: str, limit: Optional[int] = 100000
     ) -> Dict[str, List[Dict[str, Any]]]:
         """
         Get all nodes and edges for a sketch.
 
         Args:
             sketch_id: Investigation sketch ID
-            limit: Maximum number of nodes to return
+            limit: Maximum number of nodes to return, None for all of them
 
         Returns:
             Dictionary with 'nodes' and 'edges' lists
@@ -653,11 +653,12 @@ class Neo4jGraphRepository:
         WITH n
         WHERE n IS NOT NULL
         RETURN elementId(n) as id, labels(n) as labels, properties(n) as data
-        LIMIT $limit
         """
-        nodes_result = self._connection.query(
-            nodes_query, {"sketch_id": sketch_id, "limit": limit}
-        )
+        params: Dict[str, Any] = {"sketch_id": sketch_id}
+        if limit is not None:
+            nodes_query += "LIMIT $limit"
+            params["limit"] = limit
+        nodes_result = self._connection.query(nodes_query, params)
 
         if not nodes_result:
             return {"nodes": [], "edges": []}
@@ -854,8 +855,9 @@ class Neo4jGraphRepository:
         Move the relationships of nodes to another node and delete the nodes.
 
         All or nothing: the queries run in one transaction. A relationship that
-        the target already has is not repeated, and those between the merged
-        nodes are not moved.
+        the target already has is not repeated, unless it cites a report: each
+        report is evidence of its own. Relationships between the merged nodes are
+        not moved.
 
         Args:
             merged_ids: Element IDs of the nodes that disappear
@@ -882,13 +884,32 @@ class Neo4jGraphRepository:
             AND r.sketch_id = $sketch_id AND r.deleted_at IS NULL
             AND other.deleted_at IS NULL AND other <> target
             AND NOT elementId(other) IN $merged_ids
+            AND r.himera_report IS {reported}
+        """
+        repeat = """
+        CREATE {new}
+        SET moved = properties(r)
+        """
+        join = """
         MERGE {new}
         ON CREATE SET moved = properties(r)
-        ON MATCH SET moved += CASE
-            WHEN moved.deleted_at IS NULL THEN {{}} ELSE properties(r) END
+        ON MATCH SET moved = CASE
+            WHEN moved.deleted_at IS NULL THEN properties(moved)
+            ELSE properties(r) END
         SET moved.deleted_at = null
         """
         edge = "[moved:$(type(r)) {sketch_id: $sketch_id}]"
+        moves = [
+            (
+                (move + write).format(old=old, new=new, reported=reported),
+                params,
+            )
+            for old, new in (
+                ("(old)-[r]->(other)", f"(target)-{edge}->(other)"),
+                ("(other)-[r]->(old)", f"(other)-{edge}->(target)"),
+            )
+            for write, reported in ((join, "NULL"), (repeat, "NOT NULL"))
+        ]
         [_, updated, *_] = self._connection.execute_batch(
             [
                 (
@@ -909,18 +930,7 @@ class Neo4jGraphRepository:
                     """,
                     {**params, "properties": properties},
                 ),
-                (
-                    move.format(
-                        old="(old)-[r]->(other)", new=f"(target)-{edge}->(other)"
-                    ),
-                    params,
-                ),
-                (
-                    move.format(
-                        old="(other)-[r]->(old)", new=f"(other)-{edge}->(target)"
-                    ),
-                    params,
-                ),
+                *moves,
                 (
                     # Without the old key nothing written later brings the node back
                     """
@@ -951,7 +961,7 @@ class Neo4jGraphRepository:
         Returns:
             {
                 "nodes": [ { "id", "data" } ],
-                "edges": [ { "id", "source", "target", "label" } ]
+                "edges": [ { "id", "source", "target", "type", "data" } ]
             }
         """
 
@@ -973,7 +983,8 @@ class Neo4jGraphRepository:
             properties(n)    AS center_data,
 
             elementId(r)     AS rel_id,
-            type(r)          AS rel_label,
+            type(r)          AS rel_type,
+            properties(r)    AS rel_data,
 
             elementId(other) AS other_id,
             properties(other) AS other_data,
@@ -1026,7 +1037,8 @@ class Neo4jGraphRepository:
                     "id": record["rel_id"],
                     "source": source,
                     "target": target,
-                    "label": record["rel_label"],
+                    "type": record["rel_type"],
+                    "data": record["rel_data"],
                 }
 
         return {

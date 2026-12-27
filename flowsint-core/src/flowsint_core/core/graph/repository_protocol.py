@@ -86,9 +86,9 @@ class GraphRepositoryProtocol(Protocol):
 
     # Graph queries
     def get_sketch_graph(
-        self, sketch_id: str, limit: int = 100000
+        self, sketch_id: str, limit: Optional[int] = 100000
     ) -> Dict[str, List[Dict[str, Any]]]:
-        """Get all nodes and edges for a sketch."""
+        """Get the nodes and edges for a sketch, limit None for all of them."""
         ...
 
     def get_neighbors(self, node_id: str, sketch_id: str) -> Dict[str, Any]:

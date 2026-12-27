@@ -226,8 +226,13 @@ class GraphService:
                 sketch_id=self._sketch_id,
             )
 
-    def get_sketch_graph(self) -> GraphData:
-        graph_data = self.repository.get_sketch_graph(self.sketch_id)
+    def get_sketch_graph(self, complete: bool = False) -> GraphData:
+        """The graph as it is shown, or complete, however large it is."""
+        graph_data = (
+            self.repository.get_sketch_graph(self.sketch_id, limit=None)
+            if complete
+            else self.repository.get_sketch_graph(self.sketch_id)
+        )
         nodes = GraphSerializer.deserialize_nodes(
             graph_data.get("nodes", []), type_resolver=self._type_resolver
         )

@@ -273,7 +273,7 @@ class InMemoryGraphRepository:
     # -------------------------------------------------------------------------
 
     def get_sketch_graph(
-        self, sketch_id: str, limit: int = 100000
+        self, sketch_id: str, limit: Optional[int] = 100000
     ) -> Dict[str, List[Dict[str, Any]]]:
         """Get all nodes and edges for a sketch."""
         nodes = []
@@ -289,7 +289,7 @@ class InMemoryGraphRepository:
                     }
                 )
                 node_ids.add(eid)
-                if len(nodes) >= limit:
+                if limit is not None and len(nodes) >= limit:
                     break
 
         edges = []
@@ -341,7 +341,8 @@ class InMemoryGraphRepository:
                         "id": eid,
                         "source": source,
                         "target": target,
-                        "label": edge.get("type"),
+                        "type": edge.get("type"),
+                        "data": edge,
                     }
             elif target == node_id:
                 # Incoming edge
@@ -353,7 +354,8 @@ class InMemoryGraphRepository:
                         "id": eid,
                         "source": source,
                         "target": target,
-                        "label": edge.get("type"),
+                        "type": edge.get("type"),
+                        "data": edge,
                     }
 
         return {"nodes": list(nodes.values()), "edges": list(edges.values())}
