@@ -113,6 +113,9 @@ last_updated_at: "2026-05-15"
 **org_to_asn**: находит ASN, связанные с названием организации.
 Инструменты/пивоты: [asnmap](https://github.com/projectdiscovery/asnmap) (CLI), [jq](https://jqlang.github.io/jq/) (CLI)
 
+**organization_to_opensanctions**, **individual_to_opensanctions**: ищут записи о санкциях и должностях, которые могут относиться к компании или человеку.
+Инструменты/API: свой сервер [yente](https://github.com/opensanctions/yente) или [OpenSanctions API](https://www.opensanctions.org/docs/api/)
+
 ### Phone
 **phone_to_infos**: проверяет следы номера телефона в сервисах (демонстрационные модули) и нормализует номер.
 Инструменты/API: модули ignorant (Amazon, Snapchat, Instagram), [httpx](https://github.com/projectdiscovery/httpx)
