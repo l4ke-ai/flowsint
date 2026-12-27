@@ -10,11 +10,11 @@ from flowsint_core.utils import to_json_serializable
 from flowsint_enrichers import ENRICHER_REGISTRY, load_all_enrichers
 
 from ..core.celery import celery
-from ..core.enricher_base import Enricher
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
 from ..core.postgre_db import SessionLocal, get_db
+from ..core.run import Run
 from ..core.services import create_enricher_template_service, create_vault_service
 from ..core.template_enricher import TemplateEnricher
 from ..templates.types import Template
@@ -27,7 +27,7 @@ db: Session = next(get_db())
 MAX_ERROR_LENGTH = 10_000
 
 
-def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
+def save_outcome(scan: Scan, results: Any, enricher: Run) -> None:
     scan.status = enricher.outcome
     if enricher.errors:
         # A legacy Column(), see run_enricher
