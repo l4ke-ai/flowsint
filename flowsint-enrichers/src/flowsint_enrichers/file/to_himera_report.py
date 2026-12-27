@@ -52,7 +52,7 @@ class FileToHimeraReport(Enricher):
         subjects: List[OutputType] = []
         for file in data:
             path = resolve_input_file(
-                file, input_dir(), {".pdf"}, MAX_PDF_BYTES, "report"
+                file, input_dir(), self.sketch_id, {".pdf"}, MAX_PDF_BYTES, "report"
             )
             pdf = await asyncio.to_thread(path.read_bytes)
             subjects.extend(await self._import(file, pdf))

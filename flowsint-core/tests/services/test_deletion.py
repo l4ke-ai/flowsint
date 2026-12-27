@@ -1,5 +1,7 @@
 """A deletion that a failure interrupts is finished later."""
 
+import io
+
 import pytest
 
 from flowsint_core.core.models import (
@@ -41,7 +43,8 @@ class Graphs:
 
 
 @pytest.fixture
-def graphs(monkeypatch):
+def graphs(monkeypatch, tmp_path):
+    monkeypatch.setenv("FLOWSINT_FILES_DIR", str(tmp_path))
     graphs = Graphs()
     monkeypatch.setattr(deletion, "create_graph_service", graphs)
     return graphs
@@ -154,3 +157,14 @@ def test_no_queue_does_not_fail_the_request(db_session, case, graphs, monkeypatc
     create_investigation_service(db_session).delete(case.id, case.owner_id)
 
     assert rows(db_session, Investigation, Sketch) == [1, 3]
+
+
+def test_the_files_of_a_sketch_are_removed_with_it(
+    db_session, case, graphs, scheduled, tmp_path
+):
+    sketch, other = case.sketches[:2]
+    service = create_sketch_service(db_session)
+    for item in (sketch, other):
+        service.add_file(item.id, case.owner_id, "a.jpg", io.BytesIO(b"content"))
+    service.delete(sketch.id, case.owner_id)
+    assert [p.name for p in tmp_path.iterdir()] == [str(other.id)]

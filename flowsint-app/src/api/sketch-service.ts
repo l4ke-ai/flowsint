@@ -61,6 +61,12 @@ export const sketchService = {
       body: body
     })
   },
+  // Stores the file; returns the properties for its node
+  uploadFile: async (sketchId: string, file: File): Promise<Record<string, unknown>> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return fetchWithAuth(`/api/sketches/${sketchId}/files`, { method: 'POST', body: formData })
+  },
   addEdge: async (sketchId: string, body: BodyInit): Promise<unknown> => {
     return fetchWithAuth(`/api/sketches/${sketchId}/relations/add`, {
       method: 'POST',

@@ -1,4 +1,4 @@
-from typing import List, Literal, Optional, Self, Union
+from typing import Any, List, Literal, Optional, Self, Union
 
 from pydantic import Field, field_validator, model_validator
 
@@ -317,6 +317,20 @@ class Individual(FlowsintType):
     last_updated: Optional[str] = Field(
         None, description="Last update timestamp", title="Last Updated"
     )
+
+    @field_validator("previous_addresses", mode="before")
+    @classmethod
+    def addresses_from_text(cls, v: Any) -> Any:
+        """Accept what a user types: the address as one text."""
+        if isinstance(v, str):
+            v = [v]
+        if not isinstance(v, list):
+            return v
+        return [
+            {"address": item.strip()} if isinstance(item, str) else item
+            for item in v
+            if not isinstance(item, str) or item.strip()
+        ]
 
     @field_validator("email_addresses", mode="before")
     @classmethod

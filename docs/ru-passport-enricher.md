@@ -9,7 +9,7 @@ real passport scans, and never put real field values into tests or logs.
 
 ## What it does
 
-- Input: a `File` node (`.jpg`, `.jpeg`, `.png`, up to 15 MB) whose scan lies in `RUDOCS_INPUT_DIR`.
+- Input: a `File` node (`.jpg`, `.jpeg`, `.png`, up to 15 MB) whose scan is [uploaded](file-metadata-enricher.md#uploaded-files) or lies in `RUDOCS_INPUT_DIR`.
 - Posts the scan to `POST /api/v1/recognize`; only recognised text fields come back (no images requested).
 - Drops fields below `min_confidence` (default `0.6`). Weak fields are dropped, never guessed.
 - Documents that are not a passport (driving licence, SNILS, ...) produce nothing.
@@ -25,7 +25,7 @@ real passport scans, and never put real field values into tests or logs.
 |---|---|---|
 | `RUDOCS_URL` | api, celery | Service URL, default `http://rudocs:8002`. Environment only: a user-editable param would be an SSRF primitive. |
 | `RUDOCS_API_KEY` | api, celery (or Vault secret of the same name) | `X-API-Key` of the service. |
-| `RUDOCS_INPUT_DIR` | api, celery | Directory the scans must live in, default `/data/docs`. Paths outside it are rejected. |
+| `RUDOCS_INPUT_DIR` | api, celery | Directory of the scans that are not uploaded, default `/data/docs`. Other paths are rejected. |
 
 Param `min_confidence` (0–1) is set per run in the UI.
 

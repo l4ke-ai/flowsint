@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { AnimatePresence, motion } from 'framer-motion'
 import { DynamicForm } from '@/components/sketches/dynamic-form'
+import { UploadFile } from '@/components/sketches/upload-file'
 import { Badge } from '@/components/ui/badge'
 import { useGraphStore } from '@/stores/graph-store'
 import { sketchService } from '@/api/sketch-service'
@@ -292,6 +293,9 @@ export default function AddItemDialog() {
           <DialogDescription>{currentNodeType?.description}</DialogDescription>
           {currentNodeType && (
             <div className="grow overflow-y-auto">
+              {currentNodeType.type.toLowerCase() === 'file' && sketch_id && (
+                <UploadFile sketchId={sketch_id} onUploaded={handleAddNode} />
+              )}
               <DynamicForm
                 currentNodeType={currentNodeType}
                 isForm={true}
