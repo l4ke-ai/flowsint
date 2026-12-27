@@ -362,3 +362,10 @@ class TestGraphDictToGraphNodeErrors:
         node_dict = {"id": "123"}
         with pytest.raises(Exception, match="Could not find node data"):
             GraphSerializer.neo4j_dict_to_graph_node(node_dict)
+
+
+def test_empty_values_are_left_out():
+    edge = GraphSerializer.neo4j_dict_to_graph_edge(
+        {"id": 1, "source": 2, "target": 3, "type": "OWNS", "data": {"evidence": None}}
+    )
+    assert edge.properties == {}

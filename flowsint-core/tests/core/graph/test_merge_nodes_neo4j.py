@@ -77,6 +77,44 @@ def test_deleted_relationship_of_the_target_comes_back(graph, ids):  # noqa: F81
     assert edge["data"]["since"] == 2
 
 
+@pytest.mark.parametrize("direction", ["in", "out"])
+def test_every_report_stays_as_evidence(graph, ids, direction):  # noqa: F811
+    def report(node, number, **props):
+        ends = (ids[node], ids["out"])
+        link(
+            graph,
+            *(ends if direction == "out" else reversed(ends)),
+            "OWNS",
+            himera_report=f"r{number}",
+            evidence=f"page {number}",
+            **props,
+        )
+
+    report("keep", 1)
+    report("gone", 2)
+    report("also", 3)
+    report("also", 4, deleted_at="x")
+
+    graph.merge_nodes([ids["keep"], ids["gone"], ids["also"]], ids["keep"])
+
+    links = graph.get_sketch_graph().edges
+    assert len({(edge.source, edge.target, edge.label) for edge in links}) == 1
+    assert sorted(
+        (edge.properties["himera_report"], edge.properties["evidence"])
+        for edge in links
+    ) == [("r1", "page 1"), ("r2", "page 2"), ("r3", "page 3")]
+
+
+def test_restored_relationship_has_no_evidence_of_the_deleted_one(graph, ids):  # noqa: F811
+    link(graph, ids["keep"], ids["out"], "USES", himera_report="r1", deleted_at="x")
+    link(graph, ids["gone"], ids["out"], "USES", since=2)
+
+    graph.merge_nodes([ids["keep"], ids["gone"]], ids["keep"])
+
+    [edge] = graph.get_sketch_graph().edges
+    assert edge.properties == {"since": 2}
+
+
 def test_what_is_not_moved(graph, ids):  # noqa: F811
     link(graph, ids["keep"], ids["gone"], "LINKS")
     link(graph, ids["gone"], ids["also"], "LINKS")

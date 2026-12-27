@@ -304,6 +304,21 @@ const EdgeDetailsPanel = memo(() => {
             </div>
           )}
 
+          {/* Evidence, source and other properties */}
+          {Object.entries(edge.properties ?? {}).map(([name, value]) => (
+            <div
+              key={name}
+              className="flex w-full bg-card divide-x divide-border border-b border-border p-0"
+            >
+              <div className="w-1/2 px-3 py-1.5 text-xs text-muted-foreground font-normal truncate">
+                {t(name)}
+              </div>
+              <div className="w-1/2 px-3 py-1.5 text-xs font-medium min-w-0 break-words">
+                {String(value)}
+              </div>
+            </div>
+          ))}
+
           {/* ID */}
           <div className="flex w-full bg-card items-center divide-x divide-border border-b border-border p-0">
             <div className="w-1/2 px-3 py-1.5 text-xs text-muted-foreground font-normal truncate">
