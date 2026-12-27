@@ -10,14 +10,14 @@ from fastapi import FastAPI
 
 
 class EventEmitter:
-    def __init__(self):
+    def __init__(self) -> None:
         self.id = uuid.uuid4()
         self.redis = redis.from_url(os.environ["REDIS_URL"])
 
     async def subscribe(self, channel: str) -> redis.client.PubSub:
         """A subscription of its own for every listener: a message read from a
         shared one would reach only one of them."""
-        pubsub = self.redis.pubsub()
+        pubsub: redis.client.PubSub = self.redis.pubsub()
         await pubsub.subscribe(channel)
         return pubsub
 
@@ -40,7 +40,7 @@ class EventEmitter:
             return str(data)
         return None
 
-    async def emit(self, channel: str, data: Any):
+    async def emit(self, channel: str, data: Any) -> None:
         """Emit an event to a Redis channel"""
         await self.redis.publish(channel, json.dumps(data))
 
@@ -56,6 +56,6 @@ class EventEmitter:
 event_emitter = EventEmitter()
 
 
-def init_events(app: FastAPI):
+def init_events(app: FastAPI) -> None:
     """Initialize the event system in the FastAPI app"""
     print("[EventEmitter] Events initialized in FastAPI app")
