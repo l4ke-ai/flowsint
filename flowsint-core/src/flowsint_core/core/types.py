@@ -63,6 +63,11 @@ class FlowStep(BaseModel):
     """Represents a single step in an enrichment flow with execution status."""
 
     nodeId: str = Field(..., description="ID of the associated node", title="Node ID")
+    enricher_name: Optional[str] = Field(
+        None,
+        description="Name of the enricher, None for a step of another type",
+        title="Enricher Name",
+    )
     params: Optional[Dict[str, Any]] = Field(
         None, description="Parameters for the step", title="Parameters"
     )
