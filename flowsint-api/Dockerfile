@@ -113,6 +113,9 @@ WORKDIR /app/flowsint-api
 # Make entrypoint executable
 RUN chmod +x entrypoint.sh
 
+# Uploaded files. A new volume takes the owner of this directory
+RUN mkdir -p /data/files && chown flowsint:flowsint /data/files
+
 # Switch to non-root user
 USER flowsint
 

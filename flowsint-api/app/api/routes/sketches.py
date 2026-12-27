@@ -225,6 +225,30 @@ def add_node(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/{sketch_id}/files")
+def upload_file(
+    sketch_id: UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: Profile = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Store a file for enrichers. Returns the properties of its node."""
+    try:
+        stored = create_sketch_service(db).add_file(
+            sketch_id, current_user.id, file.filename or "", file.file
+        )
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Sketch not found")
+    except PermissionDeniedError:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    except ValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    properties: Dict[str, Any] = stored.model_dump(
+        exclude_none=True, exclude={"nodeLabel", "nodeKey"}
+    )
+    return properties
+
+
 @router.post("/{sketch_id}/relations/add", response_model=None)
 @update_sketch_timestamp
 def add_edge(

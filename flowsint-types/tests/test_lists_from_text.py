@@ -35,3 +35,15 @@ def test_texts_become_entities(make, field, first, second):
 
 def test_network_with_host_bits():
     assert str(asn(cidrs=["192.0.2.7/24"]).cidrs[0].network) == "192.0.2.0/24"
+
+
+def test_addresses():
+    def labels(value):
+        person = individual(previous_addresses=value)
+        return [place.nodeLabel for place in person.previous_addresses]
+
+    assert labels("Выдуманная ул., 1") == ["Выдуманная ул., 1"]
+    assert labels(["Выдуманная ул., 1", " ", {"address": "2", "city": "Город"}]) == [
+        "Выдуманная ул., 1",
+        "2, Город",
+    ]
