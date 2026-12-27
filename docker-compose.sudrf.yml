@@ -1,0 +1,16 @@
+# Court cases from a sudrf-mcp server on the same host, see docs/court-cases-enricher.md.
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.sudrf.yml up -d
+#
+# Only the worker joins the internal network of the server.
+
+services:
+  celery:
+    environment:
+      MCP_SUDRF_TOKEN: ${MCP_SUDRF_TOKEN:-}
+    networks: [flowsint_network, sudrf]
+
+networks:
+  sudrf:
+    external: true
+    name: sudrf-mcp_backend

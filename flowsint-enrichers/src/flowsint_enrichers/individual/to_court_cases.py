@@ -5,6 +5,7 @@ birth dates, so a match of the name does not prove that it is the same person.
 See docs/court-cases-enricher.md.
 """
 
+import os
 import re
 from typing import Any, Dict, List, Optional
 
@@ -192,8 +193,8 @@ class IndividualToCourtCases(Enricher):
             {
                 "name": "MCP_SUDRF_TOKEN",
                 "type": "vaultSecret",
-                "description": "Token of the sudrf-mcp server (its MCP_BEARER_TOKEN).",
-                "required": True,
+                "description": "Token of the sudrf-mcp server (its MCP_BEARER_TOKEN). Not needed if the installation has one.",
+                "required": False,
             },
             {
                 "name": "regions",
@@ -261,7 +262,7 @@ class IndividualToCourtCases(Enricher):
 
     async def _search(self, person: Individual, name: str) -> List[Document]:
         arguments = self._arguments(name)
-        token = self.get_secret("MCP_SUDRF_TOKEN")
+        token = self.get_secret("MCP_SUDRF_TOKEN", os.getenv("MCP_SUDRF_TOKEN") or None)
         async with McpConnection(SERVER, token=token) as mcp:
             try:
                 done: SearchDone = await mcp.call(

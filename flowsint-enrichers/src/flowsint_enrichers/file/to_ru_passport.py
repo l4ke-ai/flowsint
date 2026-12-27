@@ -22,13 +22,18 @@ import httpx
 
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
+from flowsint_core.core.vault import VaultProtocol
+from flowsint_enrichers.input_files import (
+    InputFileError,
+    input_dir,
+    resolve_input_file,
+)
 from flowsint_enrichers.registry import flowsint_enricher
 from flowsint_types.file import File
 from flowsint_types.identifier import Identifier
 from flowsint_types.individual import Individual
 
 DEFAULT_URL = "http://rudocs:8002"
-DEFAULT_INPUT_DIR = "/data/docs"
 DEFAULT_MIN_CONFIDENCE = 0.6
 MAX_SCAN_BYTES = 15 * 1024 * 1024
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
@@ -143,18 +148,12 @@ def parse_passport(
 
 def resolve_scan_path(file: File, input_dir: str) -> Path:
     """Return the scan path, refusing anything outside ``input_dir``."""
-    base = Path(input_dir).resolve()
-    candidate = Path(file.path) if file.path else base / Path(file.filename).name
-    resolved = candidate.resolve()
-    if not resolved.is_relative_to(base):
-        raise PassportScanError("scan path is outside the allowed input directory")
-    if resolved.suffix.lower() not in IMAGE_SUFFIXES:
-        raise PassportScanError("scan must be a .jpg, .jpeg or .png image")
-    if not resolved.is_file():
-        raise PassportScanError("scan file not found in the input directory")
-    if resolved.stat().st_size > MAX_SCAN_BYTES:
-        raise PassportScanError("scan is larger than 15 MB")
-    return resolved
+    try:
+        return resolve_input_file(
+            file, input_dir, IMAGE_SUFFIXES, MAX_SCAN_BYTES, "scan"
+        )
+    except InputFileError as e:
+        raise PassportScanError(str(e)) from e
 
 
 @flowsint_enricher
@@ -168,7 +167,7 @@ class FileToRuPassport(Enricher):
         self,
         sketch_id: Optional[str] = None,
         scan_id: Optional[str] = None,
-        vault=None,
+        vault: Optional[VaultProtocol] = None,
         params: Optional[Dict[str, Any]] = None,
     ):
         super().__init__(
@@ -247,14 +246,14 @@ class FileToRuPassport(Enricher):
     async def scan(self, data: List[InputType]) -> List[OutputType]:
         results: List[OutputType] = []
         self.passport_mapping = []
-        input_dir = os.environ.get("RUDOCS_INPUT_DIR") or DEFAULT_INPUT_DIR
+        directory = input_dir()
         # A bad value raises: execute() logs "errored: ..." where the user sees it.
         min_confidence = parse_min_confidence(
             self.params.get("min_confidence", DEFAULT_MIN_CONFIDENCE)
         )
         for file in data:
             try:
-                scan = resolve_scan_path(file, input_dir)
+                scan = resolve_scan_path(file, directory)
                 parsed = parse_passport(await self._recognize(scan), min_confidence)
             except PassportScanError as e:
                 Logger.error(
@@ -284,7 +283,7 @@ class FileToRuPassport(Enricher):
         return results
 
     def postprocess(
-        self, results: List[OutputType], input_data: List[InputType] = None
+        self, results: List[OutputType], input_data: Optional[List[InputType]] = None
     ) -> List[OutputType]:
         if not self._graph_service:
             return results

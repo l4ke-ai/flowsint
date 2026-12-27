@@ -212,7 +212,7 @@ def test_symlink_escaping_the_dir_is_refused(tmp_path):
 
 def test_non_image_is_refused(tmp_path):
     make_scan(tmp_path, "scan.pdf")
-    with pytest.raises(PassportScanError, match="image"):
+    with pytest.raises(PassportScanError, match="must be a .jpeg, .jpg, .png file"):
         resolve_scan_path(File(filename="scan.pdf"), str(tmp_path))
 
 
@@ -224,7 +224,7 @@ def test_missing_file_is_reported(tmp_path):
 def test_oversized_scan_is_refused(tmp_path, monkeypatch):
     make_scan(tmp_path, data=b"12345")
     monkeypatch.setattr(mod, "MAX_SCAN_BYTES", 4)
-    with pytest.raises(PassportScanError, match="15 MB"):
+    with pytest.raises(PassportScanError, match="larger than"):
         resolve_scan_path(File(filename="scan.jpg"), str(tmp_path))
 
 
