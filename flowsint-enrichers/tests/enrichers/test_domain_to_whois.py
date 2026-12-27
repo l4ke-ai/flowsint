@@ -143,6 +143,18 @@ e-mail: admin@example.net
 
 
 @pytest.mark.asyncio
+async def test_hidden_city_and_country_are_not_places(enricher, raw_whois):
+    """As github.com answered on 2026-12-27: only the country was open."""
+    hidden = RAW.replace("Almaty", "REDACTED FOR PRIVACY")
+    raw_whois["example.com"] = hidden
+    raw_whois["example.org"] = hidden.replace("KZ", "DATA REDACTED")
+
+    records = await run_pipeline(enricher, "example.com", "example.org")
+
+    assert [(r.city, r.country) for r in records] == [(None, "KZ"), (None, None)]
+
+
+@pytest.mark.asyncio
 async def test_failure_is_logged_and_does_not_stop_the_batch(
     enricher, raw_whois, log_records
 ):
