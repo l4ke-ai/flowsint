@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from flowsint_core.core.graph import GraphSerializer, GraphService
 from flowsint_core.core.graph.serializer import TypeResolver
 from flowsint_core.imports.file_parser import FileParseResult
+from flowsint_core.imports.json.parse_json import relationship_properties
 from flowsint_types import FlowsintType
 
 
@@ -226,6 +227,7 @@ class ImportService:
 
             edges_to_insert.append(
                 {
+                    **relationship_properties(edge),
                     "from_element_id": node_element_ids[from_idx],
                     "to_element_id": node_element_ids[to_idx],
                     "rel_label": edge.get("label") or "RELATED_TO",

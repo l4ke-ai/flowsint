@@ -403,7 +403,7 @@ class GraphService:
         others = [found[id] for id in merged_ids]
         after = merged_attributes(before, others)
         key = self._key_after_merge(before, after, others)
-        merged = self._repository.merge_nodes(
+        return self._repository.merge_nodes(
             merged_ids=merged_ids,
             target_id=target_id,
             properties={
@@ -412,10 +412,8 @@ class GraphService:
                 if after.get(name) != before.get(name)
             },
             sketch_id=self._sketch_id,
+            key=key,
         )
-        if merged and key:
-            self._repository.set_node_keys({target_id: key}, self._sketch_id)
-        return merged
 
     def _key_after_merge(
         self, before: Dict[str, Any], after: Dict[str, Any], others: List[Dict]

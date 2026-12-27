@@ -370,12 +370,15 @@ class InMemoryGraphRepository:
         target_id: str,
         properties: Dict[str, Any],
         sketch_id: str,
+        key: Optional[str] = None,
     ) -> Optional[str]:
         """Set the properties and delete the nodes; the relationships are only
         moved by Neo4j, see test_merge_nodes_neo4j.py."""
         self._nodes[target_id].update(properties)
         for id in merged_ids:
             self._nodes[id].update(deleted_at="now", nodeKey=f"merged:{id}")
+        if key:
+            self.set_node_keys({target_id: key}, sketch_id)
         return target_id
 
     # -------------------------------------------------------------------------
@@ -430,7 +433,7 @@ class InMemoryGraphRepository:
             except Exception as e:
                 errors.append(f"Edge {idx}: {str(e)}")
 
-        return {"edges_created": created, "errors": errors}
+        return {"edges_created": created, "edges_existing": 0, "errors": errors}
 
     def add_to_batch(self, operation_type: str, **kwargs: Any) -> None:
         """Add an operation to the batch queue."""
