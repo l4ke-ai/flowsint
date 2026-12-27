@@ -6,7 +6,8 @@ from flowsint_enrichers import ENRICHER_REGISTRY
 from ..utils import to_json_serializable
 from .enricher_base import Enricher
 from .logger import Logger
-from .types import FlowBranch, FlowStep
+from .run import Run
+from .types import FlowBranch
 from .vault import VaultProtocol
 
 
@@ -14,13 +15,10 @@ class StepFailed(Exception):
     """The step gave only errors; its enricher has already logged them."""
 
 
-class FlowOrchestrator(Enricher):
+class FlowOrchestrator(Run):
     """
     Orchestrator for running a list of enrichers.
     """
-
-    # The enrichers of the flow separate the inputs themselves.
-    takes_all_inputs = True
 
     def __init__(
         self,
@@ -29,7 +27,8 @@ class FlowOrchestrator(Enricher):
         enricher_branches: List[FlowBranch],
         vault: Optional[VaultProtocol] = None,
     ):
-        super().__init__(sketch_id, scan_id, vault=vault)
+        super().__init__(sketch_id, scan_id)
+        self.vault = vault
         self.enricher_branches = enricher_branches
         self.enrichers: Dict[str, Enricher] = {}  # Map of nodeId -> enricher instance
         self._load_enrichers()
@@ -53,9 +52,9 @@ class FlowOrchestrator(Enricher):
         for node in enricher_nodes:
             node_id = node.nodeId
 
-            # Extract enricher name from nodeId (assuming format like "enricher_name-1234567890")
-            enricher_name = node_id.split("-")[0]
-
+            enricher_name = node.enricher_name
+            if not enricher_name:
+                raise ValueError(f"Step '{node_id}' has no enricher")
             if not ENRICHER_REGISTRY.enricher_exists(enricher_name):
                 raise ValueError(f"Enricher '{enricher_name}' not found in registry")
 
@@ -71,60 +70,6 @@ class FlowOrchestrator(Enricher):
                 params=enricher_params,
             )
             self.enrichers[node_id] = enricher
-
-    def resolve_reference(self, ref_value: str, results_mapping: Dict[str, Any]) -> Any:
-        """
-        Resolve a reference value from the results mapping.
-        References could be just the key name like "transformed_domain".
-        """
-        if ref_value in results_mapping:
-            return results_mapping[ref_value]
-        return None
-
-    # No callers anywhere in the codebase — dead code. Its two return
-    # statements disagree (a dict in the no-inputs-resolved branch, a single
-    # resolved value via the last loop-iteration's input_key otherwise),
-    # which List[Any] never matched; typed Any here rather than guessing at
-    # the intended behavior of code nothing exercises.
-    def prepare_enricher_inputs(
-        self, step: FlowStep, results_mapping: Dict[str, Any], initial_values: List[str]
-    ) -> Any:
-        """
-        Prepare the inputs for an enricher based on the references and previous results.
-        Handles single references, lists, and direct values.
-        """
-        inputs = {}
-
-        for input_key, input_ref in step.inputs.items():
-            # Cas 1 : une seule référence (string)
-            if isinstance(input_ref, str):
-                resolved = self.resolve_reference(input_ref, results_mapping)
-                if resolved is not None:
-                    inputs[input_key] = resolved
-
-            # Cas 2 : liste de références ou valeurs
-            elif isinstance(input_ref, list):
-                resolved_items = []
-                for item in input_ref:
-                    if isinstance(item, str) and item in results_mapping:
-                        resolved_items.append(results_mapping[item])
-                    else:
-                        resolved_items.append(item)  # valeur directe
-                inputs[input_key] = resolved_items
-
-            else:
-                # Cas inattendu (valeur directe ?)
-                inputs[input_key] = input_ref
-
-        # Si aucun input n'a été résolu, utiliser les valeurs initiales
-        if not inputs:
-            enricher = self.enrichers.get(step.nodeId)
-            if enricher:
-                primary_key = enricher.key()
-                return {primary_key: initial_values}
-        else:
-            enricher = self.enrichers.get(step.nodeId)
-        return inputs[input_key]
 
     def update_results_mapping(
         self,
@@ -144,33 +89,7 @@ class FlowOrchestrator(Enricher):
             if output_key in outputs:
                 results_mapping[output_ref] = outputs[output_key]  # type: ignore[index,call-overload]
 
-    @classmethod
-    def name(cls) -> str:
-        return "enricher_orchestrator"
-
-    @classmethod
-    def category(cls) -> str:
-        return "composite"
-
-    @classmethod
-    def key(cls) -> str:
-        return "values"
-
-    @classmethod
-    def input_schema(cls) -> Dict[str, str]:
-        return {"values": "array<string>"}
-
-    @classmethod
-    def output_schema(cls) -> Dict[str, str]:
-        return {"branches": "array", "results": "dict"}
-
-    # Deliberately not Liskov-compatible with Enricher.scan (async, returns
-    # List[Dict[str, Any]]): the orchestrator returns one aggregate result
-    # for the whole flow run, not a per-item list, and this sync entry point
-    # exists for callers outside the async enricher-execution path. Not
-    # changing the signature here — that's a behavioral call about how
-    # FlowOrchestrator is actually invoked, not a typing fix.
-    def scan(self, values: List[Any]) -> Dict[str, Any]:  # type: ignore[override]
+    def scan(self, values: List[Any]) -> Dict[str, Any]:
         """
         Synchronous implementation of scan that runs the async version in an event loop
         """

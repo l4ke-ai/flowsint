@@ -9,11 +9,11 @@ from pydantic.config import ConfigDict
 from flowsint_types import FlowsintType
 
 from ..utils import resolve_type
-from .enums import EventLevel
 from .graph import GraphService, create_graph_service
 from .graph.serializer import GraphSerializer
 from .logger import Logger, collect_errors
 from .redaction import remember_secret
+from .run import Run
 from .url_safety import validate_url_safe
 from .vault import VaultProtocol
 
@@ -57,7 +57,7 @@ def build_params_model(params_schema: list) -> Type[BaseModel]:
     return model
 
 
-class Enricher(ABC):
+class Enricher(Run, ABC):
     """
     Abstract base class for all enrichers.
 
@@ -132,15 +132,11 @@ class Enricher(ABC):
         params: Optional[Dict[str, Any]] = None,
         graph_service: Optional[GraphService] = None,
     ):
-        self.scan_id = scan_id or "default"
-        self.sketch_id = sketch_id or "system"
+        super().__init__(sketch_id, scan_id)
         self.vault = vault
         self.params_schema = params_schema or []
         self.ParamsModel = build_params_model(self.params_schema)
         self.params: Dict[str, Any] = params or {}
-        # Errors of the last run, and whether it has found anything
-        self.errors: List[str] = []
-        self.found = False
         self._inputs: List[FlowsintType] = []
 
         # Initialize graph service (uses singleton connection by default)
@@ -470,43 +466,16 @@ class Enricher(ABC):
         for item in self._inputs:
             item.nodeKey = GraphSerializer.node_key(item)
 
-    @property
-    def outcome(self) -> EventLevel:
-        """COMPLETED, WARNING for a partial result, FAILED if there are only errors."""
-        if not self.errors:
-            return EventLevel.COMPLETED
-        return EventLevel.WARNING if self.found else EventLevel.FAILED
-
-    def count_results(self, results: Any) -> Optional[int]:
-        """How many entities a run has found, None if it cannot be told."""
-        return len(results) if isinstance(results, list) else None
-
-    def log_outcome(self, title: str) -> None:
-        """The last line of a run in the log."""
-        text = {
-            EventLevel.COMPLETED: "finished."
-            if self.found
-            else "finished, nothing found.",
-            EventLevel.WARNING: "finished with errors, the result is partial.",
-            EventLevel.FAILED: "failed.",
-        }[self.outcome]
-        Logger.completed(
-            self.sketch_id, {"message": f"{title} {text}"}, outcome=self.outcome
-        )
-
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         """Run the enricher. Does not raise: failures are in `self.errors`."""
         with collect_errors() as self.errors:
             results = await self._execute(values)
         self.found = bool(results)
-        if self.name() != "enricher_orchestrator":
-            self.log_outcome(f"Enricher {self.name()}")
+        self.log_outcome(f"Enricher {self.name()}")
         return results
 
     async def _execute(self, values: List[Any]) -> List[Dict[str, Any]]:
-        is_flow = self.name() == "enricher_orchestrator"
-        if not is_flow:
-            Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
+        Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
         try:
             try:
                 await self.async_init()
@@ -526,11 +495,10 @@ class Enricher(ABC):
             return processed
 
         except Exception as e:
-            if not is_flow:
-                Logger.error(
-                    self.sketch_id,
-                    {"message": f"Enricher {self.name()} errored: {str(e)}"},
-                )
+            Logger.error(
+                self.sketch_id,
+                {"message": f"Enricher {self.name()} errored: {str(e)}"},
+            )
             return []
 
     def create_node(self, node_obj: FlowsintType) -> None:
