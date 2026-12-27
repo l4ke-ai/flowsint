@@ -45,7 +45,9 @@ export function NextStepsList({
             <li key={step.name} className="flex items-start gap-2 rounded-md border p-2">
               <div className="min-w-0 flex-1 space-y-1 text-xs">
                 <div className="font-medium break-words">{step.name}</div>
-                <p className="break-words">{step.reason ?? enricher?.description}</p>
+                {step.reason && <p className="break-words">{step.reason}</p>}
+                {/* The model may leave out a limit, such as "France only" */}
+                <p className="break-words text-muted-foreground">{enricher?.description}</p>
                 {step.missing_keys.length > 0 && (
                   <p className="flex items-center gap-1 text-muted-foreground">
                     <KeyRound className="size-3 shrink-0" />

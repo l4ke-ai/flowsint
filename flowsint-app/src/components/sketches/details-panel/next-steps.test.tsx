@@ -26,6 +26,7 @@ describe('NextStepsList', () => {
   it('shows the reason and tells that AI saw no values', () => {
     expect(html({})).toContain('Адресов на графе ещё нет')
     expect(html({})).toContain('без самих данных')
+    expect(html({})).toContain('Описание обогатителя')
     expect(html({})).not.toContain('Нужен ключ')
     expect(html({})).not.toContain('запусков')
   })
