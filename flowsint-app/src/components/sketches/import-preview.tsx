@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { CheckCircle2, XCircle, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { sketchService } from '@/api/sketch-service'
 import { useActionItems } from '@/hooks/use-action-items'
+import { dataForType, findImportType, importTypes, type ImportType } from '@/lib/import-types'
 import { toast } from 'sonner'
 import { useGraphControls } from '@/stores/graph-controls-store'
 import { v4 as uuidv4 } from 'uuid'
@@ -113,7 +114,7 @@ const EntityRow = memo(
   }: {
     mapping: EntityMapping
     fields: string[]
-    entityTypes: string[]
+    entityTypes: ImportType[]
     isDisabled: boolean
     onIncludeChange: (id: string, include: boolean) => void
     onTypeChange: (id: string, type: string) => void
@@ -157,9 +158,9 @@ const EntityRow = memo(
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {entityTypes.map((type) => (
+              {entityTypes.map(({ type, label }) => (
                 <SelectItem key={type} value={type}>
-                  {type}
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -203,7 +204,7 @@ EntityRow.displayName = 'EntityRow'
 interface TypeTableProps {
   mappings: EntityMapping[]
   fields: string[]
-  entityTypes: string[]
+  entityTypes: ImportType[]
   isDisabled: boolean
   currentPage: number
   itemsPerPage: number
@@ -359,22 +360,7 @@ export function ImportPreview({
   const regenerateLayout = useGraphControls((s) => s.regenerateLayout)
   const currentLayoutType = useGraphControls((s) => s.currentLayoutType)
 
-  const fieldsByType = useMemo(() => {
-    if (!actionItems) return {}
-    const fields: Record<string, string[]> = {}
-
-    actionItems.forEach((item) => {
-      if (item.children) {
-        item.children.forEach((child) => {
-          fields[child.label] = child.fields.filter((f) => f.name !== 'label').map((f) => f.name)
-        })
-      } else if (item.fields) {
-        fields[item.label] = item.fields.filter((f) => f.name !== 'label').map((f) => f.name)
-      }
-    })
-
-    return fields
-  }, [actionItems])
+  const types = useMemo(() => importTypes(actionItems ?? []), [actionItems])
 
   const [mappingsById, setMappingsById] = useState<Map<string, EntityMapping>>(new Map())
   const edges = analysisResult.edges
@@ -389,7 +375,8 @@ export function ImportPreview({
     const newMappingIdsByType: Record<string, string[]> = {}
 
     Object.entries(analysisResult.entities).forEach(([typeName, group]) => {
-      const typeFields = fieldsByType[typeName] || []
+      const known = findImportType(types, typeName)
+      const typeFields = known?.fields ?? []
       const ids: string[] = []
 
       group.results.forEach((entity) => {
@@ -405,7 +392,7 @@ export function ImportPreview({
 
         newMappingsById.set(id, {
           id,
-          entity_type: entity.detected_type,
+          entity_type: known?.type ?? entity.detected_type,
           include: true,
           nodeLabel: entity.obj.nodeLabel,
           node_id: entity?.node_id?.toString(),
@@ -452,19 +439,6 @@ export function ImportPreview({
   const [isImporting, setIsImporting] = useState(false)
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null)
 
-  const entityTypes = useMemo(() => {
-    if (!actionItems) return []
-    const types: string[] = []
-    actionItems.forEach((item) => {
-      if (item.children) {
-        item.children.forEach((c) => c.label && types.push(c.label))
-      } else if (item.label) {
-        types.push(item.label)
-      }
-    })
-    return [...new Set(types)]
-  }, [actionItems])
-
   const handleIncludeChange = useCallback((id: string, include: boolean) => {
     setMappingsById((prev) => {
       const mapping = prev.get(id)
@@ -481,19 +455,14 @@ export function ImportPreview({
         const mapping = prev.get(id)
         if (!mapping || mapping.entity_type === newType) return prev
 
-        const newFields = fieldsByType[newType] || []
-        const newData: Record<string, unknown> = {}
-        newFields.forEach((field) => {
-          newData[field] = mapping.data[field] ?? ''
-        })
-        newData.nodeLabel = mapping.nodeLabel
+        const newData = dataForType(findImportType(types, newType), mapping.data, mapping.nodeLabel)
 
         const newMap = new Map(prev)
         newMap.set(id, { ...mapping, entity_type: newType, data: newData })
         return newMap
       })
     },
-    [fieldsByType]
+    [types]
   )
 
   const handleLabelChange = useCallback((id: string, label: string) => {
@@ -549,7 +518,9 @@ export function ImportPreview({
         setIsImporting(false)
         toast(t('Import successful !'), {
           duration: 6000,
-          description: `${result.nodes_created} entities were imported. You can now display them with the layout commands.`,
+          description: t('Entities imported: {{count}}. Arrange them with the layout buttons.', {
+            count: result.nodes_created
+          }),
           action: {
             label: t('Beautify layout'),
             onClick: () => regenerateLayout(currentLayoutType)
@@ -580,9 +551,9 @@ export function ImportPreview({
 
   const getFieldsForType = useCallback(
     (typeName: string): string[] => {
-      return fieldsByType[typeName] || []
+      return findImportType(types, typeName)?.fields ?? []
     },
-    [fieldsByType]
+    [types]
   )
 
   const fieldsPerType = useMemo(() => {
@@ -659,7 +630,7 @@ export function ImportPreview({
           <TabsList className="w-full justify-start overflow-x-auto">
             {typeNames.map((name) => (
               <TabsTrigger key={name} value={name} className="flex-1">
-                {name} ({mappingsByType[name]?.length || 0})
+                {findImportType(types, name)?.label ?? name} ({mappingsByType[name]?.length || 0})
               </TabsTrigger>
             ))}
             <TabsTrigger key={'edges'} value={'edges'} className="flex-1">
@@ -683,7 +654,7 @@ export function ImportPreview({
                 <SimpleTypeTable
                   mappings={mappingsByType[name]}
                   fields={fieldsPerType[name]}
-                  entityTypes={entityTypes}
+                  entityTypes={types}
                   isDisabled={isLoadingActionItems}
                   currentPage={pagination.page}
                   itemsPerPage={pagination.perPage}
@@ -715,7 +686,9 @@ export function ImportPreview({
         </Button>
         <Button onClick={handleImport} disabled={isImporting}>
           {isImporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isImporting ? t('Importing...') : `Import ${includedCount} entities`}
+          {isImporting
+            ? t('Importing...')
+            : t('Import {{count}} entities', { count: includedCount })}
         </Button>
       </div>
     </div>

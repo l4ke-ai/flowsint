@@ -144,8 +144,11 @@ export default function AddItemDialog() {
     // Show optimistic success message
     toast(t('New {{type}} added to sketch.', { type: type.toLowerCase() }), {
       description: relatedNodeToAdd
-        ? `A new ${type.toLowerCase()} "${label}" was added to relation ${relatedNodeToAdd.nodeLabel}.`
-        : `A new ${type.toLowerCase()} "${label}" was added.`,
+        ? t('"{{label}}" is added and connected with "{{related}}".', {
+            label,
+            related: relatedNodeToAdd.nodeLabel
+          })
+        : t('"{{label}}" is added.', { label }),
       action: {
         label: t('Beautify layout'),
         onClick: () => regenerateLayout(currentLayoutType)
