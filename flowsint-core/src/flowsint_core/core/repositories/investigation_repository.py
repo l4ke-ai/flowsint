@@ -62,6 +62,11 @@ class InvestigationRepository(BaseRepository[Investigation]):
         return (
             self._db.query(InvestigationUserRole)
             .filter_by(user_id=user_id, investigation_id=investigation_id)
+            .filter(
+                InvestigationUserRole.investigation.has(
+                    Investigation.deleted_at.is_(None)
+                )
+            )
             .first()
         )
 

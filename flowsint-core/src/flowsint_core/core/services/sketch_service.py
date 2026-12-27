@@ -13,6 +13,7 @@ from ..graph import GraphNode, create_graph_service
 from ..models import Sketch
 from ..repositories import InvestigationRepository, SketchRepository
 from .base import BaseService
+from .deletion import finish_deletions_or_retry_later, mark_deleted
 from .exceptions import (
     DatabaseError,
     NotFoundError,
@@ -99,18 +100,9 @@ class SketchService(BaseService):
 
     def delete(self, sketch_id: UUID, user_id: UUID) -> None:
         sketch = self._get_sketch_with_permission(sketch_id, user_id, ["delete"])
-
-        try:
-            graph_service = create_graph_service(
-                sketch_id=str(sketch_id), enable_batching=False
-            )
-            graph_service.delete_all_sketch_nodes()
-        except Exception as e:
-            print(f"Neo4j cleanup error: {e}")
-            raise DatabaseError("Failed to clean up graph data")
-
-        self._sketch_repo.delete(sketch)
+        mark_deleted([sketch])
         self._commit()
+        finish_deletions_or_retry_later(self._db)
 
     # --- Graph operations ---
 

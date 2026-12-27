@@ -3,12 +3,11 @@ Investigation service for managing investigations and user roles.
 """
 
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, List, Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from ..graph import create_graph_service
 from ..models import Investigation, InvestigationUserRole, Sketch
 from ..repositories import (
     AnalysisRepository,
@@ -18,9 +17,9 @@ from ..repositories import (
 )
 from ..types import Role
 from .base import BaseService
+from .deletion import finish_deletions_or_retry_later, mark_deleted
 from .exceptions import (
     ConflictError,
-    DatabaseError,
     NotFoundError,
     PermissionDeniedError,
 )
@@ -38,8 +37,8 @@ class InvestigationService(BaseService):
         sketch_repo: SketchRepository,
         analysis_repo: AnalysisRepository,
         profile_repo: ProfileRepository,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(db, **kwargs)
         self._investigation_repo = investigation_repo
         self._sketch_repo = sketch_repo
@@ -125,27 +124,9 @@ class InvestigationService(BaseService):
             raise NotFoundError("Investigation not found")
 
         sketches = self._sketch_repo.get_by_investigation(investigation_id)
-        analyses = self._analysis_repo.get_by_investigation(investigation_id)
-
-        # Delete all nodes and relationships for each sketch in Neo4j
-        for sketch in sketches:
-            try:
-                graph_service = create_graph_service(
-                    sketch_id=str(sketch.id),
-                    enable_batching=False,
-                )
-                graph_service.delete_all_sketch_nodes()
-            except Exception as e:
-                print(f"Neo4j cleanup error for sketch {sketch.id}: {e}")
-                raise DatabaseError("Failed to clean up graph data")
-
-        for sketch in sketches:
-            self._sketch_repo.delete(sketch)
-        for analysis in analyses:
-            self._analysis_repo.delete(analysis)
-
-        self._investigation_repo.delete(investigation)
+        mark_deleted([investigation, *sketches])
         self._commit()
+        finish_deletions_or_retry_later(self._db)
 
     # ── Collaborator management ──────────────────────────────────────────
 
@@ -226,6 +207,8 @@ class InvestigationService(BaseService):
         entry = self._investigation_repo.update_user_role(
             target_user_id, investigation_id, [role]
         )
+        if not entry:
+            raise NotFoundError("Collaborator not found")
         self._commit()
         self._db.refresh(entry)
         return entry
