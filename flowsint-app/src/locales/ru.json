@@ -2848,6 +2848,8 @@
   "param:regions": "Регионы",
   "param:field": "Вид дел",
   "param:instance": "Инстанция",
+  "param:unverified": "Дела со скрытыми именами",
+  "Add the cases where the court hides the names. It found them by the surname only.": "Добавить дела, где суд скрыл имена. Суд нашёл их только по фамилии, это могут быть однофамильцы.",
   "param:article": "Статья УК РФ",
   "param:SCAMLYTICS_USERNAME": "Имя пользователя Scamalytics",
   "param:SCAMLYTICS_API_KEY": "Ключ Scamalytics",
