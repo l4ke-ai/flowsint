@@ -294,9 +294,13 @@ class FileToRuPassport(Enricher):
             if identifier is not None:
                 self.create_node(identifier)
                 self.create_relationship(individual, identifier, "HAS_IDENTIFIER")
-            self.log_graph_message(
-                f"(FileToRuPassport) passport data of {file.filename} added to the graph"
-            )
+            message = f"(FileToRuPassport) passport data of {file.filename} added to the graph"
+            if identifier is not None:
+                # Measured in docs/ru-passport-enricher.md
+                message += (
+                    ". Compare the number with the scan: 1 is sometimes read as 4"
+                )
+            self.log_graph_message(message)
         return results
 
 
