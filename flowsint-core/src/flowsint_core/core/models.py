@@ -17,11 +17,20 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    event,
     func,
 )
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.engine import Dialect
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    relationship,
+    with_loader_criteria,
+)
 from sqlalchemy.types import TypeDecorator
 
 from flowsint_core.core.enums import EventLevel
@@ -74,6 +83,8 @@ class Investigation(Base):
     )
     last_updated_at = mapped_column(DateTime(timezone=True), server_default=func.now())
     status = mapped_column(String, server_default="active")
+    # Hidden from now on, the data is removed after that, see services/deletion.py
+    deleted_at = mapped_column(DateTime(timezone=True), nullable=True)
     sketches = relationship("Sketch", back_populates="investigation")
     analyses = relationship("Analysis", back_populates="investigation")
     chats = relationship("Chat", back_populates="investigation")
@@ -168,13 +179,16 @@ class Sketch(Base):
         nullable=True,
     )
     status = mapped_column(String, server_default="active")
+    # Hidden from now on, the data is removed after that, see services/deletion.py
+    deleted_at = mapped_column(DateTime(timezone=True), nullable=True)
     investigation_id = mapped_column(
         Uuid,
         ForeignKey("investigations.id", onupdate="CASCADE", ondelete="CASCADE"),
     )
     investigation = relationship("Investigation", back_populates="sketches")
     last_updated_at = mapped_column(DateTime(timezone=True), server_default=func.now())
-    scans = relationship("Scan", back_populates="sketch")
+    # The database deletes the scans with the sketch
+    scans = relationship("Scan", back_populates="sketch", passive_deletes=True)
 
     __table_args__ = (
         Index("idx_sketches_investigation_id", "investigation_id"),
@@ -472,3 +486,22 @@ class HimeraImport(Base):
         Index("idx_himera_imports_sketch_sha", "sketch_id", "pdf_sha256"),
         Index("idx_himera_imports_owner_id", "owner_id"),
     )
+
+
+@event.listens_for(Session, "do_orm_execute")
+def hide_deleted(state: ORMExecuteState) -> None:
+    """No query finds a deleted investigation or sketch unless it asks to."""
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.is_relationship_load
+        and not state.execution_options.get("include_deleted", False)
+    ):
+        state.statement = state.statement.options(
+            *(
+                with_loader_criteria(
+                    model, model.deleted_at.is_(None), include_aliases=True
+                )
+                for model in (Investigation, Sketch)
+            )
+        )
