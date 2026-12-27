@@ -33,7 +33,7 @@ def save_outcome(scan: Scan, results: Any, enricher: Enricher) -> None:
         # A legacy Column(), see run_enricher
         scan.error = "\n".join(dict.fromkeys(enricher.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
     scan.details = to_json_serializable(results)
-    scan.results_count = len(results) if isinstance(results, (list, dict)) else None
+    scan.results_count = enricher.count_results(results)
     scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
 

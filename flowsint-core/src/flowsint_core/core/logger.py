@@ -10,19 +10,22 @@ Architecture:
 """
 
 import atexit
+import logging
 import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from queue import Empty, Queue
-from typing import Dict, Iterator, List, Optional, Tuple, Union
-from uuid import UUID
+from typing import Dict, Iterator, List, NamedTuple, Optional, Union
+from uuid import UUID, uuid4
+
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from ..tasks.event import emit_event_task
 from .enums import EventLevel
 from .models import Log
-from .postgre_db import get_db
+from .postgre_db import SessionLocal
 from .redaction import redact
 
 # Errors of the current run. Most enrichers catch their errors and only log
@@ -39,6 +42,19 @@ def collect_errors() -> Iterator[List[str]]:
         yield errors
     finally:
         _run_errors.reset(token)
+
+
+class LogEntry(NamedTuple):
+    sequence: int
+    id: UUID
+    created_at: datetime
+    sketch_id: str
+    level: EventLevel
+    content: Dict
+
+
+# How many messages wait for the database at most, the oldest are dropped first
+MAX_UNSAVED = 10_000
 
 
 class LoggerSingleton:
@@ -87,8 +103,11 @@ class LoggerSingleton:
         self._batch_size = batch_size
         self._flush_interval = flush_interval
 
-        # Queue for batch insertion (contains: sequence, timestamp, sketch_id, level, content)
-        self._log_queue: "Queue[Tuple[int, datetime, str, EventLevel, Dict]]" = Queue()
+        # Queue for batch insertion
+        self._log_queue: "Queue[LogEntry]" = Queue()
+        # Messages the database could not take yet, see _keep()
+        self._unsaved: List[LogEntry] = []
+        self._flush_lock = threading.Lock()
 
         # Monotonic sequence counter for ordering (thread-safe with lock)
         self._sequence_counter = 0
@@ -140,62 +159,81 @@ class LoggerSingleton:
         Args:
             force: If True, flush all logs regardless of batch size
         """
-        if self._log_queue.empty():
+        if self._log_queue.empty() and not self._unsaved:
             return
+        if not self._flush_lock.acquire(blocking=force):
+            return  # another thread is writing
+        try:
+            self._write_pending(force)
+        finally:
+            self._flush_lock.release()
 
-        logs_to_insert: List[Tuple[int, datetime, str, EventLevel, Dict]] = []
-
-        # Collect logs from queue
-        while not self._log_queue.empty() and (
-            force or len(logs_to_insert) < self._batch_size
-        ):
+    def _write_pending(self, force: bool) -> None:
+        batch, self._unsaved = self._unsaved, []
+        while force or len(batch) < self._batch_size:
             try:
-                logs_to_insert.append(self._log_queue.get_nowait())
+                batch.append(self._log_queue.get_nowait())
             except Empty:
                 break
-
-        if not logs_to_insert:
+        if not batch:
             return
 
-        # Sort logs by sequence number to maintain order
-        logs_to_insert.sort(key=lambda x: x[0])  # x[0] is the sequence number
-
-        # Batch insert to database
+        batch.sort(key=lambda entry: entry.sequence)
         try:
-            db = next(get_db())
-        except (StopIteration, RuntimeError) as e:
-            # Generator exhausted or error getting DB - log to standard logging
-            import logging
+            self._save(batch)
+        except DBAPIError as e:
+            if isinstance(e, OperationalError) or e.connection_invalidated:
+                self._keep(batch, e)
+            else:
+                self._save_one_by_one(batch)
+        except Exception:
+            self._save_one_by_one(batch)
 
-            logging.error(f"Failed to get database session: {e}")
-            return
-
+    def _save(self, batch: "List[LogEntry]") -> None:
+        db = SessionLocal()
         try:
-            log_objects = []
-            for sequence, timestamp, sketch_id, level, content in logs_to_insert:
-                log = Log(
-                    sketch_id=str(sketch_id),
-                    type=level.value,
-                    content=content,
-                    created_at=timestamp,  # Use application-side timestamp
-                )
-                log_objects.append(log)
-
-            db.add_all(log_objects)
+            db.add_all(
+                [
+                    Log(
+                        id=entry.id,
+                        sketch_id=UUID(entry.sketch_id),
+                        type=entry.level.value,
+                        content=entry.content,
+                        created_at=entry.created_at,  # Use application-side timestamp
+                    )
+                    for entry in batch
+                ]
+            )
             db.commit()
-
-            # Refresh to get IDs (needed for event emission tracking)
-            for log in log_objects:
-                db.refresh(log)
-
-        except Exception as e:
+        except Exception:
             db.rollback()
-            # Log to standard logging as fallback
-            import logging
-
-            logging.error(f"Failed to batch insert logs: {e}")
+            raise
         finally:
             db.close()
+
+    def _save_one_by_one(self, batch: "List[LogEntry]") -> None:
+        """One message the database refuses must not take the others with it.
+
+        For example, one of a sketch that has been deleted meanwhile, or one
+        saved just before the connection broke.
+        """
+        for number, entry in enumerate(batch):
+            try:
+                self._save([entry])
+            except OperationalError as e:
+                self._keep(batch[number:], e)
+                return
+            except Exception as e:
+                # Without the parameters: they are the text of the message
+                logging.error(f"Failed to insert a log: {getattr(e, 'orig', e)}")
+
+    def _keep(self, batch: "List[LogEntry]", error: DBAPIError) -> None:
+        """Keep the messages for the next flush, the database is not available."""
+        lost = max(0, len(batch) - MAX_UNSAVED)
+        self._unsaved = batch[lost:]
+        logging.error(
+            f"Failed to insert logs, {len(self._unsaved)} wait, {lost} are lost: {error.orig}"
+        )
 
     def _emit_event(
         self, log_id: str, sketch_id: str, level: EventLevel, content: Dict
@@ -213,8 +251,6 @@ class LoggerSingleton:
             emit_event_task.apply(args=[log_id, str(sketch_id), level, content])
         except Exception as e:
             # Don't let event emission errors break logging
-            import logging
-
             logging.error(f"Failed to emit event: {e}")
 
     def _log(
@@ -240,17 +276,16 @@ class LoggerSingleton:
         sequence = self._get_next_sequence()
         timestamp = datetime.now(timezone.utc)
 
-        # Generate a temporary ID for immediate event emission
-        import uuid
-
-        temp_log_id = str(uuid.uuid4())
+        # One ID in the event and in the database, so that they can be matched
+        log_id = uuid4()
 
         # 1. IMMEDIATE: Emit event for real-time display
-        self._emit_event(temp_log_id, str(sketch_id), level, content)
+        self._emit_event(str(log_id), str(sketch_id), level, content)
 
         # 2. BATCHED: Queue for database insertion with ordering info
-        # Format: (sequence, timestamp, sketch_id, level, content)
-        self._log_queue.put((sequence, timestamp, str(sketch_id), level, content))
+        self._log_queue.put(
+            LogEntry(sequence, log_id, timestamp, str(sketch_id), level, content)
+        )
 
         # 3. Check if we should flush immediately (batch size reached)
         if self._log_queue.qsize() >= self._batch_size:
@@ -295,22 +330,17 @@ class LoggerSingleton:
         # Also publish to status channel for graph refresh. The event is always
         # COMPLETED: a failed run may have written a part of its data too.
         try:
-            import uuid
-
-            temp_log_id = str(uuid.uuid4())
             from ..tasks.event import emit_status_event_task
 
             emit_status_event_task.apply(
                 args=[
-                    temp_log_id,
+                    str(uuid4()),
                     str(sketch_id),
                     EventLevel.COMPLETED,
                     redact(message),
                 ]
             )
         except Exception as e:
-            import logging
-
             logging.error(f"Failed to emit status event: {e}")
 
     def pending(self, sketch_id: Union[str, UUID], message: Dict) -> None:

@@ -182,6 +182,16 @@ class FlowOrchestrator(Enricher):
         finally:
             loop.close()
 
+    def count_results(self, results: Any) -> int:
+        """What all steps have found. The branches may share a step, it counts once."""
+        found = {
+            step["nodeId"]: len(step["outputs"])
+            for branch in results["branches"]
+            for step in branch["steps"]
+            if step["status"] == "completed"
+        }
+        return sum(found.values())
+
     async def _async_scan(self, values: List[Any]) -> Dict[str, Any]:
         """
         The actual async implementation of the scan logic

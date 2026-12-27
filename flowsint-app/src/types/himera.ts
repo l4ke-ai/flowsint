@@ -98,7 +98,7 @@ export interface HimeraImport {
 }
 
 export interface HimeraExecuteResult {
-  status: 'completed' | 'completed_with_errors'
+  status: 'completed' | 'completed_with_errors' | 'failed'
   nodes_written: number
   edges_written: number
   skipped_relationships: number
