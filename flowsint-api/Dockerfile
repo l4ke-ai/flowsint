@@ -43,6 +43,8 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     libcairo2 \
+    libimage-exiftool-perl \
+    libarchive-zip-perl \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -85,6 +87,8 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     libcairo2 \
+    libimage-exiftool-perl \
+    libarchive-zip-perl \
     curl \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
