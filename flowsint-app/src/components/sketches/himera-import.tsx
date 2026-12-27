@@ -305,12 +305,14 @@ function Preview({
           })
         )
       } else {
-        toast.warning(t('Import Completed with Errors'), {
-          description: res.errors.slice(0, 3).join('\n')
-        })
+        // The panel stays open: the import can be repeated without a new analysis
+        const description = res.errors.slice(0, 3).join('\n')
+        if (res.status === 'failed') toast.error(t('Import failed'), { description })
+        else toast.warning(t('Import Completed with Errors'), { description })
       }
       refetchGraph()
       void queryClient.invalidateQueries({ queryKey: ['openrouter-balance', sketchId] })
+      if (res.status !== 'completed') return
       queryClient.removeQueries({ queryKey: ['himera-import-active', sketchId] })
       onSuccess()
     } catch (error) {

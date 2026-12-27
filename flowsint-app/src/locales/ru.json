@@ -270,6 +270,7 @@
   "Image": "Изображение",
   "Import": "Импорт",
   "Import Completed with Errors": "Импорт завершён с ошибками",
+  "Import failed": "Импорт не удался",
   "Import Successful!": "Импорт выполнен успешно!",
   "Import data": "Импорт данных",
   "Import entities": "Импорт сущностей",

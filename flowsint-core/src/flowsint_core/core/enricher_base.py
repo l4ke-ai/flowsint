@@ -386,7 +386,7 @@ class Enricher(ABC):
         """
         Generic preprocess that validates and converts input using InputType.
         Automatically handles dicts, objects, and strings (using the model's primary field).
-        Invalid items are skipped silently.
+        Invalid items are skipped, execute() tells how many.
 
         Note: InputType should be defined as the base type (e.g., Ip, Domain),
         not as a List (e.g., List[Ip]). The preprocess method expects a list of values
@@ -425,14 +425,6 @@ class Enricher(ABC):
             except Exception:
                 continue
 
-        if len(cleaned) == 0:
-            Logger.warn(
-                self.sketch_id,
-                {
-                    "message": f"No valid input were provided to enricher '{self.name()}'."
-                },
-            )
-            return values
         return cleaned
 
     # input_data's real element type is whatever the subclass's InputType
@@ -485,6 +477,10 @@ class Enricher(ABC):
             return EventLevel.COMPLETED
         return EventLevel.WARNING if self.found else EventLevel.FAILED
 
+    def count_results(self, results: Any) -> Optional[int]:
+        """How many entities a run has found, None if it cannot be told."""
+        return len(results) if isinstance(results, list) else None
+
     def log_outcome(self, title: str) -> None:
         """The last line of a run in the log."""
         text = {
@@ -515,6 +511,13 @@ class Enricher(ABC):
             try:
                 await self.async_init()
                 preprocessed = self.preprocess(values)
+                if skipped := len(values) - len(preprocessed):
+                    # Without the values: they may be personal data
+                    expected = getattr(self.InputType, "__name__", self.InputType)
+                    message = f"{skipped} of {len(values)} inputs do not fit the type {expected}"
+                    if not preprocessed:
+                        raise ValueError(message)
+                    Logger.warn(self.sketch_id, {"message": f"{message}, skipped."})
                 processed = await self.process_inputs(preprocessed)
             finally:
                 # What was found before a failure must not be lost
