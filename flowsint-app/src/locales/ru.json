@@ -2745,6 +2745,7 @@
   "enricher:email_to_gravatar": "Профиль Gravatar",
   "enricher:email_to_intelligence": "Утечки по почте (DeHashed)",
   "enricher:email_to_username": "Имя пользователя из почты",
+  "enricher:file_to_himera_report": "Отчёт Himera Search",
   "enricher:file_to_ru_passport": "Паспорт РФ со скана",
   "enricher:identifier_to_egrul": "ЕГРЮЛ / ЕГРИП по номеру",
   "enricher:individual_to_court_cases": "Судебные дела",

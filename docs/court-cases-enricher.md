@@ -56,31 +56,23 @@ sudrf-mcp: `EXACT` — ФИО совпало полностью, `PROBABLE` — 
 1. Репозиторий sudrf-mcp закрытый: попросите доступ у владельцев организации l4ke-ai. Без него обогатитель
    не работает.
 2. Разверните сервер по его README. Он обращается к судам только через свой WireGuard-туннель.
-3. Подключите celery к внутренней сети сервера файлом `docker-compose.sudrf.yml` рядом с
-   `docker-compose.prod.yml`:
-
-   ```yaml
-   services:
-     celery:
-       networks: [flowsint_network, sudrf]
-   networks:
-     sudrf:
-       external: true
-       name: sudrf-mcp_backend
-   ```
-
-4. Добавьте адрес в `.env` и запустите Flowsint с обоими файлами:
+3. Добавьте в `.env` адрес сервера и его токен (`MCP_BEARER_TOKEN` из `.env` сервера):
 
    ```
    MCP_SERVERS=sudrf=http://parser:8765/mcp
+   MCP_SUDRF_TOKEN=<токен>
    ```
+
+   Если в `MCP_SERVERS` уже есть другие серверы, перечислите их через запятую. Имя `parser` в адресе
+   менять нельзя: другие имена сервер не принимает.
+4. Запустите Flowsint вместе с файлом, который подключает celery к внутренней сети сервера:
 
    ```bash
    docker compose -f docker-compose.prod.yml -f docker-compose.sudrf.yml up -d
    ```
 
-   Имя `parser` в адресе менять нельзя: другие имена сервер не принимает.
-5. Сохраните `MCP_BEARER_TOKEN` сервера в хранилище ключей под именем `MCP_SUDRF_TOKEN`.
+С токеном из `.env` искать дела может любой пользователь установки. Чтобы доступ был только у некоторых,
+не задавайте его: пусть они сохранят токен в своём хранилище ключей под именем `MCP_SUDRF_TOKEN`.
 
 Подробнее об адресах и ошибках: [mcp-servers.md](mcp-servers.md).
 
