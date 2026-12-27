@@ -62,6 +62,7 @@ export interface PreviewEdge {
   from_obj: { label: string }
   to_obj: { label: string }
   label: string
+  properties?: Record<string, unknown>
 }
 
 export interface ImportAnalysisResult {

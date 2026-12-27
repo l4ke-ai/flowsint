@@ -28,6 +28,7 @@ class Edge:
     from_id: str | None
     to_id: str | None
     label: str
+    properties: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

@@ -393,7 +393,8 @@ export function ImportPreview({
       const ids: string[] = []
 
       group.results.forEach((entity) => {
-        const data: Record<string, unknown> = {}
+        // Attributes without a field in the form are imported as well
+        const data: Record<string, unknown> = { ...entity.obj }
         typeFields.forEach((field) => {
           data[field] = entity.obj[field] ?? ''
         })

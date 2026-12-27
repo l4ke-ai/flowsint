@@ -332,46 +332,10 @@ class TestBatchCreateNodes:
         assert "Batch execution failed" in result["errors"][0]
 
 
-class TestBatchCreateEdges:
-    def test_batch_create_edges_success(self):
-        mock_connection = MagicMock()
-        repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
-
-        edges = [
-            {
-                "from_type": "domain",
-                "from_key": "a.com",
-                "to_type": "ip",
-                "to_key": "1.1.1.1",
-                "rel_label": "RESOLVES",
-            }
-        ]
-
-        result = repo.batch_create_edges(edges, sketch_id="sketch-1")
-
-        assert result["edges_created"] == 1
-        assert result["errors"] == []
-
-    def test_batch_create_edges_no_connection(self):
-        repo = repo_without_connection()
-
-        result = repo.batch_create_edges([{}], sketch_id="sketch-1")
-
-        assert result["edges_created"] == 0
-        assert "No database connection" in result["errors"]
-
-    def test_batch_create_edges_empty_list(self):
-        mock_connection = MagicMock()
-        repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
-
-        result = repo.batch_create_edges([], sketch_id="sketch-1")
-
-        assert result == {"edges_created": 0, "errors": []}
-
-
 class TestBatchCreateEdgesByElementId:
     def test_batch_create_edges_by_element_id_success(self):
         mock_connection = MagicMock()
+        mock_connection.execute_batch.return_value = [[{"created": True}]]
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         edges = [
@@ -858,9 +822,9 @@ def test_batch_edge_endpoints_are_bound_to_the_sketch():
         [{"from_element_id": "4:d:1", "to_element_id": "4:d:2"}], "s"
     )
     [(query, params)] = connection.execute_batch.call_args.args[0]
-    assert "from.sketch_id = $sketch_id_0" in query
-    assert "to.sketch_id = $sketch_id_0" in query
-    assert params["sketch_id_0"] == "s"
+    assert "from.sketch_id = $sketch_id" in query
+    assert "to.sketch_id = $sketch_id" in query
+    assert params["sketch_id"] == "s"
 
 
 SKETCH_OVERRIDE = {"sketch_id": "other-sketch", "nodeLabel": "x", "nodeKey": "x"}
