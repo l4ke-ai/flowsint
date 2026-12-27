@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from ..models import InvestigationUserRole
+from ..models import Investigation, InvestigationUserRole
 from ..types import Role
 
 T = TypeVar("T")
@@ -26,7 +26,12 @@ class BaseRepository(Generic[T]):
             allowed_roles = [Role.OWNER, Role.ADMIN, Role.EDITOR, Role.VIEWER]
         role_entries = (
             self._db.query(InvestigationUserRole)
-            .filter(InvestigationUserRole.user_id == user_id)
+            .filter(
+                InvestigationUserRole.user_id == user_id,
+                InvestigationUserRole.investigation.has(
+                    Investigation.deleted_at.is_(None)
+                ),
+            )
             .all()
         )
         inv_ids = set()
@@ -38,7 +43,8 @@ class BaseRepository(Generic[T]):
         return inv_ids
 
     def get_by_id(self, id: UUID) -> Optional[T]:
-        return self._db.query(self.model).filter(self.model.id == id).first()
+        query = self._db.query(self.model)
+        return query.filter(self.model.id == id).first()  # type: ignore[attr-defined]
 
     def get_all(self) -> List[T]:
         return self._db.query(self.model).all()
