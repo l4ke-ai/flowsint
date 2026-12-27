@@ -223,6 +223,17 @@ class IndividualToCourtCases(Enricher):
                 "description": "Article of the Criminal Code, only for criminal cases: 159 or 159.2.",
                 "required": False,
             },
+            {
+                "name": "unverified",
+                "type": "select",
+                "description": "Add the cases where the court hides the names. It found them by the surname only.",
+                "required": False,
+                "default": "no",
+                "options": [
+                    {"label": "Yes", "value": "yes"},
+                    {"label": "No", "value": "no"},
+                ],
+            },
         ]
 
     @classmethod
@@ -296,7 +307,19 @@ class IndividualToCourtCases(Enricher):
         cases: Cases = await mcp.read(
             f"sudrf://search/{task_id}/results", Cases, timeout=READ_TIMEOUT
         )
-        return [self._save(person, name, case) for case in cases.rows]
+        rows = cases.rows
+        if self.params.get("unverified") != "yes":
+            rows = [case for case in rows if case.participantMatch != "UNVERIFIED"]
+        if skipped := len(cases.rows) - len(rows):
+            Logger.warn(
+                self.sketch_id,
+                {
+                    "message": f"[sudrf] {skipped} cases are not added: the courts "
+                    "found them by the surname only and hide the names. The parameter "
+                    '"unverified" adds them.'
+                },
+            )
+        return [self._save(person, name, case) for case in rows]
 
     def _show_progress(self, message: str) -> None:
         Logger.info(self.sketch_id, {"message": f"[sudrf] {message}"})

@@ -176,6 +176,22 @@ async def test_namesakes_are_not_merged_and_a_case_is_not_repeated(sudrf, graph,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("params, added", [({}, 1), ({"unverified": "yes"}, 2)])
+async def test_cases_with_hidden_names_are_added_only_on_request(
+    sudrf, make, log_records, params, added
+):
+    """Courts search by the surname: all its bearers would be tied to one person."""
+    hidden = row(caseNumber="1-3/2025", participantMatch="UNVERIFIED", people=[])
+    sudrf(row(participantMatch="PROBABLE"), hidden)
+
+    assert len(await run_pipeline(make(**params), person())) == added
+
+    told = [r for r in log_records if "1 cases are not added" in str(r)]
+    assert len(told) == 2 - added
+    assert failures(log_records) == []
+
+
+@pytest.mark.asyncio
 async def test_no_cases_is_a_success(sudrf, make):
     sudrf()
     enricher = make()
