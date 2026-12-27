@@ -19,6 +19,28 @@ real passport scans, and never put real field values into tests or logs.
   - `Individual -[EXTRACTED_FROM]-> File` and `Individual -[HAS_IDENTIFIER]-> Identifier`.
 - The scan is not stored. Logs carry only the document type and counts, never field values.
 
+## Quality
+
+Measured on 27.12.2026 with RussianDocsOCR 4.13.0 on the 100 invented passports of
+[MIDV-2020](https://arxiv.org/abs/2107.00396), `min_confidence` 0.6. Share of documents where the field is right:
+
+| Field | Original images | Scans | Phone photos |
+|---|---|---|---|
+| Surname | 1.00 | 1.00 | 0.90 |
+| Name | 1.00 | 1.00 | 0.93 |
+| Patronymic | 1.00 | 1.00 | 0.91 |
+| Birth date | 1.00 | 1.00 | 0.93 |
+| Gender | 1.00 | 1.00 | 0.94 |
+| **Series and number** | **0.54** | **0.61** | **0.63** |
+
+> [!WARNING]
+> **Always compare the number with the scan.** The digit 1 is often read as 4, most of all as the third digit of
+> the series, and the service is as confident as in a right number. On scans this is the only mistake. The numbers
+> of MIDV-2020 are printed in a font that may differ from real passports, so on them the share can be different.
+
+Four photos of 100 were not taken for a passport. The others are taken in low light, at an angle, with glare or on
+a busy background. How to repeat: [`scripts/passport-quality`](../scripts/passport-quality/README.md).
+
 ## Configuration
 
 | Variable | Where | Meaning |
