@@ -5,6 +5,7 @@ import { useLayoutStore } from '@/stores/layout-store'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/query-keys'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 export function useLaunchEnricher(askUser: boolean = false) {
   const { confirm } = useConfirm()
@@ -20,9 +21,9 @@ export function useLaunchEnricher(askUser: boolean = false) {
     if (!sketch_id) return toast.error(t('Could not find the graph.'))
     if (askUser) {
       const confirmed = await confirm({
-        title: t('{{name}} scan', { name: enricherName }),
+        title: t('{{name}} scan', { name: enricherTitle(enricherName) }),
         message: t("You're about to launch {{name}} enricher on {{n}} items.", {
-          name: enricherName,
+          name: enricherTitle(enricherName),
           n: node_ids.length
         })
       })
@@ -35,7 +36,10 @@ export function useLaunchEnricher(askUser: boolean = false) {
     toast.promise(enricherService.launch(enricherName, body), {
       loading: t('Loading...'),
       success: () =>
-        t('Enricher {{name}} has been launched on {{n}} items.', { name: enricherName, n: count }),
+        t('Enricher {{name}} has been launched on {{n}} items.', {
+          name: enricherTitle(enricherName),
+          n: count
+        }),
       error: () => t('An error occurred launching enricher.')
     })
     queryClient.invalidateQueries({

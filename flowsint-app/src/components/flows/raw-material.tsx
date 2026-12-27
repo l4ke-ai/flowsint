@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { SkeletonList } from '../shared/skeleton-list'
 import { flowService } from '@/api/flow-service'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 export default function RawMaterial() {
   const {
@@ -32,6 +33,7 @@ export default function RawMaterial() {
       const filtered = items.filter(
         (item) =>
           item.name.toLowerCase().includes(term) ||
+          enricherTitle(item.name).toLowerCase().includes(term) ||
           item.class_name.toLowerCase().includes(term) ||
           (item.documentation && item.documentation.toLowerCase().includes(term))
       )

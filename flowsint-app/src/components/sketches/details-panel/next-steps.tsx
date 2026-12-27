@@ -11,6 +11,7 @@ import { useLaunchEnricher } from '@/hooks/use-launch-enricher'
 import { capitalizeFirstLetter } from '@/lib/utils'
 import type { Enricher, NextSteps } from '@/types'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 
 const sourceNote = ({ source, ai_error }: NextSteps) => {
@@ -44,7 +45,9 @@ export function NextStepsList({
           return (
             <li key={step.name} className="flex items-start gap-2 rounded-md border p-2">
               <div className="min-w-0 flex-1 space-y-1 text-xs">
-                <div className="font-medium break-words">{step.name}</div>
+                <div className="font-medium break-words" title={step.name}>
+                  {enricherTitle(step.name)}
+                </div>
                 {step.reason && <p className="break-words">{step.reason}</p>}
                 {/* The model may leave out a limit, such as "France only" */}
                 <p className="break-words text-muted-foreground">{enricher?.description}</p>
@@ -74,7 +77,7 @@ export function NextStepsList({
                 variant="ghost"
                 className="size-7 shrink-0"
                 disabled={!enricher}
-                aria-label={t('Launch {{name}}', { name: step.name })}
+                aria-label={t('Launch {{name}}', { name: enricherTitle(step.name) })}
                 onClick={() => enricher && onLaunch(enricher)}
               >
                 <Play className="size-3.5" />

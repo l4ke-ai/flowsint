@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from '../ui/alert'
 import { useIcon } from '@/hooks/use-icon'
 import { flowService } from '@/api/flow-service'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 const FlowSheet = () => {
   const openFlowSheet = useFlowStore((state) => state.openFlowSheet)
@@ -48,6 +49,7 @@ const FlowSheet = () => {
       return (
         enricher.class_name.toLowerCase().includes(term) ||
         enricher.name.toLowerCase().includes(term) ||
+        enricherTitle(enricher.name).toLowerCase().includes(term) ||
         enricher.module.toLowerCase().includes(term) ||
         enricher.inputs.type.toLowerCase().includes(term) ||
         enricher.outputs.type.toLowerCase().includes(term) ||
@@ -206,7 +208,7 @@ const EnricherItem = memo(({ enricher, onClick }: { enricher: Enricher; onClick:
               <div className="flex items-center gap-2 truncate text-ellipsis">
                 {Icon && Icon({ size: 24 })}
                 <h3 className="text-sm font-medium truncate text-ellipsis">
-                  {enricher.class_name}
+                  {enricherTitle(enricher.name, enricher.class_name)}
                 </h3>
               </div>
               <p className="text-sm font-normal opacity-60 truncate text-ellipsis">
