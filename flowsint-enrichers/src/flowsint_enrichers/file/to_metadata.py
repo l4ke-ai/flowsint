@@ -187,13 +187,7 @@ def describe(file: File, size: int, sha256: str, tags: Mapping[str, Any]) -> Fil
         "metadata": original_values(tags),
     }
     update = {k: v for k, v in found.items() if getattr(file, k) in (None, "")} | extra
-    return file.model_copy(
-        update={
-            # The hash would otherwise make it another entity
-            "nodeKey": file.nodeKey or file.compute_key(),
-            **{k: v for k, v in update.items() if v is not None},
-        }
-    )
+    return file.model_copy(update={k: v for k, v in update.items() if v is not None})
 
 
 def _sha256(path: Path) -> str:
