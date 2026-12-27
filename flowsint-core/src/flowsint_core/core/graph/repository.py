@@ -25,6 +25,23 @@ def _label(name: Any, parameter: str) -> str:
     return f"$(${parameter})"
 
 
+# What the user arranges in the graph: set for a new node only, so that writing
+# the same entity again does not move or repaint it
+LAYOUT = frozenset(
+    {
+        "x",
+        "y",
+        "nodeSize",
+        "nodeColor",
+        "nodeIcon",
+        "nodeImage",
+        "nodeFlag",
+        "nodeShape",
+        "nodeMetadata.created_at",
+    }
+)
+
+
 class Neo4jGraphRepository:
     """
     Neo4j main implementation of the graph repository.
@@ -131,7 +148,9 @@ class Neo4jGraphRepository:
     ) -> Tuple[str, Dict[str, Any]]:
         node_key = node_obj["nodeKey"]
         params = {
-            "props": node_obj,  # flat with keys containing "."
+            # flat with keys containing "."
+            "props": {k: v for k, v in node_obj.items() if k not in LAYOUT},
+            "layout": {k: v for k, v in node_obj.items() if k in LAYOUT},
             "node_type": node_obj.get("nodeType"),
             "node_label": node_obj.get("nodeLabel"),
             "node_key": node_key,
@@ -151,7 +170,9 @@ class Neo4jGraphRepository:
         FOREACH (node IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
             SET node.nodeKey = $node_key)
         MERGE (n:<label> { nodeKey: $node_key, sketch_id: $sketch_id })
-        ON CREATE SET n.created_at = $created_at, n.nodeLabel = $node_key
+        ON CREATE SET n.created_at = $created_at, n.nodeLabel = $node_key,
+            n.deleted_at = $created_at
+        SET n += CASE WHEN n.deleted_at IS NULL THEN {} ELSE $layout END
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
         RETURN elementId(n) AS id
@@ -868,8 +889,17 @@ class Neo4jGraphRepository:
         SET moved.deleted_at = null
         """
         edge = "[moved:$(type(r)) {sketch_id: $sketch_id}]"
-        [updated, *_] = self._connection.execute_batch(
+        [_, updated, *_] = self._connection.execute_batch(
             [
+                (
+                    # Lock the target first: nobody can delete it from here on
+                    """
+                    MATCH (n) WHERE elementId(n) = $target_id
+                        AND n.sketch_id = $sketch_id
+                    SET n.sketch_id = $sketch_id
+                    """,
+                    params,
+                ),
                 (
                     """
                     MATCH (n) WHERE elementId(n) = $target_id
@@ -894,6 +924,9 @@ class Neo4jGraphRepository:
                 (
                     # Without the old key nothing written later brings the node back
                     """
+                    MATCH (target) WHERE elementId(target) = $target_id
+                        AND target.sketch_id = $sketch_id
+                        AND target.deleted_at IS NULL
                     MATCH (old)
                     WHERE elementId(old) IN $merged_ids AND old.sketch_id = $sketch_id
                         AND old.deleted_at IS NULL
