@@ -1,0 +1,22 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 13
+skinparam roundCorner 14
+skinparam ArrowColor #F0605A
+skinparam ArrowFontColor #8A8F98
+left to right direction
+rectangle "Расследование\nпапка по одной теме" as case
+rectangle "Скетч\nодин граф" as sketch
+rectangle "Сущность\nчеловек, фирма, домен" as a
+rectangle "Другая сущность" as b
+rectangle "Обогатитель\nищет в источнике" as e
+rectangle "Поток\nнесколько обогатителей подряд" as f
+case --> sketch : содержит
+sketch --> a : содержит
+a --> b : связь
+a --> e : запуск
+e --> b : добавляет
+f --> e : запускает
+@enduml
