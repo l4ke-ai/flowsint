@@ -116,6 +116,7 @@ def branch(branch_id, names):
     steps = [
         {
             "nodeId": f"{name}-1",
+            "enricher_name": name,
             "type": "enricher",
             "inputs": {},
             "outputs": {},
