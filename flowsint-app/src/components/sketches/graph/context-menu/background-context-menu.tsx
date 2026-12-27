@@ -35,6 +35,7 @@ import { sketchService } from '@/api/sketch-service'
 import { usePermissions } from '@/hooks/use-can'
 import type { PendingEnricherLaunch } from '@/components/sketches/enricher-params-sheet'
 
+import { enricherTitle, matchesEnricher } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 interface GraphContextMenuProps {
   nodes: GraphNode[]
@@ -105,10 +106,7 @@ export default function BackgroundContextMenu({
   const filteredEnrichers =
     enrichers?.filter((enricher: Enricher) => {
       if (!enrichersSearchQuery.trim()) return true
-      const query = enrichersSearchQuery.toLowerCase().trim()
-      const matchesName = enricher.name?.toLowerCase().includes(query)
-      const matchesDescription = enricher.description?.toLowerCase().includes(query)
-      return matchesName || matchesDescription
+      return matchesEnricher(enricher, enrichersSearchQuery)
     }) || []
 
   const filteredFlows =
@@ -290,7 +288,7 @@ export default function BackgroundContextMenu({
                                 <BadgeCheck className="h-3 w-3 text-green-400" />
                               )}{' '}
                             </span>{' '}
-                            {enricher.name || '(Unnamed enricher)'}
+                            {enricherTitle(enricher.name) || '(Unnamed enricher)'}
                             {enricher.params_schema?.length ? (
                               <span title={t('Requires configuration')}>
                                 <Settings className="h-3 w-3 text-muted-foreground shrink-0" />

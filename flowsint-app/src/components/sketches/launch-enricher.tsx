@@ -38,6 +38,7 @@ import {
   type PendingEnricherLaunch
 } from '@/components/sketches/enricher-params-sheet'
 
+import { enricherTitle, matchesEnricher } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 const LaunchEnricherOrFlowPanel = memo(
   ({
@@ -74,10 +75,7 @@ const LaunchEnricherOrFlowPanel = memo(
     const filteredEnrichers =
       enrichers?.filter((enricher: Enricher) => {
         if (!enrichersSearchQuery.trim()) return true
-        const query = enrichersSearchQuery.toLowerCase().trim()
-        const matchesName = enricher.name?.toLowerCase().includes(query)
-        const matchesDescription = enricher.description?.toLowerCase().includes(query)
-        return matchesName || matchesDescription
+        return matchesEnricher(enricher, enrichersSearchQuery)
       }) || []
 
     const filteredFlows =
@@ -246,7 +244,7 @@ const LaunchEnricherOrFlowPanel = memo(
                               <div className="flex items-center gap-3">
                                 <RadioGroupItem value={enricher.name} id={enricher.name} />
                                 <CardTitle className="text-base flex items-center gap-1.5">
-                                  {enricher.name}
+                                  {enricherTitle(enricher.name)}
                                   {enricher.params_schema?.length ? (
                                     <span title={t('Requires configuration')}>
                                       <Settings className="h-3 w-3 text-muted-foreground shrink-0" />
@@ -254,6 +252,12 @@ const LaunchEnricherOrFlowPanel = memo(
                                   ) : null}
                                 </CardTitle>
                               </div>
+
+                              {enricherTitle(enricher.name) !== enricher.name && (
+                                <p className="pl-7 font-mono text-xs text-muted-foreground">
+                                  {enricher.name}
+                                </p>
+                              )}
 
                               {enricher.description && (
                                 <CardDescription className="text-sm pl-7">

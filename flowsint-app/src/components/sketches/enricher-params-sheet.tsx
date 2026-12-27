@@ -23,6 +23,7 @@ import { keyService } from '@/api/key-service'
 import type { Key } from '@/types/key'
 import type { EnricherParamSchemaItem } from '@/types'
 
+import { enricherTitle, paramTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 /**
  * A launch the user started but that is waiting on parameter values. Node ids
@@ -105,7 +106,9 @@ function EnricherParamsForm({
   })
 
   const renderField = (param: EnricherParamSchemaItem) => {
-    const required = param.required ? t('{{name}} is required', { name: param.name }) : false
+    const required = param.required
+      ? t('{{name}} is required', { name: paramTitle(param.name) })
+      : false
 
     if (isVaultSecret(param)) {
       return (
@@ -132,7 +135,7 @@ function EnricherParamsForm({
           render={({ field: { onChange, value, ref } }) => (
             <Select onValueChange={onChange} value={value || ''}>
               <SelectTrigger ref={ref} id={param.name} className="w-full">
-                <SelectValue placeholder={t('Select {{name}}', { name: param.name })} />
+                <SelectValue placeholder={t('Select {{name}}', { name: paramTitle(param.name) })} />
               </SelectTrigger>
               <SelectContent>
                 {param.options?.map((option) => (
@@ -151,7 +154,7 @@ function EnricherParamsForm({
       <Input
         id={param.name}
         type={inputTypeFor(param.type)}
-        placeholder={param.default ?? param.name}
+        placeholder={param.default}
         className={errors[param.name] ? 'border-destructive' : ''}
         {...register(param.name, { required })}
       />
@@ -162,7 +165,7 @@ function EnricherParamsForm({
     <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
       <SheetHeader>
         <SheetTitle>
-          {t('Configure')} <span className="text-primary">{enricherName}</span>
+          {t('Configure')} <span className="text-primary">{enricherTitle(enricherName)}</span>
         </SheetTitle>
         <SheetDescription>
           {t('Set the parameters for this enricher, then launch it.')}
@@ -174,8 +177,13 @@ function EnricherParamsForm({
           <div className="space-y-2" key={param.name}>
             <div className="flex flex-col items-start">
               <Label htmlFor={param.name} className="text-sm font-medium">
-                {param.name}
+                {paramTitle(param.name)}
                 {param.required && <span className="text-destructive ml-1">*</span>}
+                {paramTitle(param.name) !== param.name && (
+                  <span className="font-mono text-xs font-normal text-muted-foreground">
+                    {param.name}
+                  </span>
+                )}
               </Label>
               {param.description && <p className="text-sm opacity-60">{param.description}</p>}
             </div>

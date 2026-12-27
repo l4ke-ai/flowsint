@@ -13,6 +13,7 @@ import { Button } from '../ui/button'
 import { ButtonHandle } from '../xyflow/button-handle'
 import { useIcon } from '@/hooks/use-icon'
 
+import { enricherTitle } from '@/lib/enricher-names'
 import { t } from '@/i18n'
 // Custom equality function to prevent unnecessary re-renders
 function areEqual(prevProps: EnricherNodeProps, nextProps: EnricherNodeProps) {
@@ -105,7 +106,9 @@ const EnricherNode = memo(({ data, isConnectable }: EnricherNodeProps) => {
             </div>
             <div className="flex items-center gap-2 truncate text-ellipsis">
               {Icon && <Icon size={24} />}
-              <div className="font-semibold text-sm">{data.class_name}</div>
+              <div className="font-semibold text-sm">
+                {enricherTitle(data.name, data.class_name)}
+              </div>
             </div>
             <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
               {data.description && t(data.description)}
