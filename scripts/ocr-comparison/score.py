@@ -8,6 +8,10 @@ from pathlib import Path
 from rapidfuzz.distance import Levenshtein
 
 WORK = Path(__file__).parent / "work"
+# The engine of file_to_text must not become worse than on 2026-12-27
+ENGINE = "tesseract"
+WORST_CER = 0.13
+LEAST_NUMBERS = 0.73
 
 
 def normal(text):
@@ -70,3 +74,9 @@ if __name__ == "__main__":
             f"{mean('wer'):.3f} | {mean('words'):.3f} | {mean('numbers'):.3f} | "
             f"{seconds:.1f} | {memory}"
         )
+        if folder.name == ENGINE and (
+            len(pages) != len(truth)
+            or mean("cer") > WORST_CER
+            or mean("numbers") < LEAST_NUMBERS
+        ):
+            raise SystemExit(f"{ENGINE} is worse than before or has not read all pages")
