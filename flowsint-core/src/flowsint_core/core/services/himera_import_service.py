@@ -10,11 +10,12 @@ import hashlib
 import logging
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from ..graph import GraphService
 from ..models import HimeraImport, Sketch
 from ..repositories import InvestigationRepository, SketchRepository
 from .base import BaseService
@@ -32,7 +33,7 @@ STALE_PROCESSING = timedelta(minutes=30)
 def _is_stale(row: HimeraImport) -> bool:
     if row.status != "processing" or row.created_at is None:
         return False
-    created = row.created_at
+    created: datetime = row.created_at
     if created.tzinfo is None:  # SQLite returns naive UTC timestamps
         created = created.replace(tzinfo=timezone.utc)
     return datetime.now(timezone.utc) - created > STALE_PROCESSING
@@ -45,8 +46,8 @@ class HimeraImportService(BaseService):
         sketch_repo: SketchRepository,
         investigation_repo: InvestigationRepository,
         vault_service: VaultService,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(db, **kwargs)
         self._sketch_repo = sketch_repo
         self._investigation_repo = investigation_repo
@@ -236,7 +237,7 @@ class HimeraImportService(BaseService):
         sketch_id: UUID,
         import_id: UUID,
         user_id: UUID,
-        graph_service,
+        graph_service: GraphService,
         entity_ids: Optional[list[str]] = None,
         relationship_ids: Optional[list[str]] = None,
         include_source_records: bool = True,
@@ -264,7 +265,9 @@ class HimeraImportService(BaseService):
             "errors": summary.errors[:50],
         }
         row.import_summary = data
-        row.imported_at = datetime.now(timezone.utc)
+        if not summary.errors:
+            # Otherwise the panel offers it again: writing twice changes nothing
+            row.imported_at = datetime.now(timezone.utc)
         self._commit()
         return data
 

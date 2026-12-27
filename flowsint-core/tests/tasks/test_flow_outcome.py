@@ -165,6 +165,20 @@ def test_outcome_of_a_flow(launch, log, tmp_path, branches, status, last_line):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    "branches, count",
+    [
+        ([["empty"]], 0),
+        ([["fails"]], 0),
+        ([["finds"]], 1),
+        ([["finds", "empty", "more"]], 1),
+        ([["finds", "more"], ["finds", "other"]], 3),
+    ],
+)
+def test_found_entities_are_counted(launch, branches, count):
+    assert launch(*branches).results_count == count
+
+
 def test_failed_step_stops_only_its_own_branch(launch, runs):
     scan = launch(["finds", "fails", "after"], ["other", "more"])
 

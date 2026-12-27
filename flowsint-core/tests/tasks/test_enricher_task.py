@@ -19,6 +19,9 @@ class RecordingEnricher:
     async def execute(self, values: List[dict]) -> List[Any]:
         return []
 
+    def count_results(self, results: List[Any]) -> int:
+        return len(results)
+
 
 @pytest.fixture
 def captured_kwargs(monkeypatch):

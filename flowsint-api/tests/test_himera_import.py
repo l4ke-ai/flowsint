@@ -243,3 +243,33 @@ def test_active_import_is_resumable_until_imported(client, setup):
     assert active["id"] == import_id and active["created_at"]
     client.post(f"{base}/{import_id}/execute", json={}, headers=h)
     assert client.get(f"{base}/active", headers=h).json() is None
+
+
+@pytest.mark.parametrize(
+    "broken, status",
+    [
+        ("batch_create_nodes", "failed"),
+        ("batch_create_edges_by_element_id", "completed_with_errors"),
+    ],
+)
+def test_import_with_errors_can_be_repeated(client, setup, monkeypatch, broken, status):
+    h = setup["headers"]()
+    base = f"/api/sketches/{setup['sketch'].id}/import/himera"
+    import_id = upload(client, setup).json()["id"]
+
+    def execute():
+        res = client.post(f"{base}/{import_id}/execute", json={}, headers=h)
+        return res.json()["status"]
+
+    nothing = {"node_ids": [], "nodes_created": 0, "edges_created": 0}
+    with monkeypatch.context() as m:
+        m.setattr(
+            setup["graph"],
+            broken,
+            lambda items: {**nothing, "edges_existing": 0, "errors": ["Neo4j is down"]},
+        )
+        assert execute() == status
+    assert client.get(f"{base}/active", headers=h).json()["id"] == import_id
+
+    assert execute() == "completed"
+    assert client.get(f"{base}/active", headers=h).json() is None

@@ -235,3 +235,34 @@ def test_the_scan_remembers_its_nodes_and_how_much_it_found(
     )
     scan = db_session.query(Scan).one()
     assert (scan.node_ids, scan.results_count) == (["4:abc:1"], count)
+
+
+INVALID = {"domain": "not a domain"}
+
+
+def test_input_of_another_type_is_not_looked_up(launch, graph, monkeypatch):
+    monkeypatch.setattr(Lookup, "scan", lambda *_: pytest.fail("was launched"))
+
+    scan = launch(INVALID)
+
+    assert scan.status == EventLevel.FAILED
+    assert scan.results_count == 0
+    assert "1 of 1 inputs do not fit the type Domain" in scan.error
+    assert INVALID["domain"] not in scan.error
+
+
+def test_skipped_input_is_reported(launch, monkeypatch):
+    log = []
+    monkeypatch.setattr(
+        LoggerSingleton,
+        "_log",
+        lambda self, sketch, level, content: log.append((level, content["message"])),
+    )
+
+    scan = launch("found.com", INVALID)
+
+    assert (scan.status, scan.results_count) == (EventLevel.COMPLETED, 1)
+    assert (
+        EventLevel.WARNING,
+        "1 of 2 inputs do not fit the type Domain, skipped.",
+    ) in log
