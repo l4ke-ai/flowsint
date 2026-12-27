@@ -57,14 +57,14 @@ async def stream_events(
 
     async def event_generator():
         channel = sketch_id
-        await event_emitter.subscribe(channel)
+        subscription = await event_emitter.subscribe(channel)
         try:
             yield json.dumps({"event": "connected", "data": "Connected to log stream"})
             while True:
                 if await request.is_disconnected():
                     break
 
-                data = await event_emitter.get_message(channel)
+                data = await event_emitter.get_message(subscription)
                 if data is None:
                     await asyncio.sleep(0.1)
                     continue
@@ -80,7 +80,7 @@ async def stream_events(
         except Exception as e:
             print(f"[EventEmitter] Error in stream_logs: {str(e)}")
         finally:
-            await event_emitter.unsubscribe(channel)
+            await event_emitter.unsubscribe(subscription)
 
     return EventSourceResponse(
         event_generator(),
@@ -129,7 +129,7 @@ async def stream_sketch_status(
 
     async def status_generator():
         channel = f"{sketch_id}_status"
-        await event_emitter.subscribe(channel)
+        subscription = await event_emitter.subscribe(channel)
         try:
             yield json.dumps(
                 {"event": "connected", "data": "Connected to status stream"}
@@ -139,7 +139,7 @@ async def stream_sketch_status(
                 if await request.is_disconnected():
                     break
 
-                data = await event_emitter.get_message(channel)
+                data = await event_emitter.get_message(subscription)
                 if data is None:
                     await asyncio.sleep(0.1)
                     continue
@@ -154,7 +154,7 @@ async def stream_sketch_status(
         except Exception as e:
             print(f"[EventEmitter] Error in stream_sketch_status: {str(e)}")
         finally:
-            await event_emitter.unsubscribe(channel)
+            await event_emitter.unsubscribe(subscription)
 
     return EventSourceResponse(
         status_generator(),
