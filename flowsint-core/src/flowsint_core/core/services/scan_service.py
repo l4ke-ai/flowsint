@@ -2,7 +2,7 @@
 Scan service for managing scans.
 """
 
-from typing import List
+from typing import Any, List
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -24,8 +24,8 @@ class ScanService(BaseService):
         scan_repo: ScanRepository,
         sketch_repo: SketchRepository,
         investigation_repo: InvestigationRepository,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(db, **kwargs)
         self._scan_repo = scan_repo
         self._sketch_repo = sketch_repo
