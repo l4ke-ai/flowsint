@@ -6,6 +6,7 @@ enabling fast unit tests without requiring a Neo4j database connection.
 """
 
 from datetime import datetime, timezone
+from threading import RLock
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
@@ -25,6 +26,8 @@ class InMemoryGraphRepository:
         self._edges: Dict[str, Dict[str, Any]] = {}  # element_id -> edge_data
         self._batch_operations: List[tuple] = []
         self._batch_size = 100
+        # Repositories of several threads may share the nodes, see the API stand
+        self._write_lock = RLock()
 
     def _generate_element_id(self, prefix: str = "mem") -> str:
         """Generate a unique element ID."""
@@ -202,7 +205,10 @@ class InMemoryGraphRepository:
                 target_id = eid
 
         if source_id and target_id:
-            element_id = self._generate_element_id("rel")
+            # MERGE behavior: one relationship of a type between two nodes
+            element_id = self._find_edge(
+                source_id, target_id, rel_label
+            ) or self._generate_element_id("rel")
             self._edges[element_id] = {
                 **rel_obj,
                 "source": source_id,
@@ -211,6 +217,22 @@ class InMemoryGraphRepository:
                 "sketch_id": sketch_id,
                 "deleted_at": None,
             }
+
+    def _find_edge(
+        self,
+        source: str,
+        target: str,
+        type_: str,
+        properties: Optional[Dict[str, Any]] = None,
+    ) -> Optional[str]:
+        for id, edge in self._edges.items():
+            if (edge["source"], edge["target"], edge["type"]) == (
+                source,
+                target,
+                type_,
+            ) and (properties is None or edge.get("properties") == properties):
+                return id
+        return None
 
     def create_relationship_by_element_id(
         self,
@@ -302,7 +324,7 @@ class InMemoryGraphRepository:
                             "type": data.get("type", "RELATED_TO"),
                             "source": data.get("source"),
                             "target": data.get("target"),
-                            "data": data,
+                            "data": {**data, **data.get("properties", {})},
                         }
                     )
 
@@ -342,7 +364,7 @@ class InMemoryGraphRepository:
                         "source": source,
                         "target": target,
                         "type": edge.get("type"),
-                        "data": edge,
+                        "data": {**edge, **edge.get("properties", {})},
                     }
             elif target == node_id:
                 # Incoming edge
@@ -355,7 +377,7 @@ class InMemoryGraphRepository:
                         "source": source,
                         "target": target,
                         "type": edge.get("type"),
-                        "data": edge,
+                        "data": {**edge, **edge.get("properties", {})},
                     }
 
         return {"nodes": list(nodes.values()), "edges": list(edges.values())}
@@ -410,7 +432,7 @@ class InMemoryGraphRepository:
         self, edges: List[Dict[str, Any]], sketch_id: str
     ) -> Dict[str, Any]:
         """Create multiple edges using element IDs in a single batch."""
-        created = 0
+        created = existing = 0
         errors = []
 
         for idx, edge in enumerate(edges):
@@ -425,15 +447,25 @@ class InMemoryGraphRepository:
                     )
                     continue
 
+                properties = {
+                    name: value
+                    for name, value in edge.items()
+                    if name not in ("from_element_id", "to_element_id", "rel_label")
+                }
+                if self._find_edge(from_id, to_id, rel_label, properties):
+                    existing += 1
+                    continue
                 result = self.create_relationship_by_element_id(
                     from_id, to_id, rel_label, sketch_id
                 )
                 if result:
+                    # Apart: "source" is the evidence there and a node here
+                    self._edges[list(self._edges)[-1]]["properties"] = properties
                     created += 1
             except Exception as e:
                 errors.append(f"Edge {idx}: {str(e)}")
 
-        return {"edges_created": created, "edges_existing": 0, "errors": errors}
+        return {"edges_created": created, "edges_existing": existing, "errors": errors}
 
     def add_to_batch(self, operation_type: str, **kwargs: Any) -> None:
         """Add an operation to the batch queue."""
@@ -447,11 +479,12 @@ class InMemoryGraphRepository:
 
     def flush_batch(self) -> None:
         """Execute all batched operations."""
-        for op_type, kwargs in self._batch_operations:
-            if op_type == "node":
-                self.create_node(kwargs["node_obj"], kwargs["sketch_id"])
-            elif op_type == "relationship":
-                self.create_relationship(kwargs["rel_obj"], kwargs["sketch_id"])
+        with self._write_lock:
+            for op_type, kwargs in self._batch_operations:
+                if op_type == "node":
+                    self.create_node(kwargs["node_obj"], kwargs["sketch_id"])
+                elif op_type == "relationship":
+                    self.create_relationship(kwargs["rel_obj"], kwargs["sketch_id"])
         self._batch_operations.clear()
 
     def clear_batch(self) -> None:
