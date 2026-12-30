@@ -15,7 +15,7 @@ from ..core.postgre_db import SessionLocal, get_db
 from ..core.services import create_vault_service
 from ..core.types import FlowBranch
 from .enricher import save_outcome
-from .stopping import ScanStopped, run_until_stopped
+from .stopping import ScanStopped, run_until_stopped, start_scan
 
 db: Session = next(get_db())
 
@@ -38,15 +38,7 @@ def run_flow(
 
         scan_id = uuid.UUID(self.request.id)
 
-        scan = Scan(
-            id=scan_id,
-            name=flow_name,
-            status=EventLevel.PENDING,
-            sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
-            node_ids=node_ids,
-        )
-        session.add(scan)
-        session.commit()
+        scan = start_scan(session, scan_id, flow_name, sketch_id, node_ids)
 
         # Create vault instance if owner_id is provided
         vault = None

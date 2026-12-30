@@ -6,7 +6,6 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from flowsint_core.core.celery import celery
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile
 from flowsint_core.core.postgre_db import get_db
@@ -16,6 +15,7 @@ from flowsint_core.core.services import (
     create_enricher_service,
     create_enricher_template_service,
     create_next_step_service,
+    create_scan_service,
 )
 from flowsint_core.core.services.type_registry_service import (
     create_type_registry_service,
@@ -122,7 +122,9 @@ async def launch_enricher(
     try:
         # Before anything reads the graph: an enricher writes its findings into
         # this sketch, so the caller needs update rights on its investigation.
-        enricher_service.get_sketch_for_launch(payload.sketch_id, current_user.id)
+        sketch = enricher_service.get_sketch_for_launch(
+            payload.sketch_id, current_user.id
+        )
 
         # Retrieve nodes from Neo4J by their element IDs
         type_registry = create_type_registry_service(db)
@@ -154,8 +156,11 @@ async def launch_enricher(
             is_template = True
 
         task_name = "run_template_enricher" if is_template else "run_enricher"
-        task = celery.send_task(
+        scan_id = create_scan_service(db).launch(
             task_name,
+            name=enricher_name,
+            sketch_id=sketch.id,
+            node_ids=payload.node_ids,
             args=[
                 enricher_name,
                 entities,
@@ -169,7 +174,7 @@ async def launch_enricher(
             # a worker predating `params` rejects the keyword.)
             kwargs={"params": payload.params or {}, "node_ids": payload.node_ids},
         )
-        return {"id": task.id}
+        return {"id": str(scan_id)}
 
     except HTTPException:
         raise

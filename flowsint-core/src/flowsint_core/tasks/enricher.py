@@ -18,7 +18,7 @@ from ..core.run import Run
 from ..core.services import create_enricher_template_service, create_vault_service
 from ..core.template_enricher import TemplateEnricher
 from ..templates.types import Template
-from .stopping import ScanStopped, run_until_stopped
+from .stopping import ScanStopped, run_until_stopped, start_scan
 
 # Auto-discover and register all enrichers
 load_all_enrichers()
@@ -56,15 +56,7 @@ def run_enricher(
     try:
         scan_id = uuid.UUID(self.request.id)
 
-        scan = Scan(
-            id=scan_id,
-            name=enricher_name,
-            status=EventLevel.PENDING,
-            sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
-            node_ids=node_ids,
-        )
-        session.add(scan)
-        session.commit()
+        scan = start_scan(session, scan_id, enricher_name, sketch_id, node_ids)
 
         # Create vault instance if owner_id is provided
         vault = None
@@ -155,15 +147,7 @@ def run_template_enricher(
     try:
         scan_id = uuid.UUID(self.request.id)
 
-        scan = Scan(
-            id=scan_id,
-            name=template_name,
-            status=EventLevel.PENDING,
-            sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
-            node_ids=node_ids,
-        )
-        session.add(scan)
-        session.commit()
+        scan = start_scan(session, scan_id, template_name, sketch_id, node_ids)
 
         # Resolve vault for secrets
         vault = None

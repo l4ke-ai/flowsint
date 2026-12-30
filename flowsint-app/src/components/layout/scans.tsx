@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleStop,
+  Clock,
   HelpCircle,
   Loader2,
   XCircle,
@@ -23,6 +24,7 @@ import type { Scan } from '@/types/scan'
 function outcome(scan: Scan) {
   switch (scan.status) {
     case EventLevel.PENDING:
+      return { label: t('Queued'), Icon: Clock, color: 'text-muted-foreground' }
     case EventLevel.RUNNING:
       return { label: t('Running'), Icon: Loader2, color: 'text-primary animate-spin' }
     case EventLevel.FAILED:
@@ -47,7 +49,7 @@ function details(scan: Scan) {
   return null
 }
 
-const isRunning = (scan: Scan) =>
+const isActive = (scan: Scan) =>
   scan.status === EventLevel.PENDING || scan.status === EventLevel.RUNNING
 
 interface ScanListProps {
@@ -72,7 +74,7 @@ export function ScanList({ scans, onStop }: ScanListProps) {
                 {scan.name ? enricherTitle(scan.name) : t('Unnamed scan')}
               </span>
               <span className="ml-auto shrink-0">{label}</span>
-              {onStop && isRunning(scan) && (
+              {onStop && isActive(scan) && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -116,7 +118,8 @@ export function ScansButton({ sketchId }: { sketchId: string }) {
     onError: () => toast.error(t('Could not stop the scan.'))
   })
   // The scans come latest first
-  const shown = scans?.find(isRunning) ?? scans?.[0]
+  const shown =
+    scans?.find((scan) => scan.status === EventLevel.RUNNING) ?? scans?.find(isActive) ?? scans?.[0]
   const { label, Icon, color } = shown ? outcome(shown) : { label: '', Icon: Zap, color: '' }
 
   return (

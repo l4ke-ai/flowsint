@@ -269,7 +269,8 @@ def test_history_reaches_the_model(case):
 
 def test_what_is_done_on_the_node_is_not_suggested(case):
     case.scan("done", nodes=[NODE])
-    case.scan("running", nodes=[NODE], found=None, status=EventLevel.PENDING)
+    case.scan("queued", nodes=[NODE], found=None, status=EventLevel.PENDING)
+    case.scan("running", nodes=[NODE], found=None, status=EventLevel.RUNNING)
     case.scan("other_node", nodes=["4:abc:2"])
     case.scan("retried", nodes=[NODE], status=EventLevel.FAILED)
     case.scan("retried", nodes=[NODE])
@@ -282,7 +283,7 @@ def test_what_is_done_on_the_node_is_not_suggested(case):
         status=EventLevel.PENDING,
         started_at=datetime.now(timezone.utc) - timedelta(days=1),
     )
-    all_ = ["done", "running", "other_node", "retried", "failed", "partial", "killed"]
+    all_ = "done queued running other_node retried failed partial killed".split()
     llm = Llm(choose("failed"))
     answer = case.suggest(llm, *map(enricher, all_))
     offered = {e["name"]: e.get("failed_here", False) for e in llm.request["enrichers"]}

@@ -17,7 +17,8 @@ const text = (...scans: Scan[]) => renderToStaticMarkup(<ScanList scans={scans} 
 
 describe('ScanList', () => {
   it.each([
-    ['PENDING', 'Выполняется'],
+    ['PENDING', 'В очереди'],
+    ['RUNNING', 'Выполняется'],
     ['COMPLETED', 'Выполнено'],
     ['WARNING', 'Частичный результат'],
     ['CANCELLED', 'Остановлено'],
@@ -46,11 +47,12 @@ describe('ScanList', () => {
     expect(text(scan({ name: null, status: 'FAILED' }))).toContain('Сбой')
   })
 
-  it('offers to stop only a running scan, and only to who may edit', () => {
+  it('offers to stop only a queued or running scan, and only to who may edit', () => {
     const html = (status: string, onStop?: () => void) =>
       renderToStaticMarkup(<ScanList scans={[scan({ status })]} onStop={onStop} />)
     const stop = () => undefined
     expect(html('PENDING', stop)).toContain('Остановить')
+    expect(html('RUNNING', stop)).toContain('Остановить')
     expect(html('COMPLETED', stop)).not.toContain('Остановить')
     expect(html('PENDING')).not.toContain('Остановить')
   })

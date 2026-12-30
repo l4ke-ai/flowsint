@@ -7,11 +7,14 @@ import pytest
 
 from app.api.routes import enrichers as enrichers_route
 from flowsint_core.core.auth import create_access_token
+from flowsint_core.core.celery import celery
+from flowsint_core.core.enums import EventLevel
 from flowsint_core.core.models import (
     EnricherTemplate,
     Investigation,
     InvestigationUserRole,
     Profile,
+    Scan,
     Sketch,
 )
 from flowsint_core.core.types import Role
@@ -96,11 +99,10 @@ def sent_task(monkeypatch):
 
     captured = {}
 
-    def fake_send_task(name, args=None, kwargs=None):
-        captured.update(name=name, args=args, kwargs=kwargs)
-        return MagicMock(id="task-123")
+    def fake_send_task(name, args=None, kwargs=None, task_id=None):
+        captured.update(name=name, args=args, kwargs=kwargs, task_id=task_id)
 
-    monkeypatch.setattr(enrichers_route.celery, "send_task", fake_send_task)
+    monkeypatch.setattr(celery, "send_task", fake_send_task)
     return captured
 
 
@@ -143,7 +145,7 @@ def test_launch_forwards_params_as_task_kwargs(client, db_session, sent_task):
     res, _ = _launch(client, db_session, params={"api_key": "abc123"})
 
     assert res.status_code == 200
-    assert res.json() == {"id": "task-123"}
+    assert res.json() == {"id": sent_task["task_id"]}
     assert sent_task["name"] == "run_enricher"
     assert sent_task["kwargs"] == {
         "params": {"api_key": "abc123"},
@@ -166,6 +168,29 @@ def test_launch_keeps_the_positional_args_unchanged(client, db_session, sent_tas
     assert entities == [{"address": "8.8.8.8"}]
     assert sent_sketch_id == sketch_id
     assert uuid.UUID(owner_id)
+
+
+def test_queued_scan_is_seen_before_a_worker_takes_it(client, db_session, sent_task):
+    res, sketch_id = _launch(client, db_session)
+
+    scan = db_session.query(Scan).one()
+    assert (str(scan.id), scan.status) == (res.json()["id"], EventLevel.PENDING)
+    assert (scan.name, str(scan.sketch_id)) == ("some_enricher", sketch_id)
+    assert scan.node_ids == ["4:abc:1"]
+
+
+def test_scan_that_could_not_be_queued_is_not_left_waiting(
+    client, db_session, sent_task, monkeypatch
+):
+    def fail(*args, **kwargs):
+        raise ConnectionError("no broker")
+
+    monkeypatch.setattr(celery, "send_task", fail)
+
+    res, _ = _launch(client, db_session)
+
+    assert res.status_code == 500
+    assert db_session.query(Scan).count() == 0
 
 
 def test_launch_succeeds_for_an_editor(client, db_session, sent_task):

@@ -139,7 +139,7 @@ def read_history(scans: List[Scan], sketch_id: UUID, node_id: str) -> History:
 
 def _is_running(scan: Scan) -> bool:
     started = scan.started_at
-    if scan.status != EventLevel.PENDING or not started:
+    if scan.status not in (EventLevel.PENDING, EventLevel.RUNNING) or not started:
         return False
     if started.tzinfo is None:  # The database keeps UTC without the zone
         started = started.replace(tzinfo=timezone.utc)

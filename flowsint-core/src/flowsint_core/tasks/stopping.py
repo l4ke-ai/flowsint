@@ -1,25 +1,54 @@
-"""Lets the user stop a running scan.
+"""Lets the user stop a queued or running scan.
 
 The API marks the scan as CANCELLED, and the worker notices it. The tasks run in
 threads, so Celery cannot terminate them: a scan is stopped where it waits, for a
 server or between two inputs. A blocking request in progress is finished first.
+A scan stopped in the queue is not started at all.
 """
 
 import asyncio
 import uuid
-from typing import Any, Callable, Coroutine
+from typing import Any, Callable, Coroutine, List, Optional
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core.enums import EventLevel
 from ..core.models import Scan
+from ..core.repositories import ScanRepository
 
 CHECK_INTERVAL = 1.0
 
 
 class ScanStopped(Exception):
     """The user has stopped the scan."""
+
+
+def start_scan(
+    session: Session,
+    scan_id: uuid.UUID,
+    name: Optional[str],
+    sketch_id: Optional[str],
+    node_ids: Optional[List[str]],
+) -> Scan:
+    """The scan of the task, now running. Raises ScanStopped if it must not run."""
+    scans = ScanRepository(session)
+    scan = scans.get_by_id(scan_id)
+    if scan is None:
+        # Queued by an older version of the API, which left this to the worker
+        scan = scans.add(
+            Scan(
+                id=scan_id,
+                name=name,
+                status=EventLevel.RUNNING,
+                sketch_id=uuid.UUID(sketch_id) if sketch_id else None,
+                node_ids=node_ids,
+            )
+        )
+    elif not scans.start(scan_id):
+        raise ScanStopped
+    session.commit()
+    return scan
 
 
 def is_stopped(open_session: Callable[[], Session], scan_id: uuid.UUID) -> bool:

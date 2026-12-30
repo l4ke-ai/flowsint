@@ -93,10 +93,20 @@ def stop(session) -> None:
     session.commit()
 
 
-def launch(*domains):
+def launch(*domains, scan_id=None):
     enricher_task.run_enricher.apply(
-        args=["waits", [{"domain": d} for d in domains], str(uuid.uuid4())], throw=True
+        args=["waits", [{"domain": d} for d in domains], str(uuid.uuid4())],
+        task_id=scan_id and str(scan_id),
+        throw=True,
     )
+
+
+def queue(session) -> uuid.UUID:
+    """What the API does before a worker takes the task."""
+    scan = Scan(id=uuid.uuid4(), name="waits", status=EventLevel.PENDING)
+    session.add(scan)
+    session.commit()
+    return scan.id
 
 
 def test_stopped_scan(db_session, graph, log):
@@ -109,6 +119,32 @@ def test_stopped_scan(db_session, graph, log):
     # What was found before that is written
     assert graph.method_calls[-1][0] == "flush"
     assert log[-1] == "Enricher waits was stopped."
+
+
+def test_scan_stopped_in_the_queue_is_not_started(db_session, graph, log):
+    scan_id = queue(db_session)
+    stop(db_session)
+
+    launch("first.com", scan_id=scan_id)
+
+    assert db_session.query(Scan).one().status == EventLevel.CANCELLED
+    assert (Waits.started, graph.method_calls) == ([], [])
+    assert log == ["Enricher waits was stopped."]
+
+
+def test_queued_scan_is_running_once_a_worker_takes_it(db_session, monkeypatch):
+    seen = []
+
+    def look(self):
+        db_session.expire_all()
+        seen.append(db_session.query(Scan).one().status)
+
+    monkeypatch.setattr(Waits, "on_start", look)
+
+    launch("blocks.com", scan_id=queue(db_session))
+
+    assert seen == [EventLevel.RUNNING]
+    assert db_session.query(Scan).one().status == EventLevel.COMPLETED
 
 
 def test_enricher_that_never_waits_stops_before_the_next_inputs(monkeypatch):
