@@ -2,16 +2,20 @@ import { logService } from '@/api/log-service'
 import { useConfirm } from '../use-confirm-dialog'
 import { useParams } from '@tanstack/react-router'
 import { memo } from 'react'
-import { useEvents } from '@/hooks/use-events'
+import type { Event } from '@/types/event'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/query-keys'
 import { TerminalLogViewer } from '../terminal'
 
 import { t } from '@/i18n'
-export const LogPanel = memo(() => {
+interface LogPanelProps {
+  logs: Event[]
+  refetch: () => void
+}
+
+export const LogPanel = memo(({ logs, refetch }: LogPanelProps) => {
   const { id: sketch_id } = useParams({ strict: false })
   const { confirm } = useConfirm()
-  const { logs, refetch } = useEvents(sketch_id as string)
   const queryClient = useQueryClient()
 
   // Delete logs mutation
