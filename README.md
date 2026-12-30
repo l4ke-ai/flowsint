@@ -237,6 +237,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 | --- | --- |
 | 🎓 [Учебник с картинками](./docs/tutorial/README.md) | от анкеты Himera Search до готового графа на выдуманных данных |
 | 🖥️ [Развёртывание на сервере](./docs/deployment.md) | доступ из сети, секреты, HTTPS, инструменты в Docker |
+| 🔁 [Повторяющиеся узлы](./docs/duplicate-nodes.md) | как найти и объединить |
 | 💡 [Что дальше?](./docs/next-steps.md) | советы, какой обогатитель запустить |
 | 🤖 [Локальная языковая модель](./docs/local-llm.md) | чат через Ollama, без облака |
 | 📄 [Импорт отчётов Himera](./docs/himera-import.md) | как PDF превращается в граф |

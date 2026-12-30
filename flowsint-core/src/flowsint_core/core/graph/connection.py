@@ -36,6 +36,8 @@ class Neo4jConnection:
     _driver: Optional[Driver] = None
     _server_checked: bool = False
     _indexes: Set[Tuple[str, Tuple[str, ...]]] = set()
+    _unique: Set[Tuple[str, Tuple[str, ...]]] = set()
+    _unique_lock: Lock = Lock()
 
     def __new__(
         cls,
@@ -217,6 +219,65 @@ class Neo4jConnection:
             self.query(f"CREATE INDEX IF NOT EXISTS FOR (n:{label}) ON ({fields})")
         except Exception as e:  # writing works without it, only slower
             logger.warning(f"No index of {label} on {fields}: {e}")
+
+    def ensure_unique(self, label: str, properties: Tuple[str, ...]) -> None:
+        """
+        Create a constraint: two nodes of the type cannot have equal properties.
+
+        Without it two transactions that MERGE the same node at once may both create
+        it. If there are such nodes already, only an index is created: which data
+        to keep is up to the user.
+
+        Args:
+            label: Node label as it is written in a query, already quoted
+            properties: Names of the properties that identify a node
+        """
+        # The other threads wait: until there is the constraint, they must not write
+        with self._unique_lock:
+            if (label, properties) not in self._unique:
+                self._create_constraint(label, properties)
+                self._unique.add((label, properties))
+
+    def _create_constraint(self, label: str, properties: Tuple[str, ...]) -> None:
+        fields = ", ".join(f"n.{name}" for name in properties)
+        try:
+            indexes = [
+                row
+                for row in self.query(
+                    "SHOW INDEXES YIELD name, labelsOrTypes, properties, owningConstraint"
+                )
+                if row["labelsOrTypes"] == [label.strip("`")]
+                and row["properties"] == list(properties)
+            ]
+            if any(row["owningConstraint"] for row in indexes):
+                return
+            if repeated := self._count_repeated(label, properties):
+                logger.warning(
+                    f"{repeated} nodes of {label} are in the graph more than once. "
+                    "Merge them in the interface and restart, see docs/duplicate-nodes.md"
+                )
+            else:
+                # Neo4j refuses a constraint on properties that have an index
+                for row in indexes:
+                    self.query(f"DROP INDEX `{row['name']}` IF EXISTS")
+                self.query(
+                    f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) "
+                    f"REQUIRE ({fields}) IS UNIQUE"
+                )
+                return
+        except Exception as e:  # writing works without it
+            logger.warning(f"No constraint of {label} on {fields}: {e}")
+        self.ensure_index(label, properties)
+
+    def _count_repeated(self, label: str, properties: Tuple[str, ...]) -> int:
+        """How many entities have several nodes."""
+        known = " AND ".join(f"n.{name} IS NOT NULL" for name in properties)
+        values = ", ".join(f"n.{name} AS {name}" for name in properties)
+        [row] = self.query(
+            f"MATCH (n:{label}) WHERE {known} WITH {values}, count(*) AS nodes "
+            "WHERE nodes > 1 RETURN count(*) AS repeated"
+        )
+        return int(row["repeated"])
 
     def close(self) -> None:
         """Close the driver connection."""

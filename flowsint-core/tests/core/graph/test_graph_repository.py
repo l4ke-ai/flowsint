@@ -40,7 +40,7 @@ class TestNeo4jGraphRepositoryInit:
 class TestCreateNode:
     def test_create_node_success(self):
         mock_connection = MagicMock()
-        mock_connection.query.return_value = [{"id": "element-123"}]
+        mock_connection.execute_write.return_value = [{"id": "element-123"}]
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         node_obj = {
@@ -53,7 +53,7 @@ class TestCreateNode:
         result = repo.create_node(node_obj, sketch_id="sketch-1")
 
         assert result == "element-123"
-        mock_connection.query.assert_called_once()
+        mock_connection.execute_write.assert_called_once()
 
     def test_create_node_no_connection(self):
         repo = repo_without_connection()
@@ -66,7 +66,7 @@ class TestCreateNode:
 
     def test_create_node_empty_result(self):
         mock_connection = MagicMock()
-        mock_connection.query.return_value = []
+        mock_connection.execute_write.return_value = []
         repo = Neo4jGraphRepository(neo4j_connection=mock_connection)
 
         result = repo.create_node(
@@ -846,6 +846,11 @@ def test_client_properties_cannot_change_the_sketch(write):
     connection = MagicMock()
     connection.query.return_value = [{"id": "x"}]
     write(Neo4jGraphRepository(neo4j_connection=connection))
-    query, params = connection.query.call_args.args
+    used = (
+        connection.execute_write
+        if connection.execute_write.called
+        else connection.query
+    )
+    query, params = used.call_args.args
     assert params["sketch_id"] == "s"
     assert re.search(r"\+= \$props, \w+\.sketch_id = \$sketch_id", query)
