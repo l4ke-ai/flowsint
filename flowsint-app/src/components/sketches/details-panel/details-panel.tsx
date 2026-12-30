@@ -219,7 +219,7 @@ function CollapsibleSection({
     <div className={cn(!noBorderTop && 'border-t')}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-6 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+        className="flex w-full items-center gap-2 px-6 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
       >
         {open ? <ChevronDown className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
         {label}

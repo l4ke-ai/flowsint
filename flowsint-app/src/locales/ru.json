@@ -3009,6 +3009,7 @@
   "Only posts older than the post with this number, to go on from where the last run ended.": "Только публикации старше той, что имеет этот номер: так можно продолжить с места, где закончился прошлый запуск. Номер — последнее число в ссылке.",
   "How many last comments to add for one post, up to 200.": "Сколько последних комментариев добавить к одной публикации, не больше 200.",
   "Start with a report": "Начните с анкеты",
+  "This graph is empty so far.": "В этом графе пока ничего нет.",
   "Flowsint finds people, contacts and accounts in a Himera Search report and draws how they are related.": "Flowsint найдёт в анкете Himera Search людей, контакты и аккаунты и покажет, как они связаны.",
   "Upload a Himera Search report": "Загрузить анкету Himera Search",
   "Add by hand": "Добавить вручную",

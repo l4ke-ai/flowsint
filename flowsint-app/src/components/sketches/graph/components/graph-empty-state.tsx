@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { FileText, Plus, Upload } from 'lucide-react'
+import { usePermissions } from '@/hooks/use-can'
 
 import { t } from '@/i18n'
 interface GraphEmptyStateProps {
@@ -17,6 +18,16 @@ export const GraphEmptyState: React.FC<GraphEmptyStateProps> = ({
   className = '',
   style
 }) => {
+  const { canEdit } = usePermissions()
+
+  if (!canEdit) {
+    return (
+      <div className={`flex h-full w-full items-center justify-center ${className}`} style={style}>
+        <p className="p-6 text-sm text-muted-foreground">{t('This graph is empty so far.')}</p>
+      </div>
+    )
+  }
+
   return (
     <div className={`flex h-full w-full items-center justify-center ${className}`} style={style}>
       <div className="text-center text-muted-foreground max-w-md mx-auto p-6">
