@@ -65,3 +65,6 @@ docs
 *.bak
 *.tmp
 .husky
+
+# Tests in a browser
+e2e
