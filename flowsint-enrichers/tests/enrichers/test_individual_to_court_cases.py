@@ -161,6 +161,34 @@ def test_the_role_of_another_person_is_not_taken():
     assert relations(Case(**row(people=[])), NAME) == ["POSSIBLE_PARTICIPANT"]
 
 
+@pytest.mark.parametrize(
+    ("published", "same"),
+    [
+        ("Выдуманный Пётр Иванович", True),
+        ("ВЫДУМАННЫЙ ПЕТР", True),
+        ("Выдуманный П. И.", True),
+        ("Выдуманный П.", True),
+        ("Выдуманный", True),
+        ("Выдуманный Сергей Иванович", False),
+        ("Выдуманный Пётр Олегович", False),
+        ("Выдуманный С.И.", False),
+        ("Выдуманный П.О.", False),
+    ],
+)
+def test_the_role_of_a_namesake_is_not_taken(published, same):
+    case = Case(**row(people=[{"name": published, "role": "Подсудимый"}]))
+    expected = "POSSIBLE_DEFENDANT" if same else "POSSIBLE_PARTICIPANT"
+    assert relations(case, NAME) == [expected]
+
+
+def test_the_full_name_is_preferred_to_the_same_initials():
+    victim = {"name": NAME, "role": "Потерпевший"}
+    relative = {"name": "Выдуманный П.И.", "role": "Подсудимый"}
+    assert relations(Case(**row(people=[relative, victim])), NAME) == [
+        "POSSIBLE_PARTICIPANT"
+    ]
+
+
 @pytest.mark.asyncio
 async def test_namesakes_are_not_merged_and_a_case_is_not_repeated(sudrf, graph, make):
     sudrf(row())
@@ -176,12 +204,13 @@ async def test_namesakes_are_not_merged_and_a_case_is_not_repeated(sudrf, graph,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("match", ["UNVERIFIED", None])
 @pytest.mark.parametrize("params, added", [({}, 1), ({"unverified": "yes"}, 2)])
 async def test_cases_with_hidden_names_are_added_only_on_request(
-    sudrf, make, log_records, params, added
+    sudrf, make, log_records, params, added, match
 ):
     """Courts search by the surname: all its bearers would be tied to one person."""
-    hidden = row(caseNumber="1-3/2025", participantMatch="UNVERIFIED", people=[])
+    hidden = row(caseNumber="1-3/2025", participantMatch=match, people=[])
     sudrf(row(participantMatch="PROBABLE"), hidden)
 
     assert len(await run_pipeline(make(**params), person())) == added
