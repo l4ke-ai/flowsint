@@ -29,6 +29,7 @@ def run_flow(
     owner_id: Optional[str] = None,
     flow_name: Optional[str] = None,
     node_ids: Optional[List[str]] = None,
+    scan_saved: bool = False,
 ) -> Dict[str, Any]:
     session = SessionLocal()
 
@@ -38,7 +39,9 @@ def run_flow(
 
         scan_id = uuid.UUID(self.request.id)
 
-        scan = start_scan(session, scan_id, flow_name, sketch_id, node_ids)
+        scan = start_scan(session, scan_id, flow_name, sketch_id, node_ids, scan_saved)
+        if scan is None:
+            return {"result": None}
 
         # Create vault instance if owner_id is provided
         vault = None

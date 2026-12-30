@@ -124,8 +124,9 @@ def parse_article(raw: Any) -> Optional[Dict[str, Any]]:
 
 def _words(name: str) -> List[str]:
     """The surname, the first name and the patronymic; any but the surname may be
-    an initial."""
-    return re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", name.lower().replace("ё", "е"))
+    an initial. A former surname in brackets is left out."""
+    name = re.sub(r"\([^)]*\)", " ", name.lower().replace("ё", "е"))
+    return re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", name)
 
 
 def _may_be_same(published: List[str], searched: List[str]) -> bool:
@@ -142,9 +143,10 @@ def relations(case: Case, searched: str) -> List[str]:
     """How the searched person may be related to the case, by the published roles."""
     name = _words(searched)
     people = [p for p in case.people if _may_be_same(_words(p.name), name)]
-    # A relative with the same initials must not give a role to the person whose
-    # full name is there
-    people = [p for p in people if _words(p.name) == name] or people
+    if len(name) > 2:
+        # A relative with the same initials must not give a role to the person whose
+        # full name is there. Without a patronymic nobody is certain.
+        people = [p for p in people if _words(p.name) == name] or people
     found = []
     for person in people:
         role = person.role.lower().replace("ё", "е")

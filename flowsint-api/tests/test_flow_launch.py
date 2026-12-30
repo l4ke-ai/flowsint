@@ -41,4 +41,7 @@ def test_launch_sends_the_name_of_the_flow(client, db_session, monkeypatch):
         str(owner_id),
         "My flow",
     ]
-    assert send_task.call_args.kwargs["kwargs"] == {"node_ids": ["4:abc:1"]}
+    assert send_task.call_args.kwargs["kwargs"] == {
+        "node_ids": ["4:abc:1"],
+        "scan_saved": True,
+    }

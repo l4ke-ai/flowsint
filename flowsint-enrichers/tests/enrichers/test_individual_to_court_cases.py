@@ -169,6 +169,8 @@ def test_the_role_of_another_person_is_not_taken():
         ("Выдуманный П. И.", True),
         ("Выдуманный П.", True),
         ("Выдуманный", True),
+        ("Выдуманный (Прежний) Пётр Иванович", True),
+        ("Выдуманный (Прежний) Сергей Иванович", False),
         ("Выдуманный Сергей Иванович", False),
         ("Выдуманный Пётр Олегович", False),
         ("Выдуманный С.И.", False),
@@ -186,6 +188,16 @@ def test_the_full_name_is_preferred_to_the_same_initials():
     relative = {"name": "Выдуманный П.И.", "role": "Подсудимый"}
     assert relations(Case(**row(people=[relative, victim])), NAME) == [
         "POSSIBLE_PARTICIPANT"
+    ]
+
+
+def test_without_a_patronymic_every_bearer_of_the_name_is_possible():
+    victim = {"name": "Выдуманный Пётр", "role": "Потерпевший"}
+    accused = {"name": NAME, "role": "Подсудимый"}
+    case = Case(**row(people=[victim, accused]))
+    assert relations(case, "Выдуманный Пётр") == [
+        "POSSIBLE_PARTICIPANT",
+        "POSSIBLE_DEFENDANT",
     ]
 
 

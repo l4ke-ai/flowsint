@@ -50,13 +50,18 @@ def run_enricher(
     owner_id: Optional[str] = None,
     params: Optional[dict] = None,
     node_ids: Optional[List[str]] = None,
+    scan_saved: bool = False,
 ) -> Dict[str, Any]:
     session = SessionLocal()
 
     try:
         scan_id = uuid.UUID(self.request.id)
 
-        scan = start_scan(session, scan_id, enricher_name, sketch_id, node_ids)
+        scan = start_scan(
+            session, scan_id, enricher_name, sketch_id, node_ids, scan_saved
+        )
+        if scan is None:
+            return {"result": None}
 
         # Create vault instance if owner_id is provided
         vault = None
@@ -140,6 +145,7 @@ def run_template_enricher(
     owner_id: str,
     params: Optional[dict] = None,
     node_ids: Optional[List[str]] = None,
+    scan_saved: bool = False,
 ) -> Dict[str, Any]:
     """Run an enricher defined by a YAML template stored in the database."""
     session = SessionLocal()
@@ -147,7 +153,11 @@ def run_template_enricher(
     try:
         scan_id = uuid.UUID(self.request.id)
 
-        scan = start_scan(session, scan_id, template_name, sketch_id, node_ids)
+        scan = start_scan(
+            session, scan_id, template_name, sketch_id, node_ids, scan_saved
+        )
+        if scan is None:
+            return {"result": None}
 
         # Resolve vault for secrets
         vault = None

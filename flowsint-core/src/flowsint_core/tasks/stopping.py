@@ -30,10 +30,17 @@ def start_scan(
     name: Optional[str],
     sketch_id: Optional[str],
     node_ids: Optional[List[str]],
-) -> Scan:
-    """The scan of the task, now running. Raises ScanStopped if it must not run."""
+    saved: bool,
+) -> Optional[Scan]:
+    """The scan of the task, now running. None if the task was delivered twice.
+
+    `saved` tells that the API has saved the scan. Raises ScanStopped if the user
+    has stopped or deleted it.
+    """
     scans = ScanRepository(session)
     scan = scans.get_by_id(scan_id)
+    if scan is None and saved:
+        raise ScanStopped
     if scan is None:
         # Queued by an older version of the API, which left this to the worker
         scan = scans.add(
@@ -46,7 +53,10 @@ def start_scan(
             )
         )
     elif not scans.start(scan_id):
-        raise ScanStopped
+        session.refresh(scan)
+        if scan.status == EventLevel.CANCELLED:
+            raise ScanStopped
+        return None
     session.commit()
     return scan
 

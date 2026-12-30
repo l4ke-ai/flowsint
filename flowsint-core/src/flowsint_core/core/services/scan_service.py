@@ -84,7 +84,12 @@ class ScanService(BaseService):
         self._scan_repo.add(scan)
         self._commit()
         try:
-            celery.send_task(task, args=args, kwargs=kwargs, task_id=str(scan_id))
+            celery.send_task(
+                task,
+                args=args,
+                kwargs={**kwargs, "scan_saved": True},
+                task_id=str(scan_id),
+            )
         except Exception:
             # Nobody will ever run it
             self._scan_repo.delete(scan)
