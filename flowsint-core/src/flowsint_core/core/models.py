@@ -122,6 +122,11 @@ class Log(Base):
     # infer its Python-side type, so mypy sees Column[Never] here.
     type: Any = Column(SQLEnum(EventLevel), default=EventLevel.INFO)
 
+    __table_args__ = (
+        Index("idx_logs_sketch_id_created_at", "sketch_id", "created_at"),
+        Index("idx_logs_created_at", "created_at"),
+    )
+
 
 class Profile(Base):
     __tablename__ = "profiles"
@@ -153,6 +158,8 @@ class Scan(Base):
     started_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime, nullable=True)
     error = Column(Text, nullable=True)
+    # Only in the scans of older versions, a copy of what is in the graph. Nothing
+    # reads it, and tasks/cleanup.py empties it.
     details = Column(JSON, nullable=True)
     # The nodes it was launched on and how much it found. Empty in the scans of
     # older versions.
@@ -161,6 +168,10 @@ class Scan(Base):
 
     # Relationships
     sketch = relationship("Sketch", back_populates="scans")
+
+    __table_args__ = (
+        Index("idx_scans_sketch_id_started_at", "sketch_id", "started_at"),
+    )
 
     def __repr__(self) -> str:
         return f"<Scan(id={self.id}, status={self.status})>"
