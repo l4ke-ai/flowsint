@@ -1,6 +1,7 @@
 """API routes for enricher templates management."""
 
-from typing import List
+import asyncio
+from typing import Any, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -80,7 +81,7 @@ def list_templates(
 
 
 @router.post("/generate", response_model=EnricherTemplateGenerateResponse)
-async def generate_template(
+def generate_template(
     request: EnricherTemplateGenerateRequest,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
@@ -111,21 +112,29 @@ async def generate_template(
 
     service = create_template_generator_service(db)
     try:
-        yaml_content = await service.generate(
-            prompt=request.prompt,
-            owner_id=current_user.id,
-            input_type=request.input_type,
-            input_schema=input_schema,
-            output_type=request.output_type,
-            output_schema=output_schema,
+        yaml_content = asyncio.run(
+            service.generate(
+                prompt=request.prompt,
+                owner_id=current_user.id,
+                input_type=request.input_type,
+                input_schema=input_schema,
+                output_type=request.output_type,
+                output_schema=output_schema,
+            )
         )
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=str(e))
     return EnricherTemplateGenerateResponse(yaml_content=yaml_content)
 
 
+async def _run_template(enricher: TemplateEnricher, value: Any) -> List[Any]:
+    await enricher.async_init()
+    results: List[Any] = await enricher.scan(enricher.preprocess([value]))
+    return results
+
+
 @router.post("/{template_id}/test", response_model=EnricherTemplateTestResponse)
-async def test_template(
+def test_template(
     template_id: UUID,
     test_request: EnricherTemplateTestRequest,
     db: Session = Depends(get_db),
@@ -145,9 +154,7 @@ async def test_template(
         enricher = TemplateEnricher(
             sketch_id="123", scan_id="123", template=template, vault=vault
         )
-        await enricher.async_init()
-        pre = enricher.preprocess([test_request.input_value])
-        results = await enricher.scan(pre)
+        results = asyncio.run(_run_template(enricher, test_request.input_value))
         data = {"results": results, "raw_results": enricher.get_raw_response()}
         return EnricherTemplateTestResponse(
             success=True, data=data, status_code=200, url=template.request.url

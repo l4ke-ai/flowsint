@@ -2,6 +2,7 @@
 Chat service for managing chats and messages with AI integration.
 """
 
+import asyncio
 import json
 import os
 from datetime import datetime, timezone
@@ -246,7 +247,7 @@ class ChatService(BaseService):
         yield f"data: {json.dumps({'type': 'text-end', 'id': text_id})}\n\n"
         yield f"data: {json.dumps({'type': 'finish'})}\n\n"
 
-        self.add_bot_message(chat_id, "".join(accumulated))
+        await asyncio.to_thread(self.add_bot_message, chat_id, "".join(accumulated))
 
         yield "data: [DONE]\n\n"
 

@@ -42,7 +42,7 @@ def get_chats_by_investigation(
 
 
 @router.post("/stream/{chat_id}")
-async def stream_chat(
+def stream_chat(
     chat_id: UUID,
     payload: ChatRequest,
     db: Session = Depends(get_db),
@@ -65,6 +65,8 @@ async def stream_chat(
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+    # The answer takes long, the connection is not needed until it is saved
+    db.close()
     return StreamingResponse(
         service.stream_response(chat_id, llm_messages, provider),
         media_type="text/event-stream",
