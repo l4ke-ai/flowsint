@@ -69,6 +69,7 @@ export const ToolbarButton = memo(function ToolbarButton({
             disabled={disabled}
             variant="ghost"
             size={showLabel ? 'sm' : 'icon'}
+            aria-label={typeof tooltip === 'string' ? tooltip : undefined}
             className={cn(
               'h-7 relative items-center shadow-none',
               !showLabel && 'w-7',
