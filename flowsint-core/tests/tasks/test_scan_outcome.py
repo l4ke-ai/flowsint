@@ -71,9 +71,7 @@ def environment(monkeypatch, db_session, vault):
         "flowsint_core.tasks.event.emit_status_event_task.apply", lambda **kwargs: None
     )
     monkeypatch.setattr(running, "SessionLocal", lambda: db_session)
-    service = MagicMock()
-    service.return_value.for_user.return_value = vault
-    monkeypatch.setattr(running, "create_vault_service", service)
+    monkeypatch.setattr(running, "ScanVault", lambda *args: vault)
 
 
 @pytest.fixture
@@ -120,8 +118,9 @@ def test_outcome_of_an_enricher(launch, domains, status, error):
     assert (scan.error is None) if error is None else (error in scan.error)
     assert scan.name == "lookup"
     assert scan.completed_at >= scan.started_at
-    found = [item["domain"] for item in scan.details]
-    assert found == [d for d in domains if d == "found.com"]
+    assert scan.results_count == domains.count("found.com")
+    # What is found is in the graph, a copy of it is not kept
+    assert scan.details is None
 
 
 def test_error_does_not_contain_the_secret(launch):
@@ -267,3 +266,18 @@ def test_skipped_input_is_reported(launch, monkeypatch):
         EventLevel.WARNING,
         "1 of 2 inputs do not fit the type Domain, skipped.",
     ) in log
+
+
+def test_scan_holds_no_connection_while_it_works(launch, db_session, monkeypatch):
+    held = []
+    scan_step = Lookup.scan
+
+    async def scan(self, data):
+        held.append(db_session.in_transaction())
+        return await scan_step(self, data)
+
+    monkeypatch.setattr(Lookup, "scan", scan)
+
+    launch("found.com")
+
+    assert held == [False]

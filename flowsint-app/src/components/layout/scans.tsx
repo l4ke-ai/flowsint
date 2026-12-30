@@ -41,7 +41,7 @@ function outcome(scan: Scan) {
 }
 
 function details(scan: Scan) {
-  if (scan.error) return scan.error
+  if (scan.error) return t(scan.error)
   if (scan.status === EventLevel.FAILED || scan.status === EventLevel.WARNING)
     return t('The scan did not state the reason. See the console.')
   if (scan.status === EventLevel.COMPLETED && !scan.name)

@@ -9,7 +9,7 @@ import { UserAvatar } from '@/components/ui/avatar'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { getDisplayName } from '@/lib/user-display'
-import { SESSION_QUERY_KEY } from '@/hooks/use-auth'
+import { SESSION_QUERY_KEY, useLogout } from '@/hooks/use-auth'
 
 import { t } from '@/i18n'
 export const Route = createFileRoute('/_auth/dashboard/profile')({
@@ -66,6 +66,13 @@ function ProfilePage() {
       toast.success(t('Profile updated'))
     },
     onError: () => toast.error(t('Failed to update profile'))
+  })
+
+  const logout = useLogout()
+  const signOutMutation = useMutation({
+    mutationFn: authService.signOutEverywhere,
+    onSuccess: logout,
+    onError: () => toast.error(t('Could not sign out.'))
   })
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -153,6 +160,22 @@ function ProfilePage() {
             </Button>
           </div>
         </form>
+
+        <section className="space-y-3 border-t pt-6">
+          <h2 className="font-medium">{t('Devices')}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              'If you have lost a device or signed in on one of somebody else, sign out everywhere.'
+            )}
+          </p>
+          <Button
+            variant="outline"
+            disabled={signOutMutation.isPending}
+            onClick={() => signOutMutation.mutate()}
+          >
+            {t('Sign out on all devices')}
+          </Button>
+        </section>
       </div>
     </main>
   )

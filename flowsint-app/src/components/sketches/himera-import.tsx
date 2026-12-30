@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { FileText, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table'
+import { scanService } from '@/api/scan-service'
 import { sketchService } from '@/api/sketch-service'
 import { useGraphControls } from '@/stores/graph-controls-store'
 import { cn } from '@/lib/utils'
@@ -70,6 +71,7 @@ function BalanceLine({ sketchId }: { sketchId: string }) {
 
 // Share of the bar per stage: records pass, entities pass, validation.
 const STAGES: Record<string, { label: string; from: number; to: number }> = {
+  queued: { label: 'Waiting for a free worker', from: 0, to: 0 },
   preparing: { label: 'Preparing the PDF', from: 0, to: 2 },
   records: { label: 'Step 1 of 2: reading records', from: 2, to: 50 },
   entities: { label: 'Step 2 of 2: extracting entities and links', from: 50, to: 95 },
@@ -78,12 +80,22 @@ const STAGES: Record<string, { label: string; from: number; to: number }> = {
 
 function AnalysisProgress({
   progress,
-  startedAt
+  startedAt,
+  onStop
 }: {
   progress: HimeraImport['progress']
   startedAt: number
+  onStop: () => Promise<unknown>
 }) {
   const [now, setNow] = useState(() => Date.now())
+  const {
+    mutate: stop,
+    isPending,
+    isSuccess
+  } = useMutation({
+    mutationFn: onStop,
+    onError: () => toast.error(t('Could not stop the scan.'))
+  })
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
@@ -116,6 +128,15 @@ function AnalysisProgress({
         {t('The PDF is being analysed by the language model. This can take a few minutes.')}{' '}
         {t('You can close this window: the analysis continues on the server.')}
       </p>
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-center"
+        disabled={isPending || isSuccess}
+        onClick={() => stop()}
+      >
+        {isPending || isSuccess ? t('Stopping...') : t('Stop')}
+      </Button>
     </div>
   )
 }
@@ -574,7 +595,7 @@ export function HimeraImportPanel({
     return (
       <div className="flex flex-col gap-4 p-4 border rounded-lg border-red-400">
         <p className="font-medium">{t('Analysis failed')}</p>
-        <p className="text-sm text-muted-foreground break-all">{data.error}</p>
+        <p className="text-sm text-muted-foreground break-words">{data.error && t(data.error)}</p>
         <Button variant="outline" onClick={reset}>
           {t('Try again')}
         </Button>
@@ -591,7 +612,14 @@ export function HimeraImportPanel({
         </div>
       )
     }
-    return <AnalysisProgress progress={data.progress} startedAt={shownStartedAt} />
+    return (
+      <AnalysisProgress
+        progress={data.progress}
+        startedAt={shownStartedAt}
+        // The analysis is a scan with the same ID
+        onStop={() => scanService.stop(data.id)}
+      />
+    )
   }
 
   return (

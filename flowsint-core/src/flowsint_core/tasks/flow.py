@@ -21,7 +21,7 @@ def run_flow(
     flow_name: Optional[str] = None,
     node_ids: Optional[List[str]] = None,
     scan_saved: bool = False,
-) -> Dict[str, Any]:
+) -> None:
     def create(_: Session, scan_id: str, vault: Optional[VaultProtocol]) -> Run:
         return FlowOrchestrator(
             sketch_id=sketch_id,
@@ -30,7 +30,7 @@ def run_flow(
             vault=vault,
         )
 
-    return run_scan(
+    run_scan(
         self,
         create,
         serialized_objects,

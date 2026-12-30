@@ -3,7 +3,7 @@ import logging
 import os
 import uuid
 from datetime import UTC, datetime
-from typing import Optional, Protocol
+from typing import Callable, Optional, Protocol
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -166,3 +166,29 @@ class Vault(VaultProtocol):
             return decrypted_key
         else:
             return None
+
+
+class ScanVault(VaultProtocol):
+    """The keys of a user for a scan.
+
+    Every request has a session of its own: a scan may take an hour, and would keep
+    the connection from its first key to the end.
+    """
+
+    def __init__(self, open_session: Callable[[], Session], owner_id: uuid.UUID):
+        self._open_session = open_session
+        self.owner_id = owner_id
+
+    def get_secret(self, vault_ref: str) -> Optional[str]:
+        session = self._open_session()
+        try:
+            return Vault(session, self.owner_id).get_secret(vault_ref)
+        finally:
+            session.close()
+
+    def set_secret(self, vault_ref: str, plain_key: str) -> Key:
+        session = self._open_session()
+        try:
+            return Vault(session, self.owner_id).set_secret(vault_ref, plain_key)
+        finally:
+            session.close()

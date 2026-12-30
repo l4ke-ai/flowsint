@@ -2,36 +2,57 @@
 Himera PDF import: analysis jobs per sketch and the confirmed graph import.
 
 Flow: ``start`` (store a row, reuse a finished analysis of the same PDF) →
-``process`` (OpenRouter extraction, in the background) → ``get`` (preview) →
+``process`` (OpenRouter extraction, in the queue of scans) → ``get`` (preview) →
 ``execute`` (write the selected entities/relationships into Neo4j).
+
+An analysis launched from the import panel is a scan with the same ID: the user sees
+it among the scans and can stop it, and it fails if its worker is killed.
 """
 
 import hashlib
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from flowsint_core.core.enums import EventLevel
+from flowsint_core.core.files import sketch_files_dir
 from flowsint_core.core.graph import GraphService
-from flowsint_core.core.models import HimeraImport, Sketch
+from flowsint_core.core.models import HimeraImport, Scan, Sketch
 from flowsint_core.core.repositories import InvestigationRepository, SketchRepository
 from flowsint_core.core.services.base import BaseService
 from flowsint_core.core.services.exceptions import NotFoundError, ValidationError
+from flowsint_core.core.services.scan_service import create_scan_service
 from flowsint_core.core.services.vault_service import VaultService
 
 logger = logging.getLogger("flowsint_himera.service")
 
 OPENROUTER_KEY_NAME = "OPENROUTER_API_KEY"
 MAX_PDF_BYTES = 20 * 1024 * 1024
-# A "processing" row older than this lost its background task (e.g. API restart).
+TASK = "analyse_himera_report"
+SCAN_NAME = "himera_import"
+STOPPED = "The analysis was stopped."
+NO_FILE = (
+    "The worker has not found the PDF. The API and the worker must share the "
+    "directory FLOWSINT_FILES_DIR."
+)
+# An analysis without a scan of its own (the enricher makes such ones) is taken for
+# lost when it is older than this.
 STALE_PROCESSING = timedelta(minutes=30)
 
 
-def _is_stale(row: HimeraImport) -> bool:
-    if row.status != "processing" or row.created_at is None:
+def _pdf_path(row: HimeraImport) -> Path:
+    """The PDF on its way to the worker. It has no place in Redis."""
+    directory: Path = sketch_files_dir(row.sketch_id)
+    return directory / f".himera-{row.id}.pdf"
+
+
+def _is_old(row: HimeraImport) -> bool:
+    if row.created_at is None:
         return False
     created: datetime = row.created_at
     if created.tzinfo is None:  # SQLite returns naive UTC timestamps
@@ -67,7 +88,28 @@ class HimeraImportService(BaseService):
         row = self._db.get(HimeraImport, import_id)
         if row is None or row.sketch_id != sketch_id:
             raise NotFoundError("Import not found")
+        self._settle(row)
         return row
+
+    def _settle(self, row: HimeraImport) -> bool:
+        """End an analysis whose scan has ended without it: it was stopped, or its
+        worker was killed. Returns whether the analysis goes on or is done.
+        """
+        if row.status == "processing":
+            scan = self._db.get(Scan, row.id)
+            if scan is None:
+                return not _is_old(row)
+            if scan.status not in (EventLevel.PENDING, EventLevel.RUNNING):
+                self._refresh(row)  # It may have ended just now
+            if row.status == "processing" and scan.status not in (
+                EventLevel.PENDING,
+                EventLevel.RUNNING,
+            ):
+                row.status = "failed"
+                row.error = scan.error or STOPPED
+                self._commit()
+                _pdf_path(row).unlink(missing_ok=True)
+        return row.status in ("processing", "completed")
 
     def active(self, sketch_id: UUID, user_id: UUID) -> Optional[HimeraImport]:
         """The analysis the import panel should resume: still running, or
@@ -84,7 +126,7 @@ class HimeraImportService(BaseService):
             .limit(5)
             .all()
         )
-        return next((r for r in rows if not _is_stale(r)), None)
+        return next((r for r in rows if self._settle(r)), None)
 
     # ----------------------------------------------------------- start
 
@@ -114,7 +156,7 @@ class HimeraImportService(BaseService):
                 .order_by(HimeraImport.created_at.desc())
                 .first()
             )
-            if existing is not None and not _is_stale(existing):
+            if existing is not None and self._settle(existing):
                 return existing, False
         row = HimeraImport(
             sketch_id=sketch_id,
@@ -127,6 +169,41 @@ class HimeraImportService(BaseService):
         self._commit()
         self._refresh(row)
         return row, True
+
+    def launch(
+        self,
+        sketch_id: UUID,
+        user_id: UUID,
+        filename: str,
+        pdf_bytes: bytes,
+        force: bool = False,
+    ) -> tuple[HimeraImport, bool]:
+        """Queue the analysis. Return (row, whether there was one already)."""
+        row, needs_processing = self.start(
+            sketch_id, user_id, filename, pdf_bytes, force
+        )
+        if not needs_processing:
+            return row, True
+        path = _pdf_path(row)
+        row.progress = {"stage": "queued", "done": 0, "total": 0}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(pdf_bytes)
+            create_scan_service(self._db).launch(
+                TASK,
+                SCAN_NAME,
+                sketch_id,
+                args=[str(row.id), str(sketch_id)],
+                kwargs={},
+                scan_id=row.id,
+            )
+        except Exception:
+            # Nobody will ever analyse it
+            path.unlink(missing_ok=True)
+            self._db.delete(row)
+            self._commit()
+            raise
+        return row, False
 
     async def balance(
         self,
@@ -165,6 +242,23 @@ class HimeraImportService(BaseService):
             )
         return key
 
+    async def process_launched(self, import_id: UUID) -> HimeraImport:
+        """Analyse the PDF that launch() has left for the worker."""
+        row = self._db.get(HimeraImport, import_id)
+        if row is None:
+            raise NotFoundError("Import not found")
+        path = _pdf_path(row)
+        try:
+            try:
+                pdf_bytes = path.read_bytes()
+            except FileNotFoundError:
+                row.status, row.error = "failed", NO_FILE
+                self._commit()
+                return row
+            return await self.process(import_id, pdf_bytes)
+        finally:
+            path.unlink(missing_ok=True)
+
     async def process(
         self,
         import_id: UUID,
@@ -181,6 +275,8 @@ class HimeraImportService(BaseService):
         try:
             settings = HimeraSettings.from_env()
             api_key = self.resolve_api_key(row.owner_id)
+            # Gives the connection back until there is progress to save
+            self._commit()
             client = (
                 client_factory(api_key)
                 if client_factory
