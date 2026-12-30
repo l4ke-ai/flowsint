@@ -47,7 +47,8 @@ STALE_PROCESSING = timedelta(minutes=30)
 
 def _pdf_path(row: HimeraImport) -> Path:
     """The PDF on its way to the worker. It has no place in Redis."""
-    return sketch_files_dir(row.sketch_id) / f".himera-{row.id}.pdf"
+    directory: Path = sketch_files_dir(row.sketch_id)
+    return directory / f".himera-{row.id}.pdf"
 
 
 def _is_old(row: HimeraImport) -> bool:
