@@ -1,5 +1,6 @@
 """Himera Search PDF import (LLM extraction via OpenRouter) into a sketch."""
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -101,16 +102,16 @@ def _parse_uuid(value: str, what: str) -> UUID:
         raise HTTPException(status_code=404, detail=f"{what} not found")
 
 
-async def _process_in_background(import_id: UUID, pdf_bytes: bytes) -> None:
+def _process_in_background(import_id: UUID, pdf_bytes: bytes) -> None:
     db = SessionLocal()
     try:
-        await create_himera_import_service(db).process(import_id, pdf_bytes)
+        asyncio.run(create_himera_import_service(db).process(import_id, pdf_bytes))
     finally:
         db.close()
 
 
 @router.post("/{sketch_id}/import/himera", response_model=HimeraImportRead)
-async def start_himera_import(
+def start_himera_import(
     sketch_id: str,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
@@ -122,7 +123,7 @@ async def start_himera_import(
     sid = _parse_uuid(sketch_id, "Sketch")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only .pdf files are supported")
-    content = await file.read(MAX_PDF_BYTES + 1)
+    content = file.file.read(MAX_PDF_BYTES + 1)
     service = create_himera_import_service(db)
     try:
         row, needs_processing = service.start(
@@ -159,7 +160,7 @@ def get_active_himera_import(
 
 
 @router.get("/{sketch_id}/import/himera/balance")
-async def get_openrouter_balance(
+def get_openrouter_balance(
     sketch_id: str,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
@@ -169,8 +170,8 @@ async def get_openrouter_balance(
 
     service = create_himera_import_service(db)
     try:
-        balance: Dict[str, Any] = await service.balance(
-            _parse_uuid(sketch_id, "Sketch"), current_user.id
+        balance: Dict[str, Any] = asyncio.run(
+            service.balance(_parse_uuid(sketch_id, "Sketch"), current_user.id)
         )
         return balance
     except NotFoundError as e:

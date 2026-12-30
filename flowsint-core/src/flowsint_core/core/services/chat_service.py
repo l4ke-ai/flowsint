@@ -2,10 +2,11 @@
 Chat service for managing chats and messages with AI integration.
 """
 
+import asyncio
 import json
 import os
 from datetime import datetime, timezone
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, List, Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -21,6 +22,9 @@ from ..models import Chat, ChatMessage
 from ..repositories import ChatRepository
 from .base import BaseService
 from .exceptions import NotFoundError
+
+if TYPE_CHECKING:
+    from .vault_service import VaultService
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are a CTI/OSINT investigator working on real-life cases. "
@@ -49,7 +53,13 @@ class ChatService(BaseService):
     Service for chat CRUD operations and AI message streaming.
     """
 
-    def __init__(self, db: Session, chat_repo: ChatRepository, vault_service, **kwargs):
+    def __init__(
+        self,
+        db: Session,
+        chat_repo: ChatRepository,
+        vault_service: "VaultService",
+        **kwargs: Any,
+    ) -> None:
         super().__init__(db, **kwargs)
         self._chat_repo = chat_repo
         self._vault_service = vault_service
@@ -246,7 +256,7 @@ class ChatService(BaseService):
         yield f"data: {json.dumps({'type': 'text-end', 'id': text_id})}\n\n"
         yield f"data: {json.dumps({'type': 'finish'})}\n\n"
 
-        self.add_bot_message(chat_id, "".join(accumulated))
+        await asyncio.to_thread(self.add_bot_message, chat_id, "".join(accumulated))
 
         yield "data: [DONE]\n\n"
 

@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import datetime
 from typing import AsyncIterator, Dict, List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -43,22 +44,34 @@ def get_logs_by_sketch(
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
-@router.get("/sketch/{sketch_id}/stream")
-async def stream_events(
-    request: Request,
-    sketch_id: str,
+def readable_sketch(
+    sketch_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-) -> EventSourceResponse:
-    """Stream events for a specific sketch in real-time."""
-    service = create_log_service(db)
+) -> str:
+    """The ID of a sketch whose events the user may read.
+
+    The session is closed here: get_db() closes it only after the response, and a
+    stream would keep a connection of the pool for as long as the page is open.
+    """
     try:
-        # Verify permission
-        service._get_sketch_with_permission(sketch_id, current_user.id, ["read"])
+        create_log_service(db)._get_sketch_with_permission(
+            sketch_id, current_user.id, ["read"]
+        )
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except PermissionDeniedError:
         raise HTTPException(status_code=403, detail="Forbidden")
+    db.close()
+    return str(sketch_id)
+
+
+@router.get("/sketch/{sketch_id}/stream")
+async def stream_events(
+    request: Request,
+    sketch_id: str = Depends(readable_sketch),
+) -> EventSourceResponse:
+    """Stream events for a specific sketch in real-time."""
 
     async def event_generator() -> AsyncIterator[str]:
         channel = sketch_id
@@ -122,18 +135,9 @@ def delete_scan_logs(
 @router.get("/sketch/{sketch_id}/status/stream")
 async def stream_sketch_status(
     request: Request,
-    sketch_id: str,
-    db: Session = Depends(get_db),
-    current_user: Profile = Depends(get_current_user),
+    sketch_id: str = Depends(readable_sketch),
 ) -> EventSourceResponse:
     """Stream COMPLETED events for a specific sketch (for graph refresh)."""
-    service = create_log_service(db)
-    try:
-        service._get_sketch_with_permission(sketch_id, current_user.id, ["read"])
-    except NotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except PermissionDeniedError:
-        raise HTTPException(status_code=403, detail="Forbidden")
 
     async def status_generator() -> AsyncIterator[str]:
         channel = f"{sketch_id}_status"

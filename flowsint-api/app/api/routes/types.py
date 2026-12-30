@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 @router.get("")
-async def get_types_list(
+def get_types_list(
     flat: bool = False,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
@@ -35,7 +35,7 @@ class DetectRequest(BaseModel):
 
 
 @router.post("/detect")
-async def detect_type(
+def detect_type(
     body: DetectRequest,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
@@ -78,7 +79,7 @@ def get_enrichers(
 
 
 @router.post("/next-steps", response_model=NextSteps)
-async def get_next_steps(
+def get_next_steps(
     payload: NextStepsPayload,
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -90,19 +91,21 @@ async def get_next_steps(
         # The advice is of use only to those who can launch
         sketch = enricher_service.get_sketch_for_launch(payload.sketch_id, user_id)
         resolver = create_type_registry_service(db).build_type_resolver(user_id)
-        suggestions: Dict[str, Any] = await create_next_step_service(db).suggest(
-            sketch_id=sketch.id,
-            node_id=payload.node_id,
-            user_id=user_id,
-            graph=create_graph_service(
-                sketch_id=payload.sketch_id, type_resolver=resolver
-            ),
-            get_enrichers=lambda type_: enricher_service.get_all_enrichers(
-                # The graph keeps "domain", a template belongs to "Domain"
-                type_[:1].upper() + type_[1:],
-                user_id,
-                ENRICHER_REGISTRY,
-            ),
+        suggestions: Dict[str, Any] = asyncio.run(
+            create_next_step_service(db).suggest(
+                sketch_id=sketch.id,
+                node_id=payload.node_id,
+                user_id=user_id,
+                graph=create_graph_service(
+                    sketch_id=payload.sketch_id, type_resolver=resolver
+                ),
+                get_enrichers=lambda type_: enricher_service.get_all_enrichers(
+                    # The graph keeps "domain", a template belongs to "Domain"
+                    type_[:1].upper() + type_[1:],
+                    user_id,
+                    ENRICHER_REGISTRY,
+                ),
+            )
         )
         return suggestions
     except NotFoundError as e:
@@ -112,7 +115,7 @@ async def get_next_steps(
 
 
 @router.post("/{enricher_name}/launch")
-async def launch_enricher(
+def launch_enricher(
     enricher_name: str,
     payload: launchEnricherPayload,
     current_user: Profile = Depends(get_current_user),

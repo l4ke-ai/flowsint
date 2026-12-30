@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -26,7 +26,7 @@ class ChatRequest(BaseModel):
 @router.get("", response_model=List[ChatRead])
 def get_chats(
     db: Session = Depends(get_db), current_user: Profile = Depends(get_current_user)
-):
+) -> Any:
     service = create_chat_service(db)
     return service.get_chats_for_user(current_user.id)
 
@@ -36,18 +36,18 @@ def get_chats_by_investigation(
     investigation_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_chat_service(db)
     return service.get_by_investigation(investigation_id, current_user.id)
 
 
 @router.post("/stream/{chat_id}")
-async def stream_chat(
+def stream_chat(
     chat_id: UUID,
     payload: ChatRequest,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> StreamingResponse:
     service = create_chat_service(db)
 
     try:
@@ -65,6 +65,8 @@ async def stream_chat(
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+    # The answer takes long, the connection is not needed until it is saved
+    db.close()
     return StreamingResponse(
         service.stream_response(chat_id, llm_messages, provider),
         media_type="text/event-stream",
@@ -77,7 +79,7 @@ def create_chat(
     payload: ChatCreate,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_chat_service(db)
     return service.create(
         title=payload.title,
@@ -92,7 +94,7 @@ def get_chat_by_id(
     chat_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     service = create_chat_service(db)
     try:
         return service.get_by_id(chat_id, current_user.id)
@@ -105,7 +107,7 @@ def delete_chat(
     chat_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> None:
     service = create_chat_service(db)
     try:
         service.delete(chat_id, current_user.id)

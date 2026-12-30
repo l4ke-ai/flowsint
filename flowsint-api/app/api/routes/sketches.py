@@ -181,7 +181,7 @@ def delete_sketch(
 
 
 @router.get("/{sketch_id}/graph", response_model=None)
-async def get_sketch_nodes(
+def get_sketch_nodes(
     sketch_id: str,
     format: str | None = None,
     db: Session = Depends(get_db),
@@ -446,7 +446,7 @@ def get_related_nodes(
 
 
 @router.post("/{sketch_id}/import/analyze", response_model=FileParseResult)
-async def analyze_import_file(
+def analyze_import_file(
     sketch_id: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -468,7 +468,7 @@ async def analyze_import_file(
         )
 
     try:
-        content = await file.read()
+        content = file.file.read()
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to read file: {str(e)}")
 
@@ -493,7 +493,7 @@ async def analyze_import_file(
 
 @router.post("/{sketch_id}/import/execute", response_model=ImportExecuteResponse)
 @update_sketch_timestamp
-async def execute_import(
+def execute_import(
     sketch_id: str,
     entity_mappings_json: str = Form(...),
     background_tasks: BackgroundTasks = BackgroundTasks(),
@@ -559,7 +559,7 @@ async def execute_import(
 
 
 @router.get("/{id}/export", response_model=None)
-async def export_sketch(
+def export_sketch(
     id: str,
     format: str = "json",
     db: Session = Depends(get_db),
