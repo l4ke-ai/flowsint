@@ -6,6 +6,7 @@ type LayoutType = 'force' | 'hierarchy'
 type SelectionMode = 'lasso' | 'rectangle'
 
 type GraphControlsStore = {
+  refetchAndArrange: () => void
   view: ViewType
   isSelectorModeActive: boolean
   selectionMode: SelectionMode
@@ -28,7 +29,7 @@ type GraphControlsStore = {
 
 export const useGraphControls = create<GraphControlsStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       view: 'graph',
       isSelectorModeActive: false,
       selectionMode: 'lasso',
@@ -42,6 +43,11 @@ export const useGraphControls = create<GraphControlsStore>()(
       setActions: (actions) => set(actions),
       refetchGraph: (_onSuccess) => {},
       regenerateLayout: () => {},
+      // New nodes all come to one point. An empty graph has yet to be drawn first.
+      refetchAndArrange: () =>
+        get().refetchGraph(() =>
+          setTimeout(() => get().regenerateLayout(get().currentLayoutType), 500)
+        ),
       getViewportCenter: () => null,
       setCurrentLayoutType: (layoutType) => set({ currentLayoutType: layoutType }),
       setView: (view) => set({ view }),

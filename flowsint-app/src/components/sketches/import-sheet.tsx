@@ -40,7 +40,8 @@ export function ImportSheet({ sketchId }: ImportSheetProps) {
     queryFn: () => sketchService.getActiveHimeraImport(sketchId),
     enabled: open
   })
-  const mode = pickedMode ?? (activeHimera ? 'himera' : 'file')
+  const askedMode = useGraphSettingsStore((s) => s.importMode)
+  const mode = pickedMode ?? askedMode ?? (activeHimera ? 'himera' : 'file')
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()
@@ -133,9 +134,13 @@ export function ImportSheet({ sketchId }: ImportSheetProps) {
       >
         {/* Header stays fixed */}
         <SheetHeader className="shrink-0 border-b bg-background p-0 h-19 px-6 justify-center flex-col flex items-start">
-          <SheetTitle>{t('Import entities')}</SheetTitle>
+          <SheetTitle>
+            {mode === 'himera' ? t('Import of a Himera Search report') : t('Import entities')}
+          </SheetTitle>
           <SheetDescription>
-            {t('Upload a TXT file with one value per line to import entities into your sketch')}
+            {mode === 'himera'
+              ? t('Upload the PDF, check what is found and add it to the graph')
+              : t('Upload a TXT file with one value per line to import entities into your sketch')}
           </SheetDescription>
         </SheetHeader>
         <div className="flex flex-col grow overflow-hidden p-6">

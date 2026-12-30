@@ -38,7 +38,9 @@ import {
   type PendingEnricherLaunch
 } from '@/components/sketches/enricher-params-sheet'
 
+import { Badge } from '@/components/ui/badge'
 import { enricherTitle, matchesEnricher } from '@/lib/enricher-names'
+import { readyFirst } from '@/lib/findings'
 import { t } from '@/i18n'
 const LaunchEnricherOrFlowPanel = memo(
   ({
@@ -72,11 +74,10 @@ const LaunchEnricherOrFlowPanel = memo(
       queryFn: () => flowService.get(capitalizeFirstLetter(type))
     })
 
-    const filteredEnrichers =
-      enrichers?.filter((enricher: Enricher) => {
-        if (!enrichersSearchQuery.trim()) return true
-        return matchesEnricher(enricher, enrichersSearchQuery)
-      }) || []
+    const filteredEnrichers = readyFirst(enrichers ?? []).filter(({ enricher }) => {
+      if (!enrichersSearchQuery.trim()) return true
+      return matchesEnricher(enricher, enrichersSearchQuery)
+    })
 
     const filteredFlows =
       flows?.filter((enricher: Flow) => {
@@ -227,7 +228,7 @@ const LaunchEnricherOrFlowPanel = memo(
                         </Card>
                       ))
                     ) : filteredEnrichers.length > 0 ? (
-                      filteredEnrichers.map((enricher: Enricher) => (
+                      filteredEnrichers.map(({ enricher, needsKey }) => (
                         <Card
                           key={enricher.name}
                           className={`cursor-pointer border py-1 transition-all ${
@@ -251,6 +252,11 @@ const LaunchEnricherOrFlowPanel = memo(
                                     </span>
                                   ) : null}
                                 </CardTitle>
+                                {needsKey && (
+                                  <Badge variant="outline" className="ml-auto font-normal">
+                                    {t('Needs a key')}
+                                  </Badge>
+                                )}
                               </div>
 
                               {enricherTitle(enricher.name) !== enricher.name && (

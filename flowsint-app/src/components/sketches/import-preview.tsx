@@ -356,9 +356,7 @@ export function ImportPreview({
   onCancel
 }: ImportPreviewProps) {
   const { actionItems, isLoading: isLoadingActionItems } = useActionItems()
-  const refetchGraph = useGraphControls((s) => s.refetchGraph)
-  const regenerateLayout = useGraphControls((s) => s.regenerateLayout)
-  const currentLayoutType = useGraphControls((s) => s.currentLayoutType)
+  const refetchAndArrange = useGraphControls((s) => s.refetchAndArrange)
 
   const types = useMemo(() => importTypes(actionItems ?? []), [actionItems])
 
@@ -514,24 +512,18 @@ export function ImportPreview({
 
       if (result.status === 'completed') {
         setTimeout(onSuccess, 2000)
-        refetchGraph()
+        refetchAndArrange()
         setIsImporting(false)
         toast(t('Import successful !'), {
           duration: 6000,
-          description: t('Entities imported: {{count}}. Arrange them with the layout buttons.', {
-            count: result.nodes_created
-          }),
-          action: {
-            label: t('Beautify layout'),
-            onClick: () => regenerateLayout(currentLayoutType)
-          }
+          description: t('Entities imported: {{count}}.', { count: result.nodes_created })
         })
       }
     } catch (error) {
       setIsImporting(false)
       toast.error(error instanceof Error ? error.message : String(error))
     }
-  }, [mappingsById, sketchId, onSuccess, refetchGraph, edges, regenerateLayout, currentLayoutType])
+  }, [mappingsById, sketchId, onSuccess, refetchAndArrange, edges])
 
   const typeNames = useMemo(() => Object.keys(mappingIdsByType), [mappingIdsByType])
   const [activeTab, setActiveTab] = useState('')
