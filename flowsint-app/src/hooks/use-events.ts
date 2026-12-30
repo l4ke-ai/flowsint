@@ -37,6 +37,8 @@ export function useEvents(sketch_id: string | undefined) {
 
     const dispose = connectSSE({
       url: `${API_URL}/api/events/sketch/${sketch_id}/stream`,
+      // Messages written while there was no connection are only in the history.
+      onConnected: () => void refetch(),
       onMessage: (raw) => {
         // Only process log events
         if (raw.event !== 'log') return
@@ -50,7 +52,7 @@ export function useEvents(sketch_id: string | undefined) {
     })
 
     return dispose
-  }, [sketch_id, token])
+  }, [sketch_id, token, refetch])
 
   const logs = useMemo(() => joinLogs(previousLogs, liveLogs), [previousLogs, liveLogs])
 
