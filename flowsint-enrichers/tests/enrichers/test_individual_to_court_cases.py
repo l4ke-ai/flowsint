@@ -309,10 +309,10 @@ async def test_a_stopped_search_keeps_what_was_found(
     assert len([edge for edge in graph.edges if edge[1] == "HEARD_IN"]) == found
 
 
-def test_the_search_ends_before_celery_kills_the_run():
-    from flowsint_core.core.celery import celery
+def test_the_search_ends_before_the_worker_stops_the_scan():
+    from flowsint_core.tasks.stopping import SCAN_TIMEOUT
 
-    assert to_court_cases.SEARCH_TIMEOUT < celery.conf.task_time_limit - 600
+    assert to_court_cases.SEARCH_TIMEOUT < SCAN_TIMEOUT - 600
 
 
 @pytest.mark.asyncio

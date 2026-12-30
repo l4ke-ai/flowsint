@@ -22,7 +22,7 @@ from flowsint_types.individual import Individual
 from flowsint_types.organization import Organization
 
 SERVER = "sudrf"
-# Less than the hour after which Celery kills a run: what was found must be saved
+# Less than SCAN_TIMEOUT of the worker, so that the report names the courts left
 SEARCH_TIMEOUT = 40 * 60
 READ_TIMEOUT = 30
 MAX_NAMED_COURTS = 10

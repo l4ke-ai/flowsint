@@ -171,6 +171,24 @@ def test_task_delivered_twice_runs_once(db_session, log, status):
     assert (Waits.started, log) == ([], [])
 
 
+def test_scan_that_takes_too_long_has_failed(db_session, graph, monkeypatch):
+    monkeypatch.setattr(stopping, "SCAN_TIMEOUT", 0.05)
+    monkeypatch.setattr(Waits, "on_start", lambda self: None)
+    # Celery would write it to Redis
+    monkeypatch.setattr(enricher_task.run_enricher, "update_state", lambda **_: None)
+
+    with pytest.raises(stopping.ScanTimedOut):
+        launch("first.com", "second.com")
+
+    scan = db_session.query(Scan).one()
+    assert scan.status == EventLevel.FAILED
+    assert "did not finish in" in scan.error
+    assert scan.completed_at
+    assert Waits.started == ["first.com"]
+    # What was found before that is written
+    assert graph.method_calls[-1][0] == "flush"
+
+
 def test_enricher_that_never_waits_stops_before_the_next_inputs(monkeypatch):
     monkeypatch.setattr(stopping, "CHECK_INTERVAL", 0)
 

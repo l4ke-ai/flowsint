@@ -30,7 +30,7 @@ CHAIN_PARAM: Dict[str, Any] = {
 def fetch(api_url: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Records of the account module. Raises ValueError if there is no answer."""
     try:
-        response = safe_get(api_url, params={"module": "account", **params})
+        response = safe_get(api_url, params={"module": "account", **params}, timeout=30)
         response.raise_for_status()
         data = response.json()
     except Exception as e:

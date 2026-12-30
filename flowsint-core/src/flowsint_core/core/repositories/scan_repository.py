@@ -1,7 +1,7 @@
 """Repository for Scan model."""
 
 from datetime import datetime, timezone
-from typing import List
+from typing import Iterable, List
 from uuid import UUID
 
 from sqlalchemy.orm import defer
@@ -35,6 +35,29 @@ class ScanRepository(BaseRepository[Scan]):
             Scan.status.in_([EventLevel.PENDING, EventLevel.RUNNING]),
         ).update(
             {"status": EventLevel.CANCELLED, "completed_at": datetime.now(timezone.utc)}
+        )
+
+    def get_unfinished(self) -> List[Scan]:
+        """Scans of all users that wait or run, without loading their results."""
+        return (
+            self._db.query(Scan)
+            .filter(Scan.status.in_([EventLevel.PENDING, EventLevel.RUNNING]))
+            .options(defer(Scan.details))  # type: ignore[arg-type]
+            .all()
+        )
+
+    def fail(self, scan_ids: Iterable[UUID], status: EventLevel, error: str) -> int:
+        """End the scans that still have the status. Returns how many there were."""
+        return (
+            self._db.query(Scan)
+            .filter(Scan.id.in_(list(scan_ids)), Scan.status == status)
+            .update(
+                {
+                    "status": EventLevel.FAILED,
+                    "error": error,
+                    "completed_at": datetime.now(timezone.utc),
+                }
+            )
         )
 
     def get_history(self, user_id: UUID) -> List[Scan]:
