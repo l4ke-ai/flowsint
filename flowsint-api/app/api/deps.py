@@ -20,7 +20,7 @@ def get_current_user(
     )
     try:
         payload = jwt.decode(token, AUTH_SECRET, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
+        email: str | None = payload.get("sub")
         if email is None:
             raise credentials_exception
     except jwt.PyJWTError:
