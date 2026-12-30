@@ -180,12 +180,22 @@ def test_found_entities_are_counted(launch, branches, count):
     assert launch(*branches).results_count == count
 
 
-def test_failed_step_stops_only_its_own_branch(launch, runs):
+def test_failed_step_stops_only_its_own_branch(launch, runs, monkeypatch):
+    results = []
+    save = running.save_outcome
+    monkeypatch.setattr(
+        running,
+        "save_outcome",
+        lambda session, scan, found, run: (
+            results.append(found) or save(session, scan, found, run)
+        ),
+    )
+
     scan = launch(["finds", "fails", "after"], ["other", "more"])
 
     assert runs == ["finds", "fails", "other", "more"]
     assert scan.error == "fails: 403 refused"
-    first, second = scan.details["branches"]
+    first, second = results[0]["branches"]
     assert [step["status"] for step in first["steps"]] == ["completed", "error"]
     assert first["steps"][1]["error"] == "403 refused"
     assert [step["status"] for step in second["steps"]] == ["completed", "completed"]

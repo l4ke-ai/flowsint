@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 
 from celery import Task
 from celery.signals import worker_init
@@ -31,7 +31,7 @@ def run_enricher(
     params: Optional[dict] = None,
     node_ids: Optional[List[str]] = None,
     scan_saved: bool = False,
-) -> Dict[str, Any]:
+) -> None:
     def create(_: Session, scan_id: str, vault: Optional[VaultProtocol]) -> Run:
         return get_registry().get_enricher(
             name=enricher_name,
@@ -41,7 +41,7 @@ def run_enricher(
             params=params or {},
         )
 
-    return run_scan(
+    run_scan(
         self,
         create,
         serialized_objects,
@@ -64,7 +64,7 @@ def run_template_enricher(
     params: Optional[dict] = None,
     node_ids: Optional[List[str]] = None,
     scan_saved: bool = False,
-) -> Dict[str, Any]:
+) -> None:
     """Run an enricher defined by a YAML template stored in the database."""
 
     def create(session: Session, scan_id: str, vault: Optional[VaultProtocol]) -> Run:
@@ -83,7 +83,7 @@ def run_template_enricher(
             params=params or {},
         )
 
-    return run_scan(
+    run_scan(
         self,
         create,
         serialized_objects,
