@@ -4,20 +4,17 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, List, Optional
 
-from celery import Task, states
+from celery import Task
 from sqlalchemy.orm import Session
-
-from flowsint_core.utils import to_json_serializable
 
 from ..core.enums import EventLevel
 from ..core.logger import Logger
 from ..core.models import Scan
 from ..core.postgre_db import SessionLocal
 from ..core.run import Run
-from ..core.services import create_vault_service
-from ..core.vault import VaultProtocol
+from ..core.vault import ScanVault, VaultProtocol
 from .stopping import ScanStopped, run_until_stopped, start_scan
 
 logger = logging.getLogger(__name__)
@@ -39,7 +36,7 @@ def run_scan(
     owner_id: Optional[str],
     node_ids: Optional[List[str]],
     saved: bool,
-) -> Dict[str, Any]:
+) -> None:
     """Run what `create` makes and save its outcome in the scan of the task.
 
     `title` is what the log calls it, `saved` is explained in start_scan().
@@ -49,14 +46,15 @@ def run_scan(
     try:
         scan = start_scan(session, scan_id, name, sketch_id, node_ids, saved)
         if scan is None:
-            return {"result": None}
-        run = create(session, str(scan_id), _open_vault(session, owner_id, sketch_id))
+            return
+        run = create(session, str(scan_id), _open_vault(owner_id, sketch_id))
+        # Gives the connection back: the run may take an hour
+        session.commit()
         results = asyncio.run(
             run_until_stopped(run.execute(values), SessionLocal, scan_id)
         )
         save_outcome(session, scan, results, run)
         session.commit()
-        return {"result": scan.details}
 
     except ScanStopped:
         Logger.completed(
@@ -64,7 +62,6 @@ def run_scan(
             {"message": f"{title} was stopped."},
             outcome=EventLevel.WARNING,
         )
-        return {"result": None}
 
     except Exception as e:
         session.rollback()
@@ -73,7 +70,6 @@ def run_scan(
         _save_failure(session, scan_id, error)
         if sketch_id:
             Logger.completed(sketch_id, {"message": error}, outcome=EventLevel.FAILED)
-        task.update_state(state=states.FAILURE)
         raise
 
     finally:
@@ -81,15 +77,12 @@ def run_scan(
 
 
 def _open_vault(
-    session: Session, owner_id: Optional[str], sketch_id: Optional[str]
+    owner_id: Optional[str], sketch_id: Optional[str]
 ) -> Optional[VaultProtocol]:
     if not owner_id:
         return None
     try:
-        vault: VaultProtocol = create_vault_service(session).for_user(
-            uuid.UUID(owner_id)
-        )
-        return vault
+        return ScanVault(SessionLocal, uuid.UUID(owner_id))
     except Exception as e:
         # Many enrichers need no keys
         Logger.error(sketch_id or "system", {"message": f"Failed to create vault: {e}"})
@@ -105,7 +98,6 @@ def save_outcome(session: Session, scan: Scan, results: Any, run: Run) -> None:
         # Scan.error is a legacy Column(), not Mapped[], so the stubs read it as
         # Column[str] rather than str.
         scan.error = "\n".join(dict.fromkeys(run.errors))[:MAX_ERROR_LENGTH]  # type: ignore[assignment]
-    scan.details = to_json_serializable(results)
     scan.results_count = run.count_results(results)
     scan.completed_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 

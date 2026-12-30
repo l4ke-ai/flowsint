@@ -12,6 +12,7 @@ celery = Celery(
         "flowsint_core.tasks.flow",
         "flowsint_core.tasks.deletion",
         "flowsint_core.tasks.recovery",
+        "flowsint_core.tasks.cleanup",
     ],
 )
 
@@ -21,7 +22,8 @@ celery.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
-    task_track_started=True,
+    # What a scan has found is in the graph, its outcome is in the database
+    task_ignore_result=True,
     # No task_time_limit: Celery ignores it in a pool of threads, see SCAN_TIMEOUT
     worker_max_tasks_per_child=1000,
     # Tasks that a killed worker has taken but not begun return to the queue only
