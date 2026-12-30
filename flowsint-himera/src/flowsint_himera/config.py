@@ -45,7 +45,7 @@ class HimeraSettings:
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "HimeraSettings":
         env = os.environ if env is None else env
-        engine = env.get("HIMERA_PDF_ENGINE", "auto")
+        engine = env.get("HIMERA_PDF_ENGINE") or "auto"
         if engine not in _PDF_ENGINES:
             raise ValueError(
                 f"HIMERA_PDF_ENGINE must be one of {', '.join(_PDF_ENGINES)}, got '{engine}'"

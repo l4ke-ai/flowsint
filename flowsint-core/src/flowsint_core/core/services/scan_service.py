@@ -67,6 +67,7 @@ class ScanService(BaseService):
         args: List[Any],
         kwargs: Dict[str, Any],
         node_ids: Optional[List[str]] = None,
+        scan_id: Optional[UUID] = None,
     ) -> UUID:
         """Queue the task of a worker. The caller checks the permissions.
 
@@ -74,7 +75,7 @@ class ScanService(BaseService):
         the queue and can stop it there.
         """
         scan = Scan(
-            id=uuid4(),
+            id=scan_id or uuid4(),
             name=name,
             status=EventLevel.PENDING,
             sketch_id=sketch_id,

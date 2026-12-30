@@ -55,7 +55,7 @@ test('from a report to what an enricher found, and back to it later', async ({ p
     await chooseEnricher(page, 'Профиль Gravatar')
     await launch(page)
     await count(page, NODES_OF_REPORT + 1)
-    await expect(page.getByText('Сканирования (1): Выполнено')).toBeVisible()
+    await expect(page.getByText('Сканирования (2): Выполнено')).toBeVisible()
     // The launch opened the console. A second connection would lose what came meanwhile
     expect(streams).toHaveLength(1)
   })
@@ -63,7 +63,7 @@ test('from a report to what an enricher found, and back to it later', async ({ p
   await test.step('the same enrichment again adds nothing', async () => {
     await chooseEnricher(page, 'Профиль Gravatar')
     await launch(page)
-    await expect(page.getByText('Сканирования (2): Выполнено')).toBeVisible()
+    await expect(page.getByText('Сканирования (3): Выполнено')).toBeVisible()
     await count(page, NODES_OF_REPORT + 1)
   })
 

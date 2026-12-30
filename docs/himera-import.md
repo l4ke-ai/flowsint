@@ -70,6 +70,7 @@ Observations from the reference report:
 actor Analyst
 participant "flowsint-app\n(Import sheet → Himera tab)" as UI
 participant "flowsint-api\n/sketches/{id}/import/himera" as API
+participant "Celery worker\n(queue of scans)" as W
 participant "HimeraExtractionService\n(flowsint-himera)" as SVC
 participant "OpenRouterClient" as OR
 database "PostgreSQL\nhimera_imports" as PG
@@ -79,7 +80,8 @@ Analyst -> UI : upload PDF
 UI -> API : POST multipart (pdf)
 API -> PG : row(status=processing, sha256)
 API --> UI : import_id
-API -> SVC : background: extract(pdf)
+API -> W : scan with the ID of the import\n(the PDF waits in FLOWSINT_FILES_DIR)
+W -> SVC : extract(pdf)
 SVC -> SVC : prepare PDF (page count, text layer, page ranges)
 SVC -> OR : GET /models (PDF + json_schema support, pricing)
 loop for each page range (with overlap)
@@ -90,8 +92,8 @@ loop for each batch of records
   SVC -> OR : POST /chat/completions\npass 2: entities + relationships (JSON only)
 end
 SVC -> SVC : Pydantic validation + dedup\n(validated / unverified / rejected)
-SVC --> API : HimeraExtractionResult
-API -> PG : row(status=completed, result, model, tokens, cost)
+SVC --> W : HimeraExtractionResult
+W -> PG : row(status=completed, result, model, tokens, cost)
 UI -> API : GET status (poll)
 UI -> Analyst : preview (entities, ambiguous links separately)
 Analyst -> UI : select + import
@@ -154,7 +156,7 @@ The import uses the same key as the Flowsint chat:
 2. **Environment (fallback)** — `OPENROUTER_API_KEY` in `.env`; it is passed to the
    `api` container by `docker-compose.{dev,prod}.yml`.
 
-### Settings (environment of the `api` and `celery` containers)
+### Settings (`.env`, for the `celery` container)
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -359,8 +361,9 @@ twice. Use `force=true` to re-analyse.
 
 1. Open an empty sketch → **Load a Himera Search report**. If the sketch has nodes:
    *Add* → *Import entities* → **Himera Search PDF**.
-2. Choose the PDF. The analysis runs in the background (progress: spinner; it
-   can take a few minutes; the page polls every 3 s).
+2. Choose the PDF. The analysis runs in the queue of scans and takes a few minutes.
+   It can be stopped in the panel or in *Scans*. If the worker is restarted, the
+   analysis fails and says why: upload the PDF again.
 3. Preview tabs: **Entities** (validated, selected by default), **Unverified**
    (not selected), **Relationships** (confirmed, selected), **Ambiguous
    relationships** (candidates and source claims, not selected), **Records**
@@ -417,7 +420,7 @@ rights. The next step of a flow gets the subject of the report, not the namesake
   preparation, records pass (chunks, truncation, repair, empty), entities pass,
   validation, importer (provenance, re-import), enricher compatibility, metrics.
 * `flowsint-api/tests/test_himera_import.py` — upload → preview → import
-  through the API (auth, viewer forbidden, cached re-upload, missing key).
+  through the API (auth, viewer forbidden, cached re-upload, missing key, stop, killed worker).
 * Synthetic fixtures (fictional data) in `tests/himera/fixtures/`:
   `synthetic_report.pdf` (4 pages: two records on one page, identical
   duplicate records, a record spanning pages 2–3, a namesake section, an e-mail
