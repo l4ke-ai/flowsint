@@ -15,7 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { useLaunchEnricher } from '@/hooks/use-launch-enricher'
 import { useLaunchFlow } from '@/hooks/use-launch-flow'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { useQuery } from '@tanstack/react-query'
 import { enricherService } from '@/api/enricher-service'
 import { flowService } from '@/api/flow-service'
@@ -387,12 +387,10 @@ const LaunchEnricherOrFlowPanel = memo(
 
                               <div className="flex flex-col space-y-1 text-xs text-muted-foreground pl-7">
                                 <div>
-                                  {t('Created')}{' '}
-                                  {formatDistanceToNow(flow.created_at, { addSuffix: true })}
+                                  {t('Created')} {timeAgo(flow.created_at)}
                                 </div>
                                 <div>
-                                  {t('Updated')}{' '}
-                                  {formatDistanceToNow(flow.last_updated_at, { addSuffix: true })}
+                                  {t('Updated')} {timeAgo(flow.last_updated_at)}
                                 </div>
                               </div>
                             </div>

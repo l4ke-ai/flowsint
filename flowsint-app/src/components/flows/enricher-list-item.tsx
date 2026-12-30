@@ -16,6 +16,7 @@ import { type EnricherItemProps } from '@/types/enricher'
 import { useIcon } from '@/hooks/use-icon'
 
 import { enricherTitle } from '@/lib/enricher-names'
+import { typeTitle } from '@/lib/type-names'
 import { t } from '@/i18n'
 // Custom equality function for EnricherItem
 function areEqual(prevProps: EnricherItemProps, nextProps: EnricherItemProps) {
@@ -54,6 +55,10 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
     [enricher, category]
   )
 
+  const title =
+    enricher.type === 'type'
+      ? typeTitle(enricher.class_name)
+      : enricherTitle(enricher.name, enricher.class_name)
   const isConfigurationRequired = enricher.required_params
 
   return (
@@ -79,25 +84,23 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
               <div className="space-y-1 truncate">
                 <div className="flex items-center gap-2 truncate text-ellipsis">
                   {Icon && <Icon size={24} />}
-                  <h3 className="text-sm font-medium truncate text-ellipsis">
-                    {enricherTitle(enricher.name, enricher.class_name)}
-                  </h3>
+                  <h3 className="text-sm font-medium truncate text-ellipsis">{title}</h3>
                 </div>
                 <p className="text-xs font-normal truncate text-ellipsis opacity-60">
-                  {enricher.description}
+                  {enricher.description && t(enricher.description.trim())}
                 </p>
                 {enricher.type !== 'type' && (
                   <div className="mt-2 text-xs">
                     <div className="flex items-center gap-1">
                       <span className="font-medium">{t('Input:')}</span>
                       <span className="text-muted-foreground truncate text-ellipsis">
-                        {enricher.inputs.type}
+                        {typeTitle(enricher.inputs.type)}
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="font-medium">{t('Output:')}</span>
                       <span className="text-muted-foreground truncate text-ellipsis">
-                        {enricher.outputs.type}
+                        {typeTitle(enricher.outputs.type)}
                       </span>
                     </div>
                   </div>
@@ -129,7 +132,7 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <div className="w-1 h-6 rounded-full" style={{ backgroundColor: borderInputColor }} />
-              {enricherTitle(enricher.name, enricher.class_name)}
+              {title}
             </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -146,7 +149,7 @@ const EnricherItem = memo(({ enricher, category }: EnricherItemProps) => {
                 {t('Description')}
               </h4>
               <p className="text-sm text-muted-foreground">
-                {enricher.description || t('No description available')}
+                {t(enricher.description?.trim() || 'No description available')}
               </p>
             </div>
             <div className="space-y-2">

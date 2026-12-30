@@ -19,7 +19,7 @@ import {
   Eye
 } from 'lucide-react'
 import { Investigation, Collaborator } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { AvatarGroup } from '@/components/ui/avatar'
@@ -65,9 +65,7 @@ type CaseOverviewPageProps = {
 }
 
 export function CaseHeader({ investigation }: CaseOverviewPageProps) {
-  const lastUpdated = formatDistanceToNow(new Date(investigation.last_updated_at), {
-    addSuffix: true
-  })
+  const lastUpdated = timeAgo(investigation.last_updated_at)
   const router = useRouter()
   const { canDelete, canManage, role } = usePermissions()
 
@@ -155,10 +153,11 @@ export function CaseHeader({ investigation }: CaseOverviewPageProps) {
           <div className="flex items-center gap-4 text-sm">
             <PropertyPill
               label={t('Status')}
-              value={investigation.status}
+              value={t(
+                investigation.status.charAt(0).toUpperCase() + investigation.status.slice(1)
+              )}
               valueClass="text-success"
             />
-            <PropertyPill label={t('Priority')} value="Medium" valueClass="text-primary" />
             <PropertyPill
               label={t('Updated')}
               value={lastUpdated}
@@ -198,8 +197,7 @@ export function CaseHeader({ investigation }: CaseOverviewPageProps) {
       <div className="flex items-center gap-2">
         <AvatarGroup users={collaborators.map((c) => c.user)} size="md" />
         <span className="text-sm text-muted-foreground">
-          {collaborators.length} {t('investigator')}
-          {collaborators.length !== 1 ? 's' : ''}
+          {t('investigator', { count: collaborators.length })}
         </span>
         {canManage && (
           <ShareDialog investigationId={investigation.id}>

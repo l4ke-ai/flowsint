@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Plus, ArrowUpRight } from 'lucide-react'
 import { EmptySketches } from '../empty-states'
 import { Sketch } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Link } from '@tanstack/react-router'
 import NewSketch from '@/components/sketches/new-sketch'
 
@@ -122,11 +122,7 @@ export function SketchesSection({ sketches, canCreate = true }: SketchesSectionP
                   )}
                 </p>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {formatDistanceToNow(new Date(sketch.last_updated_at), {
-                      addSuffix: true
-                    })}
-                  </span>
+                  <span>{timeAgo(sketch.last_updated_at)}</span>
                 </div>
               </Link>
             ))}

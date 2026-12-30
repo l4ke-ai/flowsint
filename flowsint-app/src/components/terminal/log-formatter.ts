@@ -88,8 +88,7 @@ const defaultColors = {
 }
 
 export const formatTime = (date: string): string => {
-  return new Date(date).toLocaleTimeString('en-US', {
-    hour12: false,
+  return new Date(date).toLocaleTimeString('ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit'

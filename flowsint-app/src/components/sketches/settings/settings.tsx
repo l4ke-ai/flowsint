@@ -671,8 +671,8 @@ export default function GlobalSettings() {
           <div className="px-6 pb-4 border-b">
             <TabsList className="w-full h-auto flex">
               {Object.keys(settings).map((category: string) => (
-                <TabsTrigger key={category} value={category} className="capitalize h-9">
-                  {category}
+                <TabsTrigger key={category} value={category} className="h-9">
+                  {t(`settings:${category}`)}
                 </TabsTrigger>
               ))}
               <TabsTrigger value="nodecolors" className="h-9">
@@ -803,7 +803,7 @@ export function KeyboardShortcuts() {
 
   const shortcuts = [
     {
-      category: 'Navigation & panels',
+      category: t('Navigation & panels'),
       items: [
         { key: `${modKey}+L`, description: t('Toggle analysis panel') },
         { key: `${modKey}+B`, description: t('Toggle panel') },
@@ -812,29 +812,29 @@ export function KeyboardShortcuts() {
       ]
     },
     {
-      category: 'Graph',
+      category: t('Graph'),
       items: [
         { key: `S`, description: t('Hold to activate selection') },
         { key: `Shift`, description: t('Hold while clicking on nodes to add to selection') }
       ]
     },
     {
-      category: 'Settings',
+      category: t('Settings'),
       items: [
         { key: `${modKey}+G`, description: t('Toggle graph settings') },
         { key: `${modKey}+K`, description: t('Toggle keyboard shortcuts') }
       ]
     },
     {
-      category: 'Chat & assistant',
+      category: t('Chat & assistant'),
       items: [
         { key: `${modKey}+E`, description: t('Toggle chat assistant') },
         { key: 'Escape', description: t('Close chat assistant') }
       ]
     },
     {
-      category: 'File operations',
-      items: [{ key: `${modKey}+S`, description: 'Save (Analysis/Flow)' }]
+      category: t('File operations'),
+      items: [{ key: `${modKey}+S`, description: t('Save (Analysis/Flow)') }]
     }
   ]
 

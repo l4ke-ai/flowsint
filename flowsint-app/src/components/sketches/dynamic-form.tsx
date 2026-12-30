@@ -3,7 +3,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { format } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { ru } from 'date-fns/locale'
 import { CalendarIcon, Loader2, InfoIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -399,8 +399,8 @@ export function DynamicForm({
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {isValidDate
-                            ? format(dateValue as Date, 'PPP', { locale: fr })
-                            : field.placeholder || `Sélectionner une date`}
+                            ? format(dateValue as Date, 'PPP', { locale: ru })
+                            : field.placeholder || t('Choose a date')}
                         </Button>
                       </div>
                     </PopoverTrigger>

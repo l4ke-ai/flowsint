@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Analysis } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Plus, FileText, ChevronRight } from 'lucide-react'
 import { EmptyAnalyses } from '../empty-states'
 import NewAnalysis from '@/components/analyses/new-analysis'
@@ -57,11 +57,7 @@ export function AnalysesSection({ analyses, canCreate = true }: AnalysesSectionP
                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground/70">
                   <span>{analysis.owner_id}</span>
                   <span>·</span>
-                  <span>
-                    {formatDistanceToNow(new Date(analysis.last_updated_at), {
-                      addSuffix: true
-                    })}
-                  </span>
+                  <span>{timeAgo(analysis.last_updated_at)}</span>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5" />

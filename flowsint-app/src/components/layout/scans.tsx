@@ -15,6 +15,7 @@ import { scanService } from '@/api/scan-service'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { enricherTitle } from '@/lib/enricher-names'
+import { himeraMessage } from '@/lib/himera-messages'
 import i18n, { t } from '@/i18n'
 import { usePermissions } from '@/hooks/use-can'
 import { cn } from '@/lib/utils'
@@ -41,7 +42,7 @@ function outcome(scan: Scan) {
 }
 
 function details(scan: Scan) {
-  if (scan.error) return t(scan.error)
+  if (scan.error) return himeraMessage(scan.error)
   if (scan.status === EventLevel.FAILED || scan.status === EventLevel.WARNING)
     return t('The scan did not state the reason. See the console.')
   if (scan.status === EventLevel.COMPLETED && !scan.name)

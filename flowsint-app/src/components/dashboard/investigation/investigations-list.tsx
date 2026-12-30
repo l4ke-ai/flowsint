@@ -2,7 +2,7 @@ import { FolderOpen, FileText, Network } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { Investigation } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { useMemo } from 'react'
 
 import { t } from '@/i18n'
@@ -111,9 +111,7 @@ export function InvestigationsList({
                   </td>
                   <td className="px-4 py-3">
                     <span className="text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(inv.last_updated_at), {
-                        addSuffix: true
-                      })}
+                      {timeAgo(inv.last_updated_at)}
                     </span>
                   </td>
                   {/*<td className="px-4 py-3">
@@ -195,7 +193,7 @@ function StatusBadge({ status }: { status: string }) {
           status === 'on-hold' && 'bg-warning'
         )}
       />
-      {status === 'on-hold' ? t('On Hold') : status.charAt(0).toUpperCase() + status.slice(1)}
+      {t(status === 'on-hold' ? 'On Hold' : status.charAt(0).toUpperCase() + status.slice(1))}
     </span>
   )
 }

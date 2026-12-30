@@ -9,6 +9,7 @@ import { SkeletonList } from '../shared/skeleton-list'
 import { flowService } from '@/api/flow-service'
 
 import { enricherTitle } from '@/lib/enricher-names'
+import { typeTitle } from '@/lib/type-names'
 import { t } from '@/i18n'
 export default function RawMaterial() {
   const {
@@ -35,6 +36,7 @@ export default function RawMaterial() {
           item.name.toLowerCase().includes(term) ||
           enricherTitle(item.name).toLowerCase().includes(term) ||
           item.class_name.toLowerCase().includes(term) ||
+          typeTitle(item.class_name).toLowerCase().includes(term) ||
           (item.documentation && item.documentation.toLowerCase().includes(term))
       )
       if (filtered.length > 0) {
@@ -78,7 +80,9 @@ export default function RawMaterial() {
       <div className="flex-1 w-full">
         {Object.entries(filteredEnrichers).map(([category, enrichers]) => (
           <div key={category} className="space-y-2 w-full">
-            <h3 className="text-sm font-medium capitalize mt-4">{category.replace('_', ' ')}</h3>
+            <h3 className="text-sm font-medium mt-4">
+              {category === 'types' ? t('Types') : typeTitle(category)}
+            </h3>
             <div className="space-y-2">
               {enrichers.map((enricher: Enricher) => (
                 <EnricherItem

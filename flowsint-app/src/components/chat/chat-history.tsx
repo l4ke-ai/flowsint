@@ -5,7 +5,7 @@ import { Button } from '../ui/button'
 import { ArrowLeft, Trash, Sparkles } from 'lucide-react'
 import { Chat } from '@/types'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { useConfirm, type ConfirmProps } from '../use-confirm-dialog'
 import { useChatState } from '@/stores/use-chat-store'
 
@@ -127,9 +127,7 @@ const ChatItem = ({
     >
       <div className="flex items-start flex-col justify-between min-w-0 flex-1 overflow-hidden">
         <span className="font-semibold text-md truncate text-left w-full">{chat.title}</span>
-        <span className="font-normal text-xs">
-          {formatDistanceToNow(chat.last_updated_at, { addSuffix: true })}
-        </span>
+        <span className="font-normal text-xs">{timeAgo(chat.last_updated_at)}</span>
       </div>
       <div className="flex items-center justify-between shrink-0 ml-2">
         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleDeleteChat}>
