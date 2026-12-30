@@ -13,6 +13,7 @@ from flowsint_core.core.logger import Logger, LoggerSingleton
 from flowsint_core.core.models import Scan
 from flowsint_core.tasks import enricher as enricher_task
 from flowsint_core.tasks import flow as flow_task
+from flowsint_core.tasks import running
 from flowsint_types.domain import Domain
 
 
@@ -83,18 +84,17 @@ def runs():
 def launch(monkeypatch, tmp_path, db_session, log, refreshes, runs):
     """Run a flow, each branch is a list of steps, and return the saved scan."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(flow_task, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(running, "SessionLocal", lambda: db_session)
     # The scan refers to a sketch that is not in the database.
     db_session.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")
-    registry = orchestrator.ENRICHER_REGISTRY
-    monkeypatch.setattr(registry, "enricher_exists", lambda name: name != "unknown")
-    monkeypatch.setattr(
-        registry,
-        "get_enricher",
-        lambda name, sketch_id, scan_id, **kwargs: Step(
-            name, runs, sketch_id=sketch_id, scan_id=scan_id, **kwargs
-        ),
-    )
+
+    def get_enricher(name, sketch_id, scan_id, **kwargs):
+        if name == "unknown":
+            raise ValueError(f"Enricher '{name}' not found in registry")
+        return Step(name, runs, sketch_id=sketch_id, scan_id=scan_id, **kwargs)
+
+    registry = MagicMock(get_enricher=get_enricher)
+    monkeypatch.setattr(orchestrator, "get_registry", lambda: registry)
 
     def run(*branches, throw=True):
         flow_task.run_flow.apply(
@@ -242,7 +242,10 @@ def test_flow_that_cannot_start_is_shown_as_failed(launch, log, refreshes):
 def test_enricher_that_cannot_start_is_shown_as_failed(
     monkeypatch, db_session, log, refreshes, task
 ):
-    monkeypatch.setattr(enricher_task, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(running, "SessionLocal", lambda: db_session)
+    registry = MagicMock()
+    registry.get_enricher.side_effect = ValueError("not found")
+    monkeypatch.setattr(enricher_task, "get_registry", lambda: registry)
     db_session.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")
 
     getattr(enricher_task, task).apply(

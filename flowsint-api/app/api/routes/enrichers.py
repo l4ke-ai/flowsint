@@ -151,7 +151,7 @@ async def launch_enricher(
             if not template:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Enricher '{enricher_name}' not found",
+                    detail=ENRICHER_REGISTRY.why_missing(enricher_name),
                 )
             is_template = True
 

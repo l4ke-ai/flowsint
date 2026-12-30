@@ -1,12 +1,13 @@
 """What the run of an enricher and of a flow have in common."""
 
+from abc import ABC, abstractmethod
 from typing import Any, List, Optional
 
 from .enums import EventLevel
 from .logger import Logger
 
 
-class Run:
+class Run(ABC):
     """The errors of a run and what they make of its outcome."""
 
     def __init__(self, sketch_id: Optional[str], scan_id: Optional[str]) -> None:
@@ -15,6 +16,10 @@ class Run:
         # Errors of the last run, and whether it has found anything
         self.errors: List[str] = []
         self.found = False
+
+    @abstractmethod
+    async def execute(self, values: List[Any]) -> Any:
+        """Run it. What it has found is in the graph, the errors in `self.errors`."""
 
     @property
     def outcome(self) -> EventLevel:

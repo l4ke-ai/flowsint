@@ -8,6 +8,7 @@ import pytest
 
 from flowsint_core.core.enums import EventLevel
 from flowsint_core.tasks import enricher as enricher_task
+from flowsint_core.tasks import running
 
 
 class RecordingEnricher:
@@ -26,8 +27,8 @@ class RecordingEnricher:
 @pytest.fixture
 def captured_kwargs(monkeypatch):
     """Neutralise the task's DB and vault work, capture the enricher kwargs."""
-    monkeypatch.setattr(enricher_task, "SessionLocal", MagicMock())
-    monkeypatch.setattr(enricher_task, "create_vault_service", MagicMock())
+    monkeypatch.setattr(running, "SessionLocal", MagicMock())
+    monkeypatch.setattr(running, "create_vault_service", MagicMock())
 
     captured: Dict[str, Any] = {}
 
@@ -35,12 +36,8 @@ def captured_kwargs(monkeypatch):
         captured.update(kwargs)
         return RecordingEnricher()
 
-    monkeypatch.setattr(
-        enricher_task.ENRICHER_REGISTRY, "enricher_exists", lambda name: True
-    )
-    monkeypatch.setattr(
-        enricher_task.ENRICHER_REGISTRY, "get_enricher", fake_get_enricher
-    )
+    registry = MagicMock(get_enricher=fake_get_enricher)
+    monkeypatch.setattr(enricher_task, "get_registry", lambda: registry)
     return captured
 
 
@@ -66,8 +63,8 @@ def test_run_enricher_without_params_passes_an_empty_dict(captured_kwargs):
 
 
 def test_run_template_enricher_forwards_params_to_the_template_enricher(monkeypatch):
-    monkeypatch.setattr(enricher_task, "SessionLocal", MagicMock())
-    monkeypatch.setattr(enricher_task, "create_vault_service", MagicMock())
+    monkeypatch.setattr(running, "SessionLocal", MagicMock())
+    monkeypatch.setattr(running, "create_vault_service", MagicMock())
 
     db_template = MagicMock()
     db_template.content = {

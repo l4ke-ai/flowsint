@@ -17,7 +17,7 @@ from flowsint_core.core.models import Scan
 from flowsint_core.core.repositories import ScanRepository
 from flowsint_core.tasks import enricher as enricher_task
 from flowsint_core.tasks import flow as flow_task
-from flowsint_core.tasks import stopping
+from flowsint_core.tasks import running, stopping
 from flowsint_types.domain import Domain
 
 
@@ -73,10 +73,10 @@ def environment(monkeypatch, db_session, graph, log):
     )
     monkeypatch.setattr(stopping, "CHECK_INTERVAL", 0.01)
     db_session.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")
-    for task in (enricher_task, flow_task):
-        monkeypatch.setattr(task, "SessionLocal", lambda: db_session)
-    registry = orchestrator.ENRICHER_REGISTRY
-    monkeypatch.setattr(registry, "enricher_exists", lambda name: True)
+    monkeypatch.setattr(running, "SessionLocal", lambda: db_session)
+    registry = MagicMock()
+    for module in (enricher_task, orchestrator):
+        monkeypatch.setattr(module, "get_registry", lambda: registry)
     monkeypatch.setattr(
         registry,
         "get_enricher",
