@@ -137,7 +137,12 @@ class Profile(Base):
     avatar_url = mapped_column(Text, nullable=True)
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String, nullable=False)
+    # An account that is not active can neither sign in nor use its tokens
     is_active: Mapped[bool] = mapped_column(default=True)
+    # A token has the number it was given with. Another one here revokes it.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     investigation_roles = relationship("InvestigationUserRole", back_populates="user")
 
 

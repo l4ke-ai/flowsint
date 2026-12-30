@@ -57,7 +57,7 @@ function Login() {
             {/* Display login error */}
             {login.error && (
               <div className="p-3 mb-4 text-sm bg-red-500/10 border border-red-400 text-red-700 rounded">
-                {login.error instanceof Error ? login.error.message : t('Login error')}
+                {login.error instanceof Error ? t(login.error.message) : t('Login error')}
               </div>
             )}
 

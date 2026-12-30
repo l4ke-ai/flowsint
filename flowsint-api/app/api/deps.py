@@ -26,6 +26,11 @@ def get_current_user(
     except JWTError:
         raise credentials_exception
     user = db.query(Profile).filter(Profile.email == email).first()
-    if user is None:
+    # Tokens from before the versions have none and stay valid until the first change
+    if (
+        user is None
+        or not user.is_active
+        or payload.get("ver", 0) != user.token_version
+    ):
         raise credentials_exception
     return user
