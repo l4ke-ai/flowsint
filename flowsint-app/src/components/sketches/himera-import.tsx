@@ -272,13 +272,14 @@ function Preview({
   onSuccess: () => void
   onCancel: () => void
 }) {
-  const refetchGraph = useGraphControls((s) => s.refetchGraph)
+  const refetchAndArrange = useGraphControls((s) => s.refetchAndArrange)
   const queryClient = useQueryClient()
   const [entities, setEntities] = useState(() => new Set(result.entities.map((e) => e.entity_id)))
   const [relationships, setRelationships] = useState(
     () => new Set(result.relationships.map((r) => r.rel_id))
   )
-  const [includeRecords, setIncludeRecords] = useState(true)
+  // Ten more nodes for a short report. Every node keeps its pages and records anyway.
+  const [includeRecords, setIncludeRecords] = useState(false)
   const [importing, setImporting] = useState(false)
 
   const labels = useMemo(() => {
@@ -310,7 +311,7 @@ function Preview({
         if (res.status === 'failed') toast.error(t('Import failed'), { description })
         else toast.warning(t('Import Completed with Errors'), { description })
       }
-      refetchGraph()
+      refetchAndArrange()
       void queryClient.invalidateQueries({ queryKey: ['openrouter-balance', sketchId] })
       if (res.status !== 'completed') return
       queryClient.removeQueries({ queryKey: ['himera-import-active', sketchId] })
@@ -326,7 +327,7 @@ function Preview({
     entities,
     relationships,
     includeRecords,
-    refetchGraph,
+    refetchAndArrange,
     onSuccess,
     queryClient
   ])

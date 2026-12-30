@@ -69,6 +69,7 @@ export const ToolbarButton = memo(function ToolbarButton({
             disabled={disabled}
             variant="ghost"
             size={showLabel ? 'sm' : 'icon'}
+            aria-label={typeof tooltip === 'string' ? tooltip : undefined}
             className={cn(
               'h-7 relative items-center shadow-none',
               !showLabel && 'w-7',
@@ -127,6 +128,7 @@ export const Toolbar = memo(function Toolbar({ isLoading }: { isLoading: boolean
   const setOpenAddRelationDialog = useGraphStore((state) => state.setOpenAddRelationDialog)
   const setOpenMergeDialog = useGraphStore((state) => state.setOpenMergeDialog)
   const filters = useGraphStore((s) => s.filters)
+  const isEmpty = useGraphStore((s) => s.nodes.length === 0)
 
   useKeyboard(
     's',
@@ -243,6 +245,9 @@ export const Toolbar = memo(function Toolbar({ isLoading }: { isLoading: boolean
     filters.types.every((t) => t.checked) || filters.types.every((t) => !t.checked)
   )
 
+  // Nothing to zoom, arrange, filter or export yet: only the way to begin is shown
+  if (isEmpty) return null
+
   return (
     <>
       {/* Bottom-left: Zoom controls */}
@@ -342,22 +347,27 @@ export const Toolbar = memo(function Toolbar({ isLoading }: { isLoading: boolean
             </DropdownMenu>
           </div>
           <Separator className="w-full" />
-          <ToolbarButton
-            icon={<GitPullRequestArrow className="h-4 w-4 opacity-70" />}
-            tooltip={t('Connect')}
-            onClick={handleOpenAddRelationDialog}
-            disabled={!canEdit || !areExactlyTwoSelected}
-            badge={areExactlyTwoSelected ? 2 : null}
-          />
-          <ToolbarButton
-            icon={<Merge className="h-4 w-4 opacity-70" />}
-            tooltip={t('Merge')}
-            onClick={handleOpenMergeDialog}
-            disabled={!canEdit || !areMergeable}
-            badge={areMergeable ? selectedNodes.length : null}
-          />
-          <PathFinder />
-          <Separator className="w-full" />
+          {/* They work on several nodes */}
+          {selectedNodes.length > 1 && (
+            <>
+              <ToolbarButton
+                icon={<GitPullRequestArrow className="h-4 w-4 opacity-70" />}
+                tooltip={t('Connect')}
+                onClick={handleOpenAddRelationDialog}
+                disabled={!canEdit || !areExactlyTwoSelected}
+                badge={areExactlyTwoSelected ? 2 : null}
+              />
+              <ToolbarButton
+                icon={<Merge className="h-4 w-4 opacity-70" />}
+                tooltip={t('Merge')}
+                onClick={handleOpenMergeDialog}
+                disabled={!canEdit || !areMergeable}
+                badge={areMergeable ? selectedNodes.length : null}
+              />
+              <PathFinder />
+              <Separator className="w-full" />
+            </>
+          )}
           <ToolbarButton
             icon={<NetworkIcon className="h-4 w-4 opacity-70" />}
             tooltip={t('Force layout')}

@@ -21,6 +21,8 @@ const MAX_BACKOFF_MS = 30000
 export function connectSSE(opts: {
   url: string
   onMessage: (msg: SSEEnvelope) => void
+  /** The server listens for events now, after every connection: what came before is lost. */
+  onConnected?: () => void
   onError?: (err: unknown) => void
 }): () => void {
   const controller = new AbortController()
@@ -50,7 +52,10 @@ export function connectSSE(opts: {
         return
       }
       if (typeof envelope?.event !== 'string') return
-      if (envelope.event === 'connected') return
+      if (envelope.event === 'connected') {
+        opts.onConnected?.()
+        return
+      }
       opts.onMessage(envelope)
     },
     onerror: (err) => {

@@ -25,7 +25,7 @@ router = APIRouter()
 
 @router.get("/sketch/{sketch_id}/logs")
 def get_logs_by_sketch(
-    sketch_id: str,
+    sketch_id: UUID,
     limit: int = 100,
     since: datetime | None = None,
     db: Session = Depends(get_db),
@@ -113,7 +113,7 @@ async def stream_events(
 
 @router.delete("/sketch/{sketch_id}/logs")
 def delete_scan_logs(
-    sketch_id: str,
+    sketch_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
 ) -> Dict[str, str]:

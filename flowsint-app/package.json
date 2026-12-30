@@ -14,6 +14,8 @@
     "lint:check": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test --project journey",
+    "tutorial:pictures": "playwright test --project pictures",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
@@ -126,6 +128,7 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@playwright/test": "1.63.0",
     "@tanstack/react-router": "^1.98.0",
     "@tanstack/router-cli": "^1.124.0",
     "@tanstack/router-devtools": "^1.98.0",

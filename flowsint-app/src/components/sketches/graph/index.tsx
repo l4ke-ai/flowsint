@@ -390,7 +390,7 @@ const GraphViewer: React.FC<GraphViewerProps> = ({
   }, [setOpenMainDialog])
 
   const handleOpenImportDialog = useCallback(() => {
-    setImportModalOpen(true)
+    setImportModalOpen(true, 'file')
   }, [setImportModalOpen])
 
   // Render context: created once per frame, shared across all node/link render calls.
@@ -504,6 +504,7 @@ const GraphViewer: React.FC<GraphViewerProps> = ({
     return (
       <div ref={containerRef} className={'h-full'} style={style}>
         <GraphEmptyState
+          onOpenReport={() => setImportModalOpen(true, 'himera')}
           onOpenAddDialog={handleOpenNewAddItemDialog}
           onOpenImportDialog={handleOpenImportDialog}
           className={className}

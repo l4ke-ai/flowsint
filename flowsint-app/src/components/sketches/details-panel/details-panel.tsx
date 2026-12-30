@@ -219,7 +219,7 @@ function CollapsibleSection({
     <div className={cn(!noBorderTop && 'border-t')}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-6 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+        className="flex w-full items-center gap-2 px-6 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
       >
         {open ? <ChevronDown className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
         {label}
@@ -508,9 +508,10 @@ const DetailsPanel = memo(() => {
     )
   }
 
-  const propertiesFields = Object.entries(formData.nodeProperties).filter(
-    ([key]) => key !== 'nodeKey'
-  )
+  const allFields = Object.entries(formData.nodeProperties).filter(([key]) => key !== 'nodeKey')
+  const isOrigin = (key: string) => key.startsWith('himera_')
+  const propertiesFields = allFields.filter(([key]) => !isOrigin(key))
+  const originFields = allFields.filter(([key]) => isOrigin(key))
   const metadataFields = Object.entries(formData.nodeMetadata).filter(([key]) => key !== 'notes')
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -684,6 +685,18 @@ const DetailsPanel = memo(() => {
               <p className="px-6 py-2 text-sm text-muted-foreground/40">{t('No properties')}</p>
             )}
           </CollapsibleSection>
+
+          {originFields.length > 0 && (
+            <CollapsibleSection label={t('Where it is in the report')} defaultOpen={false}>
+              {originFields.map(([key, value]) => (
+                <PropertyRow key={key} label={key} copyValue={copyField(value)}>
+                  <span className="block truncate text-muted-foreground">
+                    {Array.isArray(value) ? value.join(', ') : formatValue(value)}
+                  </span>
+                </PropertyRow>
+              ))}
+            </CollapsibleSection>
+          )}
 
           <CollapsibleSection label={t('Notes')} defaultOpen>
             <div className="min-h-[120px]">

@@ -17,6 +17,7 @@ import NewActions from './add-item-dialog'
 import GraphMain from './graph/components/graph-main'
 import Settings, { KeyboardShortcuts } from './settings/settings'
 import { type GraphNode, type GraphEdge } from '@/types'
+import { NextFindings } from './next-findings'
 import { MergeDialog } from './graph/actions/merge-nodes'
 import { useGraphRefresh } from '@/hooks/use-graph-refresh'
 import { usePermissions } from '@/hooks/use-can'
@@ -146,6 +147,7 @@ const GraphPanel = ({ graphData, isLoading }: GraphPanelProps) => {
       >
         <div className="flex-1 min-h-0">
           {view === 'graph' && <GraphMain />}
+          {view === 'graph' && <NextFindings />}
           {view === 'table' && <NodesTable />}
           {view === 'map' && <MapPanel />}
           {view === 'relationships' && <RelationshipsTable />}

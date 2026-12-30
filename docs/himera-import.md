@@ -357,7 +357,8 @@ twice. Use `force=true` to re-analyse.
 
 ## 10. Using the import in the UI
 
-1. Open a sketch → *Import* → **Himera Search PDF**.
+1. Open an empty sketch → **Load a Himera Search report**. If the sketch has nodes:
+   *Add* → *Import entities* → **Himera Search PDF**.
 2. Choose the PDF. The analysis runs in the background (progress: spinner; it
    can take a few minutes; the page polls every 3 s).
 3. Preview tabs: **Entities** (validated, selected by default), **Unverified**
@@ -365,8 +366,10 @@ twice. Use `force=true` to re-analyse.
    relationships** (candidates and source claims, not selected), **Records**
    (all records with pages). Header: records/entities count, model, engine,
    tokens, cost, warnings; a red banner if the analysis is incomplete.
-4. Optionally untick *Add source record nodes*.
-5. **Import** — the graph refreshes without reloading the page.
+4. Optionally tick *Add source record nodes*: a node for every record, linked to
+   what it mentions. Pages and records are kept in every node anyway.
+5. **Import** — the graph refreshes and is arranged. The bar *What to explore next*
+   lists what was found.
 6. Select an imported Email or Username node → *Enrich* to run
    `email_to_username`, `email_to_gravatar`, `email_to_domain`,
    `username_to_socials_maigret`, `username_to_socials_sherlock`.

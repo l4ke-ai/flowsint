@@ -51,6 +51,57 @@ jobs:
           NEO4J_TEST_URI: bolt://127.0.0.1:7687
           NEO4J_TEST_PASSWORD: ci-only-password
 
+  e2e:
+    name: From a Himera report to the enriched graph (Playwright)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      neo4j:
+        image: neo4j:5.26
+        env:
+          NEO4J_AUTH: neo4j/ci-only-password
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p ci-only-password 'RETURN 1'"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: yarn install --frozen-lockfile
+      - run: uv sync --all-packages
+      - run: npx playwright install --with-deps chromium
+        working-directory: flowsint-app
+      - run: make e2e
+        env:
+          NEO4J_TEST_URI: bolt://127.0.0.1:7687
+          NEO4J_TEST_PASSWORD: ci-only-password
+      - name: Keep the report of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            flowsint-app/e2e/report
+            flowsint-app/e2e/results
+          retention-days: 7
+
   frontend-test:
     name: Frontend tests (vitest)
     runs-on: ubuntu-latest

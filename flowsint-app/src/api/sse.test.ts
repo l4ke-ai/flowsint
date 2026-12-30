@@ -53,6 +53,17 @@ describe('connectSSE', () => {
     expect(received).toEqual([{ event: 'log', data: '{"msg":"a"}' }])
   })
 
+  it('says when the server listens, after every connection', () => {
+    const onConnected = vi.fn()
+    connectSSE({ url: 'http://x', onMessage: () => {}, onConnected })
+    const o = lastOpts()
+    o.onmessage?.(message(JSON.stringify({ event: 'log', data: '{}' })))
+    expect(onConnected).not.toHaveBeenCalled()
+    o.onmessage?.(message(JSON.stringify({ event: 'connected', data: 'hi' })))
+    o.onmessage?.(message(JSON.stringify({ event: 'connected', data: 'again' })))
+    expect(onConnected).toHaveBeenCalledTimes(2)
+  })
+
   it('ignores empty and malformed messages without throwing', () => {
     const received: SSEEnvelope[] = []
     connectSSE({ url: 'http://x', onMessage: (m) => received.push(m) })

@@ -9,7 +9,8 @@ import { memo } from 'react'
 import { isMac } from '@/lib/utils'
 import { t } from '@/i18n'
 export const StatusBar = memo(() => {
-  const { id: sketch_id } = useParams({ strict: false })
+  const { id, type } = useParams({ strict: false })
+  const sketch_id = type === 'graph' ? id : undefined
   const isOpenConsole = useLayoutStore((s) => s.isOpenConsole)
   const toggleConsole = useLayoutStore((s) => s.toggleConsole)
 

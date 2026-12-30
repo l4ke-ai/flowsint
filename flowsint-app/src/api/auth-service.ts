@@ -23,7 +23,7 @@ export interface AuthResponse {
 }
 
 export const authService = {
-  register: async (data: RegisterData): Promise<AuthResponse> => {
+  register: async (data: RegisterData): Promise<unknown> => {
     return fetchWithAuth('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(data)

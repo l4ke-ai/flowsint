@@ -422,7 +422,9 @@ type GraphGeneralSettingsStore = {
   setKeyboardShortcutsOpen: (open: boolean) => void
   toggleKeyboardShortcutsModal: () => void
   importModalOpen: boolean
-  setImportModalOpen: (open: boolean) => void
+  // What it opens with, null if it is not said
+  importMode: 'file' | 'himera' | null
+  setImportModalOpen: (open: boolean, mode?: 'file' | 'himera') => void
 
   // Helper methods
   getSettingValue: (category: string, key: string) => number | boolean | undefined
@@ -453,6 +455,7 @@ export const useGraphSettingsStore = create<GraphGeneralSettingsStore>()(
       settingsModalOpen: false,
       keyboardShortcutsOpen: false,
       importModalOpen: false,
+      importMode: null,
       // Core methods
       updateSetting: (category, key, value) =>
         set((state) => {
@@ -568,7 +571,7 @@ export const useGraphSettingsStore = create<GraphGeneralSettingsStore>()(
       // UI State methods
       setSettingsModalOpen: (open) => set({ settingsModalOpen: open }),
       setKeyboardShortcutsOpen: (open) => set({ keyboardShortcutsOpen: open }),
-      setImportModalOpen: (open) => set({ importModalOpen: open }),
+      setImportModalOpen: (open, mode) => set({ importModalOpen: open, importMode: mode ?? null }),
       toggleSettingsModal: () => set({ settingsModalOpen: !get().settingsModalOpen }),
       toggleKeyboardShortcutsModal: () =>
         set({ keyboardShortcutsOpen: !get().keyboardShortcutsOpen }),
