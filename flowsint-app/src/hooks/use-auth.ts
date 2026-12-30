@@ -1,7 +1,7 @@
 // src/hooks/use-auth.ts
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { authService } from '@/api/auth-service'
+import { authService, type RegisterData } from '@/api/auth-service'
 import { useAuthStore } from '@/stores/auth-store'
 
 export const SESSION_QUERY_KEY = ['session']
@@ -11,7 +11,11 @@ export const useRegister = () => {
   const setAuth = useAuthStore((state) => state.setAuth)
 
   return useMutation({
-    mutationFn: authService.register,
+    // The answer has no token, so sign in with what was just entered
+    mutationFn: async (data: RegisterData) => {
+      await authService.register(data)
+      return authService.login({ username: data.email, password: data.password })
+    },
     onSuccess: (data) => {
       setAuth(data.access_token, data.user)
       navigate({ to: '/' })
