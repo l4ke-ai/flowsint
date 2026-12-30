@@ -357,7 +357,7 @@ const GraphViewer: React.FC<GraphViewerProps> = ({
     if (!hasPerformedInitialZoom.current && graphRef.current) {
       hasPerformedInitialZoom.current = true
       if (typeof graphRef.current.zoomToFit === 'function') {
-        graphRef.current.zoomToFit(400)
+        graphRef.current.zoomToFit(400, CONSTANTS.FIT_PADDING)
       }
     }
   }, [])
@@ -368,7 +368,7 @@ const GraphViewer: React.FC<GraphViewerProps> = ({
   }, [sketchId])
 
   const handleZoomToFitLocal = useCallback(() => {
-    graphRef.current?.zoomToFit(400)
+    graphRef.current?.zoomToFit(400, CONSTANTS.FIT_PADDING)
   }, [])
 
   useGraphInitialization({

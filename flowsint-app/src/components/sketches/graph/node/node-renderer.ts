@@ -224,7 +224,8 @@ const drawNodeLabel = (
   forceSettings: GraphForceSettings,
   rc: RenderContext
 ) => {
-  const label = truncateText(node.nodeLabel || node.id, 58)
+  // The whole text is in the card and in the list
+  const label = truncateText(node.nodeLabel || node.id, isHighlighted ? 58 : 36)
   if (!label) return
 
   const baseFontSize = Math.max(
@@ -232,7 +233,8 @@ const drawNodeLabel = (
     (CONSTANTS.NODE_FONT_SIZE * (size / 2)) / rc.globalScale + 2
   )
   const nodeLabelSetting = forceSettings?.nodeLabelFontSize?.value ?? 50
-  const fontSize = baseFontSize * (nodeLabelSetting / 100)
+  const fontSize =
+    Math.max(baseFontSize / 2, CONSTANTS.MIN_LABEL_SIZE / rc.globalScale) * (nodeLabelSetting / 50)
   ctx.font = `${fontSize}px Sans-Serif`
 
   const textWidth = ctx.measureText(label).width
