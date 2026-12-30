@@ -48,6 +48,10 @@ export const authService = {
     useAuthStore.getState().logout()
   },
 
+  signOutEverywhere: async (): Promise<null> => {
+    return fetchWithAuth('/api/auth/sign-out-everywhere', { method: 'POST' })
+  },
+
   getCurrentUser: async () => {
     return fetchWithAuth('/api/auth/me')
   },

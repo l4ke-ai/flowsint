@@ -2,6 +2,7 @@
 Authentication service for user login and registration.
 """
 
+from functools import lru_cache
 from typing import Any, Dict
 
 from sqlalchemy.exc import IntegrityError
@@ -14,22 +15,35 @@ from .base import BaseService
 from .exceptions import AuthenticationError, ConflictError
 
 
+@lru_cache(maxsize=1)
+def _nobodys_password() -> str:
+    return get_password_hash("nobody has it")
+
+
 class AuthService(BaseService):
     """
     Service for user authentication and registration.
     """
 
-    def __init__(self, db: Session, profile_repo: ProfileRepository, **kwargs):
+    def __init__(
+        self, db: Session, profile_repo: ProfileRepository, **kwargs: Any
+    ) -> None:
         super().__init__(db, **kwargs)
         self._profile_repo = profile_repo
 
     def authenticate(self, email: str, password: str) -> Dict[str, Any]:
         user = self._profile_repo.get_by_email(email)
 
-        if not user or not verify_password(password, user.hashed_password):
+        # Checked without a user too: the time must not tell if there is one
+        is_right = verify_password(
+            password, user.hashed_password if user else _nobodys_password()
+        )
+        if not user or not is_right or not user.is_active:
             raise AuthenticationError("Incorrect email or password")
 
-        access_token = create_access_token(data={"sub": user.email})
+        access_token = create_access_token(
+            data={"sub": user.email, "ver": user.token_version}
+        )
 
         return {
             "access_token": access_token,
@@ -43,6 +57,11 @@ class AuthService(BaseService):
                 "avatar_url": user.avatar_url,
             },
         }
+
+    def revoke_tokens(self, user: Profile) -> None:
+        """Sign the user out everywhere."""
+        user.token_version = Profile.token_version + 1  # type: ignore[assignment]
+        self._commit()
 
     def register(self, email: str, password: str) -> Dict[str, Any]:
         existing_user = self._profile_repo.get_by_email(email)
