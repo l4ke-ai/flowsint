@@ -13,6 +13,7 @@ import {
   NodeTooltipTrigger
 } from '@/components/xyflow/node-tooltip'
 import { BaseNode, BaseNodeContent } from '@/components/xyflow/base-node'
+import { typeTitle } from '@/lib/type-names'
 import { FlowNode, useFlowStore } from '@/stores/flow-store'
 
 // Custom equality function to prevent unnecessary re-renders
@@ -31,7 +32,6 @@ const TypeNode = memo(({ data }: EnricherNodeProps) => {
   const outputColor = colors[data.outputs.type.toLowerCase()]
   const Icon = useIcon(data.outputs.type.toLowerCase() as string)
   const setOpenFlowSheet = useFlowStore((state) => state.setOpenFlowSheet)
-  const key = data.outputs.properties[0].name
 
   const handleAddConnector = useCallback(() => {
     setOpenFlowSheet(true, data as unknown as FlowNode)
@@ -44,7 +44,7 @@ const TypeNode = memo(({ data }: EnricherNodeProps) => {
         position={Position.Top}
         className="text-center bg-background text-foreground border shadow-md"
       >
-        {data.name}
+        {typeTitle(data.name)}
       </NodeTooltipContent>
       <BaseNode
         className={cn('shadow-md relative p-0 pl-1.5 bg-background !max-w-[240px]')}
@@ -66,7 +66,6 @@ const TypeNode = memo(({ data }: EnricherNodeProps) => {
               id={data.outputs.type}
               position={Position.Right}
               showButton={true}
-              label={key}
             >
               <Button
                 onClick={handleAddConnector}

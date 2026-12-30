@@ -5,7 +5,7 @@ import { PlusIcon, FileCode2, Clock, FileX } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { SkeletonList } from '@/components/shared/skeleton-list'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import NewFlow from '@/components/flows/new-flow'
@@ -143,12 +143,7 @@ function FlowPage() {
                           <div className="flex items-center justify-between">
                             <div className="flex items-center text-sm text-muted-foreground">
                               <Clock className="w-4 h-4 mr-1" />
-                              {formatDistanceToNow(
-                                new Date(flow.last_updated_at || flow.created_at),
-                                {
-                                  addSuffix: true
-                                }
-                              )}
+                              {timeAgo(flow.last_updated_at || flow.created_at)}
                             </div>
                             <div className="flex flex-wrap gap-2 justify-end">
                               {categoriesOf(flow).map((cat) => (

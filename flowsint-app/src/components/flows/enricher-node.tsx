@@ -14,6 +14,7 @@ import { ButtonHandle } from '../xyflow/button-handle'
 import { useIcon } from '@/hooks/use-icon'
 
 import { enricherTitle } from '@/lib/enricher-names'
+import { typeTitle } from '@/lib/type-names'
 import { t } from '@/i18n'
 // Custom equality function to prevent unnecessary re-renders
 function areEqual(prevProps: EnricherNodeProps, nextProps: EnricherNodeProps) {
@@ -111,7 +112,7 @@ const EnricherNode = memo(({ data, isConnectable }: EnricherNodeProps) => {
               </div>
             </div>
             <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
-              {data.description && t(data.description)}
+              {data.description && t(data.description.trim())}
             </p>
           </div>
         </div>
@@ -124,7 +125,7 @@ const EnricherNode = memo(({ data, isConnectable }: EnricherNodeProps) => {
                   showButton={false}
                   isConnectable={isConnectable}
                   id={data.inputs.type}
-                  label={data.inputs.type}
+                  label={typeTitle(data.inputs.type)}
                   type="target"
                   position={Position.Left}
                 >
@@ -145,7 +146,7 @@ const EnricherNode = memo(({ data, isConnectable }: EnricherNodeProps) => {
                   showButton={!data.computationState}
                   isConnectable={isConnectable}
                   id={data.outputs.type}
-                  label={data.outputs.type}
+                  label={typeTitle(data.outputs.type)}
                   type="source"
                   position={Position.Right}
                 >

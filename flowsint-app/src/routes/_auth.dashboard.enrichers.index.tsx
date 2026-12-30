@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { SkeletonList } from '@/components/shared/skeleton-list'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ErrorState from '@/components/shared/error-state'
@@ -212,10 +212,7 @@ function TemplatesPage() {
                           <div className="flex items-center justify-between">
                             <div className="flex items-center text-sm text-muted-foreground">
                               <Clock className="w-4 h-4 mr-1" />
-                              {formatDistanceToNow(
-                                new Date(template.updated_at || template.created_at),
-                                { addSuffix: true }
-                              )}
+                              {timeAgo(template.updated_at || template.created_at)}
                             </div>
                             <Badge variant="secondary">{template.category}</Badge>
                           </div>

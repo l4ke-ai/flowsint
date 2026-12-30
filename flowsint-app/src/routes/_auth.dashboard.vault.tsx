@@ -31,6 +31,7 @@ import { type Key as KeyType } from '@/types/key'
 import { queryKeys } from '@/api/query-keys'
 import ErrorState from '@/components/shared/error-state'
 import { PageLayout } from '@/components/layout/page-layout'
+import { shortDate } from '@/lib/dates'
 import { t } from '@/i18n'
 export const Route = createFileRoute('/_auth/dashboard/vault')({
   component: VaultPage
@@ -222,11 +223,7 @@ function VaultPage() {
                     <TableRow key={key.id} className="hover:bg-muted/30 border-b border-border/50">
                       <TableCell className="py-4 px-6 font-medium">{key.name}</TableCell>
                       <TableCell className="py-4 text-sm text-muted-foreground">
-                        {new Date(key.created_at).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        })}
+                        {shortDate(key.created_at)}
                       </TableCell>
                       <TableCell className="text-right py-4 px-6">
                         <Button
