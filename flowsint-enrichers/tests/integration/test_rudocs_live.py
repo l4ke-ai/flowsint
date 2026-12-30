@@ -20,10 +20,13 @@ import httpx
 import pytest
 
 from flowsint_enrichers.file.to_ru_passport import FileToRuPassport
+from flowsint_enrichers.ru_passport_mrz import NumberCheck
 from flowsint_types.file import File
 
 PASSPORT_SAMPLE = "INTPASSPORT_2011/6_CR_INTPASSPORT_2011.jpg"
 OTHER_SAMPLE = "DL_2011/1_CR_DL_2010.jpg"
+# An invented passport with a machine-readable zone, next to the samples
+ZONE_SAMPLE = "../conformance/material/INTPASSPORT_2011/synth_01_INTPASSPORT_2011.jpg"
 
 
 def _skip_reason() -> str | None:
@@ -78,10 +81,23 @@ async def test_passport_sample_becomes_individual_and_identifier(scans):
     assert person.birth_date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", person.birth_date)
     assert person.gender in {"male", "female"}
 
-    (_, _, identifier) = instance.passport_mapping[0]
+    (_, _, parsed) = instance.passport_mapping[0]
+    identifier = parsed.identifier
     assert identifier is not None
     assert re.fullmatch(r"\d{10}", identifier.value)
     assert (identifier.scheme, identifier.country) == ("passport_ru", "RU")
+
+
+async def test_number_is_confirmed_by_the_machine_readable_zone(scans):
+    source = Path(os.environ["RUDOCS_SAMPLES"]) / ZONE_SAMPLE
+    if not source.is_file():
+        pytest.skip("the sample with a machine-readable zone is not available")
+    shutil.copy(source, scans / "zone.jpg")
+    instance = enricher()
+    assert len(await instance.scan([File(filename="zone.jpg")])) == 1
+    (_, _, parsed) = instance.passport_mapping[0]
+    assert parsed.number_check is NumberCheck.CONFIRMED
+    assert parsed.identifier is not None
 
 
 async def test_driving_licence_sample_is_not_read_as_a_passport(scans):

@@ -13,16 +13,20 @@ from flowsint_enrichers import ENRICHER_REGISTRY
 from flowsint_enrichers.file import to_ru_passport as mod
 from flowsint_enrichers.file.to_ru_passport import (
     FileToRuPassport,
+    ParsedPassport,
     PassportScanError,
     parse_passport,
     resolve_scan_path,
 )
+from flowsint_enrichers.ru_passport_mrz import NumberCheck
 from flowsint_types.file import File
 from flowsint_types.identifier import Identifier
 from flowsint_types.individual import Individual
 
 SURNAME, NAME, PATRONYMIC = "ТЕСТОВ", "ТЕСТ", "ТЕСТОВИЧ"
 NUMBER = "4510 123456"
+# The same invented passport: 4510 123456, born 01.02.1990
+ZONE = "PNRUSTESTOV<<TEST<TESTOVI3<<<<<<<<<<<<<<<<<<\n4511234569RUS9002018M<<<<<<<0150305000001<94"
 
 
 def field(name, value, conf=0.95, normalized=None):
@@ -151,6 +155,50 @@ def test_other_documents_and_failures_are_rejected(overrides):
 
 def test_all_passport_generations_are_accepted():
     assert parse_passport(payload(doc_type="INTPASSPORT_1997")).individual
+
+
+# ---------------------------------------------------------------------------
+# The number against the machine-readable zone
+# ---------------------------------------------------------------------------
+def with_zone(number=NUMBER, zone=ZONE, conf=0.75):
+    return payload(
+        fields=[
+            field("Last_name_ru", SURNAME),
+            field("Licence_number", number),
+            field("MRZ", zone, conf=conf),
+        ]
+    )
+
+
+def test_number_that_matches_the_zone_is_confirmed():
+    parsed = parse_passport(with_zone())
+    assert parsed.number_check is NumberCheck.CONFIRMED
+    assert parsed.identifier.value == "4510123456"
+
+
+def test_one_read_as_four_is_not_added():
+    parsed = parse_passport(with_zone(number="4540 123456"))
+    assert parsed.number_check is NumberCheck.MISMATCH
+    assert parsed.identifier is None
+    assert parsed.individual.last_name == SURNAME
+
+
+def test_unreadable_zone_leaves_the_number_unchecked():
+    for zone in ("", ZONE.replace("RUS9002", "RUS9802"), ZONE.splitlines()[0]):
+        parsed = parse_passport(with_zone(zone=zone))
+        assert parsed.number_check is NumberCheck.UNCHECKED
+        assert parsed.identifier.value == "4510123456"
+    assert parse_passport(payload()).number_check is NumberCheck.UNCHECKED
+
+
+def test_check_digits_are_enough_for_a_zone_of_low_confidence():
+    parsed = parse_passport(with_zone(conf=0.1), min_confidence=0.6)
+    assert parsed.number_check is NumberCheck.CONFIRMED
+
+
+def test_no_number_nothing_to_check():
+    parsed = parse_passport(with_zone(number="4510 12345"))
+    assert (parsed.identifier, parsed.number_check) == (None, None)
 
 
 # ---------------------------------------------------------------------------
@@ -294,9 +342,9 @@ async def test_scan_returns_individual_and_remembers_identifier(service):
     enricher = make_enricher()
     results = await enricher.scan([File(filename="scan.jpg")])
     assert [r.full_name for r in results] == [f"{SURNAME} {NAME} {PATRONYMIC}"]
-    (_, individual, identifier) = enricher.passport_mapping[0]
+    (_, individual, parsed) = enricher.passport_mapping[0]
     assert individual is results[0]
-    assert identifier.value == "4510123456"
+    assert parsed.identifier.value == "4510123456"
 
 
 @pytest.mark.asyncio
@@ -366,9 +414,14 @@ async def test_not_a_passport_yields_no_results(service):
 
 @pytest.mark.asyncio
 async def test_personal_values_are_never_logged(service, logs):
-    await make_enricher().scan([File(filename="scan.jpg")])
+    for number in (NUMBER, "4540 123456"):
+        body = with_zone(number=number)
+        body["fields"] += payload()["fields"][:-1]
+        service.respond = lambda r, body=body: httpx.Response(200, json=body)
+        await make_enricher().scan([File(filename="scan.jpg")])
     out = " ".join(logs)
-    for value in (SURNAME, NAME, PATRONYMIC, "4510", "123456", "1990"):
+    assert "number=confirmed" in out and "number=mismatch" in out
+    for value in (SURNAME, NAME, PATRONYMIC, "4510", "4540", "123456", "1990", "PNRUS"):
         assert value not in out
     assert "read passport" in out
 
@@ -390,7 +443,7 @@ async def test_service_url_cannot_be_overridden_by_params(service):
 # ---------------------------------------------------------------------------
 # postprocess(): graph wiring
 # ---------------------------------------------------------------------------
-def wired_enricher(identifier):
+def wired_enricher(identifier, number_check=None):
     enricher = make_enricher()
     enricher._graph_service = MagicMock()
     enricher.create_node = MagicMock()
@@ -400,13 +453,14 @@ def wired_enricher(identifier):
     person = Individual(
         first_name=NAME, last_name=SURNAME, full_name=f"{SURNAME} {NAME}"
     )
-    enricher.passport_mapping = [(file, person, identifier)]
+    parsed = ParsedPassport(person, identifier, 0, number_check)
+    enricher.passport_mapping = [(file, person, parsed)]
     return enricher, file, person
 
 
 def test_postprocess_links_person_file_and_identifier():
     ident = Identifier(value="4510123456", scheme="passport_ru", country="RU")
-    enricher, file, person = wired_enricher(ident)
+    enricher, file, person = wired_enricher(ident, NumberCheck.UNCHECKED)
     enricher.postprocess([person])
     labels = [c.args[2] for c in enricher.create_relationship.call_args_list]
     assert labels == ["EXTRACTED_FROM", "HAS_IDENTIFIER"]
@@ -422,6 +476,23 @@ def test_postprocess_without_identifier_adds_no_identifier_edge():
     assert labels == ["EXTRACTED_FROM"]
     assert enricher.create_node.call_count == 2
     assert "number" not in enricher.log_graph_message.call_args.args[0]
+
+
+def test_postprocess_says_the_number_is_confirmed():
+    ident = Identifier(value="4510123456", scheme="passport_ru", country="RU")
+    enricher, _, person = wired_enricher(ident, NumberCheck.CONFIRMED)
+    enricher.postprocess([person])
+    message = enricher.log_graph_message.call_args.args[0]
+    assert "matches the machine-readable zone" in message
+    assert "Compare" not in message
+
+
+def test_postprocess_does_not_add_a_mismatched_number():
+    enricher, _, person = wired_enricher(None, NumberCheck.MISMATCH)
+    enricher.postprocess([person])
+    labels = [c.args[2] for c in enricher.create_relationship.call_args_list]
+    assert labels == ["EXTRACTED_FROM"]
+    assert "NOT added" in enricher.log_graph_message.call_args.args[0]
 
 
 def test_postprocess_is_a_noop_without_graph_service():
