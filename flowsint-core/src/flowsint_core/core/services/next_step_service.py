@@ -41,7 +41,7 @@ LLM_TIMEOUT = 45
 FIELD_NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,40}")
 RELATION_NAME = re.compile(r"[A-Z][A-Z_]{0,40}")
 
-# A scan that is pending longer was killed: Celery stops it after an hour
+# A scan that is running longer was killed, see SCAN_TIMEOUT in tasks/stopping.py
 MAX_SCAN_TIME = timedelta(hours=2)
 
 SYSTEM_PROMPT = """\

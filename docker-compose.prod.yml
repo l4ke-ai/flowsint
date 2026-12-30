@@ -38,6 +38,10 @@ services:
     image: redis:7-alpine
     container_name: flowsint-redis-prod
     restart: always
+    # The queue of scans must survive a restart
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data_prod:/data
     ports:
       - "127.0.0.1:6379:6379"
     networks:
@@ -210,6 +214,7 @@ networks:
 volumes:
   files_prod:
   pg_data_prod:
+  redis_data_prod:
   neo4j_data_prod:
   neo4j_logs_prod:
   neo4j_import_prod:

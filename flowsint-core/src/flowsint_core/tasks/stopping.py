@@ -4,9 +4,13 @@ The API marks the scan as CANCELLED, and the worker notices it. The tasks run in
 threads, so Celery cannot terminate them: a scan is stopped where it waits, for a
 server or between two inputs. A blocking request in progress is finished first.
 A scan stopped in the queue is not started at all.
+
+A scan that takes too long is stopped the same way. So a blocking request needs a
+timeout of its own.
 """
 
 import asyncio
+import time
 import uuid
 from typing import Any, Callable, Coroutine, List, Optional
 
@@ -18,10 +22,16 @@ from ..core.models import Scan
 from ..core.repositories import ScanRepository
 
 CHECK_INTERVAL = 1.0
+# Longer than any enricher should need, a court search may take 40 minutes
+SCAN_TIMEOUT = 60 * 60.0
 
 
 class ScanStopped(Exception):
     """The user has stopped the scan."""
+
+
+class ScanTimedOut(Exception):
+    """The scan has taken too long."""
 
 
 def start_scan(
@@ -77,10 +87,15 @@ async def run_until_stopped(
     open_session: Callable[[], Session],
     scan_id: uuid.UUID,
 ) -> Any:
-    """The result of the work. Raises ScanStopped if the user did not wait for it."""
+    """The result of the work.
+
+    Raises ScanStopped if the user did not wait for it, ScanTimedOut if it did not
+    end in SCAN_TIMEOUT.
+    """
     running = asyncio.ensure_future(work)
     stopped = False
-    while not stopped:
+    deadline = time.monotonic() + SCAN_TIMEOUT
+    while not stopped and time.monotonic() < deadline:
         await asyncio.wait([running], timeout=CHECK_INTERVAL)
         if running.done():
             return running.result()
@@ -90,4 +105,9 @@ async def run_until_stopped(
     await asyncio.wait([running])
     if not running.cancelled() and running.exception() is None:
         return running.result()
-    raise ScanStopped
+    if stopped:
+        raise ScanStopped
+    raise ScanTimedOut(
+        f"The scan did not finish in {SCAN_TIMEOUT / 60:.0f} minutes and was stopped. "
+        "What it had found is in the graph."
+    )

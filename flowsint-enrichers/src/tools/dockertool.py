@@ -1,9 +1,14 @@
+import threading
 from typing import Any, Dict, Optional
+from uuid import uuid4
 
 from docker import from_env
 from docker.errors import APIError, DockerException, ImageNotFound
 
 from .base import Tool
+
+# Less than a scan may take. Docker itself waits for a container without a limit.
+CONTAINER_TIMEOUT = 30 * 60.0
 
 
 class DockerTool(Tool):
@@ -56,11 +61,38 @@ class DockerTool(Tool):
         except ImageNotFound:
             return False
 
+    def _run(self, timeout: float, **kwargs: Any) -> bytes:
+        """The output of a container, which is killed after `timeout` seconds."""
+        name = f"flowsint-{uuid4()}"
+        late = threading.Event()
+
+        def kill() -> None:
+            late.set()
+            try:
+                self.client.containers.get(name).kill()
+            except DockerException:
+                pass  # It has just ended
+
+        timer = threading.Timer(timeout, kill)
+        timer.daemon = True
+        timer.start()
+        try:
+            output: bytes = self.client.containers.run(self.image, name=name, **kwargs)
+            return output
+        except DockerException as e:
+            if late.is_set():
+                raise RuntimeError(
+                    f"{self.image} did not finish in {timeout:.0f} seconds"
+                ) from e
+            raise
+        finally:
+            timer.cancel()
+
     def launch(
         self,
         command: str,
         volumes: Optional[Dict[str, Any]] = None,
-        timeout: int = 30,
+        timeout: float = CONTAINER_TIMEOUT,
         environment: Optional[Dict[str, Any]] = None,
         entrypoint: Optional[str] = None,
     ) -> str:
@@ -87,8 +119,8 @@ class DockerTool(Tool):
             # shell in front of the image's default entrypoint.
             if entrypoint is not None:
                 run_kwargs["entrypoint"] = entrypoint
-            result = self.client.containers.run(self.image, **run_kwargs)
-            return str(result.decode())
+            result = self._run(timeout, **run_kwargs)
+            return result.decode()
         except ImageNotFound:
             raise RuntimeError(f"Image {self.image} not found. Did you run install()?")
         except DockerException as e:
@@ -105,20 +137,9 @@ class DockerTool(Tool):
             if "returned non-zero exit status" in str(e):
                 # Try to run the command with stderr capture to see what went wrong
                 try:
-                    test_result = self.client.containers.run(
-                        self.image,
-                        command=command,
-                        remove=True,
-                        stdout=True,
-                        stderr=True,
-                        detach=False,
-                        tty=False,
-                        network_mode="bridge",
-                        stdin_open=False,
-                        environment=env,
-                    )
+                    test_result = self._run(timeout, **run_kwargs)
                     # If we get here, the command actually worked
-                    return str(test_result.decode())
+                    return test_result.decode()
                 except DockerException as test_e:
                     error_detail = f"{str(e)} - Test run also failed: {str(test_e)}"
 

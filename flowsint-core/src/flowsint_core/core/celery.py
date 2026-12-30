@@ -11,6 +11,7 @@ celery = Celery(
         "flowsint_core.tasks.enricher",
         "flowsint_core.tasks.flow",
         "flowsint_core.tasks.deletion",
+        "flowsint_core.tasks.recovery",
     ],
 )
 
@@ -21,7 +22,11 @@ celery.conf.update(
     timezone="UTC",
     enable_utc=True,
     task_track_started=True,
-    task_time_limit=3600,  # 1 hour
+    # No task_time_limit: Celery ignores it in a pool of threads, see SCAN_TIMEOUT
     worker_max_tasks_per_child=1000,
-    worker_prefetch_multiplier=4,  # Allow each worker to prefetch up to 4 tasks
+    # Tasks that a killed worker has taken but not begun return to the queue only
+    # after the timeout, so a worker takes few of them. One that is delivered twice
+    # runs once, see start_scan(). The timeout is not less than any countdown.
+    worker_prefetch_multiplier=1,
+    broker_transport_options={"visibility_timeout": 30 * 60},
 )
