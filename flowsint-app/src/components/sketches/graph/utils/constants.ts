@@ -30,10 +30,14 @@ export const CONSTANTS = {
   HALF_PI: Math.PI / 2,
   PI: Math.PI,
   MIN_FONT_SIZE: 0.5,
+  // Pixels of the screen, with the default setting of the size
+  MIN_LABEL_SIZE: 9.5,
   LINK_WIDTH: 1,
+  // Pixels at the edges of the screen, where the buttons lie over the graph
+  FIT_PADDING: 100,
   MIN_ZOOM: 0.1,
   MAX_ZOOM: 12,
-  ZOOM_NODE_DETAIL_THRESHOLD: 2,
+  ZOOM_NODE_DETAIL_THRESHOLD: 1.3,
   ZOOM_EDGE_DETAIL_THRESHOLD: 0.4,
   ZOOMED_OUT_SIZE_MULTIPLIER: 2.5
 }

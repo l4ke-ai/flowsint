@@ -3,6 +3,7 @@ import { useLayout } from '@/hooks/use-layout'
 import type { GraphNode, GraphViewerRef } from '@/types'
 import type { GraphForceSettings } from '@/stores/graph-settings-store'
 import type { GraphData } from '../utils/types'
+import { CONSTANTS } from '../utils/constants'
 
 interface UseGraphLayoutParams {
   forceSettings: GraphForceSettings
@@ -52,7 +53,7 @@ export const useGraphLayout = ({
         // Wait a bit for positions to be applied, then zoom to fit
         setTimeout(() => {
           if (graphRef.current?.zoomToFit) {
-            graphRef.current.zoomToFit(400)
+            graphRef.current.zoomToFit(400, CONSTANTS.FIT_PADDING)
           }
         }, 100)
       } catch (error) {

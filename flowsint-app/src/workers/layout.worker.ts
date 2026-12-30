@@ -1,5 +1,6 @@
 import Dagre from '@dagrejs/dagre'
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide } from 'd3-force'
+import { packComponents } from '@/lib/pack-components'
 
 export interface GraphNode {
   id: string
@@ -215,12 +216,22 @@ function computeForceLayout(
 
   simulation.stop()
 
-  return {
-    nodes: simNodes.map((node) => ({
-      ...node,
-      x: node.x,
-      y: node.y
+  const packed = packComponents(
+    // Those without links come in rows, the same types together
+    [...simNodes].sort((a: GraphNode, b: GraphNode) =>
+      String(a.nodeType).localeCompare(String(b.nodeType))
+    ),
+    // The simulation has replaced the ends with the nodes themselves
+    simLinks.map((link: any) => ({
+      source: link.source.id ?? link.source,
+      target: link.target.id ?? link.target
     })),
+    width / height
+  )
+  const places = new Map(packed.map((point) => [point.id, point]))
+
+  return {
+    nodes: simNodes.map((node) => ({ ...node, ...places.get(node.id) })),
     edges
   }
 }
