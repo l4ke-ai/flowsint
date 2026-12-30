@@ -84,7 +84,6 @@ services:
       # network — direct access is host-only, for debugging.
       - "127.0.0.1:5001:5001"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - files_prod:/data/files
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-flowsint}:${POSTGRES_PASSWORD:-flowsint}@postgres:5432/${POSTGRES_DB:-flowsint}

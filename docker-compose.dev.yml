@@ -77,7 +77,6 @@ services:
       - ./flowsint-core:/app/flowsint-core
       - ./flowsint-types:/app/flowsint-types
       - ./flowsint-enrichers:/app/flowsint-enrichers
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - files_dev:/data/files
     environment:
       - DATABASE_URL=postgresql://flowsint:flowsint@postgres:5432/flowsint
