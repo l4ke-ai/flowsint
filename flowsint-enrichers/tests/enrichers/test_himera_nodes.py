@@ -6,19 +6,20 @@ from unittest.mock import MagicMock
 import pytest
 
 from flowsint_core.core.graph import GraphSerializer
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.importer import entity_to_type
-from flowsint_core.himera.schemas import EntityType
 from flowsint_enrichers.registry import ENRICHER_REGISTRY, load_all_enrichers
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.importer import entity_to_type
+from flowsint_himera.schemas import EntityType
 from flowsint_types import Email, Username
 
-from .fakes import (
-    FakeOpenRouter,
-    perfect_entities_handler,
-    perfect_records_handler,
-    synthetic_pdf,
-)
+from .test_file_to_himera_report import load_fakes
+
+fakes = load_fakes()
+FakeOpenRouter = fakes.FakeOpenRouter
+perfect_entities_handler = fakes.perfect_entities_handler
+perfect_records_handler = fakes.perfect_records_handler
+synthetic_pdf = fakes.synthetic_pdf
 
 ENRICHERS = {
     "email_to_username": Email,

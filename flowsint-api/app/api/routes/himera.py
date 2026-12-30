@@ -26,20 +26,20 @@ from flowsint_core.core.services import (
     PermissionDeniedError,
     ValidationError,
 )
-from flowsint_core.core.services.himera_import_service import (
-    MAX_PDF_BYTES,
-    create_himera_import_service,
-)
 from flowsint_core.core.services.type_registry_service import (
     create_type_registry_service,
+)
+from flowsint_himera.service import (
+    MAX_PDF_BYTES,
+    create_himera_import_service,
 )
 
 router = APIRouter()
 
 # Progress of the background analysis (ranges, tokens, cost, retries) is logged at
-# INFO by flowsint_core.himera; uvicorn only wires its own loggers, so attach a
+# INFO by flowsint_himera; uvicorn only wires its own loggers, so attach a
 # handler here. Messages carry no PDF content (see openrouter.py).
-_himera_logger = logging.getLogger("flowsint_core.himera")
+_himera_logger = logging.getLogger("flowsint_himera")
 if not _himera_logger.handlers:
     _handler = logging.StreamHandler()
     _handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
@@ -165,7 +165,7 @@ async def get_openrouter_balance(
     current_user: Profile = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """OpenRouter credits left for the key used by this user's Himera imports."""
-    from flowsint_core.himera.openrouter import OpenRouterError
+    from flowsint_himera.openrouter import OpenRouterError
 
     service = create_himera_import_service(db)
     try:

@@ -8,7 +8,7 @@ It contains:
 - POSTGRESQL database connectors
 - Enricher base class
 - Enricher orchestrator
-- Enricher registry
+- Contract of the enricher registry (the registry itself is in flowsint-enrichers)
 - Encrypted vault
 
 ## Testing

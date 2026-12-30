@@ -151,11 +151,13 @@ celery:
 test:
 	cd flowsint-types && uv run pytest
 	cd flowsint-core && uv run pytest
+	cd flowsint-himera && uv run pytest
 	cd flowsint-enrichers && uv run pytest
 	cd flowsint-api && uv run pytest
 
 PY_SRC := flowsint-core/src flowsint-core/tests \
 	flowsint-api/app flowsint-api/tests flowsint-api/alembic \
+	flowsint-himera/src flowsint-himera/tests \
 	flowsint-enrichers/src flowsint-enrichers/tests \
 	flowsint-types/src flowsint-types/tests
 
@@ -212,7 +214,7 @@ typecheck:
 	fi; \
 	echo "$$changed"; \
 	mypy_status=0; \
-	for pkg in flowsint-core flowsint-api flowsint-enrichers flowsint-types; do \
+	for pkg in flowsint-core flowsint-himera flowsint-api flowsint-enrichers flowsint-types; do \
 		files=$$(echo "$$changed" | grep "^$$pkg/" | sed "s|^$$pkg/||"); \
 		[ -z "$$files" ] && continue; \
 		echo "== mypy: $$pkg =="; \

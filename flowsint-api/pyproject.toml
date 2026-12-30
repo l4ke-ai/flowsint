@@ -9,6 +9,7 @@ dependencies = [
     "flowsint-core",
     "flowsint-types",
     "flowsint-enrichers",
+    "flowsint-himera",
     "fastapi[standard]>=0.115.0,<1.0.0",
     "uvicorn>=0.32.0,<0.33.0",
     "redis>=5.0,<6.0",
@@ -49,6 +50,7 @@ packages = ["app"]
 flowsint-core = { workspace = true }
 flowsint-types = { workspace = true }
 flowsint-enrichers = { workspace = true }
+flowsint-himera = { workspace = true }
 
 [tool.mypy]
 python_version = "3.11"

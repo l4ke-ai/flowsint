@@ -6,7 +6,7 @@
 
 Запускайте проверки для всего, что вы затронули, а не только для файла, который, по вашему мнению, пострадал. mypy и eslint регулярно находят проблемы в соседних файлах, когда вы меняете то, что они импортируют.
 
-### Python (`flowsint-core`, `flowsint-types`, `flowsint-enrichers`, `flowsint-api`)
+### Python (`flowsint-core`, `flowsint-types`, `flowsint-himera`, `flowsint-enrichers`, `flowsint-api`)
 
 Из корня репозитория:
 

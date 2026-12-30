@@ -12,18 +12,18 @@ from uuid import UUID
 from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.logger import Logger
 from flowsint_core.core.postgre_db import SessionLocal
-from flowsint_core.core.services.himera_import_service import (
-    MAX_PDF_BYTES,
-    create_himera_import_service,
-)
-from flowsint_core.himera.importer import entity_to_type, report_key
-from flowsint_core.himera.schemas import (
+from flowsint_enrichers.input_files import input_dir, resolve_input_file
+from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_himera.importer import entity_to_type, report_key
+from flowsint_himera.schemas import (
     EntityType,
     HimeraExtractionResult,
     SubjectLink,
 )
-from flowsint_enrichers.input_files import input_dir, resolve_input_file
-from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_himera.service import (
+    MAX_PDF_BYTES,
+    create_himera_import_service,
+)
 from flowsint_types.file import File
 from flowsint_types.individual import Individual
 

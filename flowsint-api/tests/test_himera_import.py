@@ -14,18 +14,18 @@ from flowsint_core.core.models import (
     Profile,
     Sketch,
 )
-from flowsint_core.core.services.himera_import_service import (
+from flowsint_core.core.types import Role
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.service import (
     create_himera_import_service,
 )
-from flowsint_core.core.types import Role
-from flowsint_core.himera.config import HimeraSettings
 
-CORE_TESTS = Path(__file__).resolve().parents[2] / "flowsint-core" / "tests" / "himera"
+HIMERA_TESTS = Path(__file__).resolve().parents[2] / "flowsint-himera" / "tests"
 
 
 def _load(name):
     spec = importlib.util.spec_from_file_location(
-        f"himera_{name}", CORE_TESTS / f"{name}.py"
+        f"himera_{name}", HIMERA_TESTS / f"{name}.py"
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -214,7 +214,7 @@ def test_stale_processing_row_is_not_reused(client, setup, db_session):
 
 
 def test_balance_endpoint(client, setup, monkeypatch):
-    from flowsint_core.himera.openrouter import Balance, OpenRouterClient
+    from flowsint_himera.openrouter import Balance, OpenRouterClient
 
     async def fake_balance(self):
         return Balance(remaining_usd=4.25, total_usage=5.75, total_credits=10.0)

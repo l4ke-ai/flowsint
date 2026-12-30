@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from flowsint_core.himera.openrouter import (
+from flowsint_himera.openrouter import (
     BudgetExceededError,
     CostBudget,
     ModelInfo,

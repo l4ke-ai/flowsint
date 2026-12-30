@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.pdf import (
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.pdf import (
     PageRange,
     PdfPreparationError,
     extract_pages,

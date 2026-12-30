@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.importer import HimeraGraphImporter
-from flowsint_core.himera.metrics import evaluate, summary
-from flowsint_core.himera.openrouter import OpenRouterClient
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.importer import HimeraGraphImporter
+from flowsint_himera.metrics import evaluate, summary
+from flowsint_himera.openrouter import OpenRouterClient
 
 from .fakes import (
     FakeOpenRouter,

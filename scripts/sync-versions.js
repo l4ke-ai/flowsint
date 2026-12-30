@@ -26,6 +26,7 @@ const PYPROJECT_DIRS = [
   'flowsint-api',
   'flowsint-core',
   'flowsint-enrichers',
+  'flowsint-himera',
   'flowsint-types',
 ];
 

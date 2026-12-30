@@ -8,6 +8,7 @@ dependencies = [
     "flowsint-core",
     "flowsint-types",
     "flowsint-enrichers",
+    "flowsint-himera",
     "flowsint-api",
     "pydantic[email]>=2.11.7,<3.0.0",
     "python-multipart>=0.0.27,<0.1.0",
@@ -19,6 +20,7 @@ members = [
     "flowsint-api",
     "flowsint-core",
     "flowsint-enrichers",
+    "flowsint-himera",
     "flowsint-types",
 ]
 
@@ -26,6 +28,7 @@ members = [
 flowsint-core = { workspace = true }
 flowsint-types = { workspace = true }
 flowsint-enrichers = { workspace = true }
+flowsint-himera = { workspace = true }
 flowsint-api = { workspace = true }
 
 # `make lint`/`lint-fix` run `uv run ruff` from the repo root (not per-package
@@ -36,7 +39,7 @@ dev = ["ruff>=0.16,<1.0"]
 
 # Single config for the whole workspace: ruff walks up from any file being
 # linted until it finds a pyproject.toml with a [tool.ruff] table, so this
-# root section applies to all four packages — no need to duplicate it the
+# root section applies to all the packages — no need to duplicate it the
 # way black/isort/flake8 were duplicated per-package before this migration.
 [tool.ruff]
 line-length = 88
@@ -69,7 +72,7 @@ ignore = ["E501"]
 # Same list the old isort config carried per-package (see git history) —
 # "app" is flowsint-api's own importable module name (FastAPI convention),
 # distinct from its pip/build name "flowsint-api".
-known-first-party = ["flowsint_core", "flowsint_types", "flowsint_enrichers", "flowsint_api", "app"]
+known-first-party = ["flowsint_core", "flowsint_types", "flowsint_enrichers", "flowsint_himera", "flowsint_api", "app"]
 
 [tool.ruff.lint.per-file-ignores]
 # Known debt, not a green-light: package re-exports its entire public API via

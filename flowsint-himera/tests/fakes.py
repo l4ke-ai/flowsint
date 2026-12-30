@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 
-from flowsint_core.himera.openrouter import ChatResult, CostBudget, ModelInfo, Usage
+from flowsint_himera.openrouter import ChatResult, CostBudget, ModelInfo, Usage
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

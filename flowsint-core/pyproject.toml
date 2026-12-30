@@ -5,7 +5,7 @@ description = "Core utilities and base classes for flowsint modules"
 authors = [{ name = "dextmorgn", email = "contact@flowsint.io" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [
-    "flowsint-enrichers",
+    "flowsint-types",
     "pydantic[email]>=2.11.7,<3.0.0",
     "neo4j>=5.0,<6.0",
     "sqlalchemy>=2.0,<3.0",
@@ -31,7 +31,6 @@ dependencies = [
     "openpyxl>=3.1,<4.0",
     "mistralai>=1.9.3,<2.0.0",
     "openai>=2,<3",
-    "pypdf>=5,<7",
     "fastapi>=0.115.0,<1.0.0",
     "idna>=3.7",
     "mcp>=2.4.1,<3",
@@ -54,7 +53,7 @@ build-backend = "hatchling.build"
 packages = ["src/flowsint_core"]
 
 [tool.uv.sources]
-flowsint-enrichers = { workspace = true }
+flowsint-types = { workspace = true }
 
 [tool.mypy]
 python_version = "3.11"

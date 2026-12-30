@@ -225,6 +225,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 | [`flowsint-app`](./flowsint-app) | интерфейс на React |
 | [`flowsint-api`](./flowsint-api) | сервер FastAPI: REST API, вход, поток событий |
 | [`flowsint-core`](./flowsint-core) | базы данных, хранилище ключей, задачи Celery, базовый класс обогатителя |
+| [`flowsint-himera`](./flowsint-himera) | разбор отчётов Himera Search |
 | [`flowsint-enrichers`](./flowsint-enrichers) | обогатители и инструменты |
 | [`flowsint-types`](./flowsint-types) | типы узлов: домен, человек, организация и другие |
 
