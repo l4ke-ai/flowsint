@@ -1,6 +1,11 @@
+from importlib import metadata
+
 from celery import Celery
 
 from .config import settings
+
+# Modules with tasks of packages that need the core, and that it does not know
+TASKS_GROUP = "flowsint.tasks"
 
 celery = Celery(
     "flowsint",
@@ -13,6 +18,7 @@ celery = Celery(
         "flowsint_core.tasks.deletion",
         "flowsint_core.tasks.recovery",
         "flowsint_core.tasks.cleanup",
+        *sorted({entry.value for entry in metadata.entry_points(group=TASKS_GROUP)}),
     ],
 )
 

@@ -62,7 +62,8 @@ def model():
         ),
     ]
 )
-def journey(request, monkeypatch, client, db_session, model):
+def journey(request, monkeypatch, client, db_session, model, tmp_path):
+    monkeypatch.setenv("FLOWSINT_FILES_DIR", str(tmp_path))
     monkeypatch.setenv("OPENROUTER_API_KEY", "invented-key")
     monkeypatch.setattr(
         HimeraSettings,
@@ -76,7 +77,7 @@ def journey(request, monkeypatch, client, db_session, model):
     )
     sessions = sessionmaker(bind=db_session.get_bind())
     for module in (
-        "app.api.routes.himera",
+        "flowsint_himera.tasks",
         "flowsint_core.tasks.running",
         "flowsint_core.core.logger",
     ):
@@ -90,6 +91,7 @@ def journey(request, monkeypatch, client, db_session, model):
         celery.tasks[name].apply(args=args, kwargs=kwargs, task_id=task_id)
 
     import flowsint_core.tasks.enricher  # noqa: F401  # registers the tasks
+    import flowsint_himera.tasks  # noqa: F401
 
     monkeypatch.setattr(celery, "send_task", run_at_once)
     yield Journey(client)

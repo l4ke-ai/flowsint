@@ -1,14 +1,12 @@
 """Himera Search PDF import (LLM extraction via OpenRouter) into a sketch."""
 
 import asyncio
-import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -21,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import HimeraImport, Profile
-from flowsint_core.core.postgre_db import SessionLocal, get_db
+from flowsint_core.core.postgre_db import get_db
 from flowsint_core.core.services import (
     NotFoundError,
     PermissionDeniedError,
@@ -36,17 +34,6 @@ from flowsint_himera.service import (
 )
 
 router = APIRouter()
-
-# Progress of the background analysis (ranges, tokens, cost, retries) is logged at
-# INFO by flowsint_himera; uvicorn only wires its own loggers, so attach a
-# handler here. Messages carry no PDF content (see openrouter.py).
-_himera_logger = logging.getLogger("flowsint_himera")
-if not _himera_logger.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
-    _himera_logger.addHandler(_handler)
-    _himera_logger.setLevel(logging.INFO)
-    _himera_logger.propagate = False
 
 
 class HimeraImportRead(BaseModel):
@@ -102,31 +89,25 @@ def _parse_uuid(value: str, what: str) -> UUID:
         raise HTTPException(status_code=404, detail=f"{what} not found")
 
 
-def _process_in_background(import_id: UUID, pdf_bytes: bytes) -> None:
-    db = SessionLocal()
-    try:
-        asyncio.run(create_himera_import_service(db).process(import_id, pdf_bytes))
-    finally:
-        db.close()
-
-
 @router.post("/{sketch_id}/import/himera", response_model=HimeraImportRead)
 def start_himera_import(
     sketch_id: str,
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     force: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
 ) -> HimeraImportRead:
-    """Upload a Himera Search PDF and start the OpenRouter analysis."""
+    """Upload a Himera Search PDF and queue the OpenRouter analysis.
+
+    It is a scan with the ID of the import: POST /scans/{id}/stop stops it.
+    """
     sid = _parse_uuid(sketch_id, "Sketch")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only .pdf files are supported")
     content = file.file.read(MAX_PDF_BYTES + 1)
     service = create_himera_import_service(db)
     try:
-        row, needs_processing = service.start(
+        row, reused = service.launch(
             sid, current_user.id, file.filename, content, force=force
         )
     except NotFoundError:
@@ -135,9 +116,7 @@ def start_himera_import(
         raise HTTPException(status_code=403, detail="Forbidden")
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    if needs_processing:
-        background_tasks.add_task(_process_in_background, row.id, content)
-    return _read(row, reused=not needs_processing, with_result=False)
+    return _read(row, reused=reused, with_result=False)
 
 
 @router.get(
