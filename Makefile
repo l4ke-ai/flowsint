@@ -175,6 +175,7 @@ PY_SRC := flowsint-core/src flowsint-core/tests \
 # warnings, e.g. no-explicit-any, not failures), so they're blocking here
 # too rather than living only in flowsint-app's own yarn scripts.
 lint:
+	@cmp -s yarn.lock flowsint-app/yarn.lock || { echo 'flowsint-app/yarn.lock, from which Docker builds, is not that of the tests: cp yarn.lock flowsint-app/'; exit 1; }
 	uv run ruff format --check $(PY_SRC)
 	uv run ruff check $(PY_SRC)
 	cd flowsint-app && yarn format:check && yarn lint:check

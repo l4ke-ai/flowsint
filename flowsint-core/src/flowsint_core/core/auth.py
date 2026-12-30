@@ -1,15 +1,15 @@
 import os
 from datetime import datetime, timedelta, timezone
 
+import jwt
 from dotenv import load_dotenv
-from jose import jwt
 from passlib.context import CryptContext
 
 # Load environment variables first
 load_dotenv()
 
 # Get AUTH_SECRET after loading environment variables
-AUTH_SECRET = os.getenv("AUTH_SECRET")
+AUTH_SECRET: str = os.getenv("AUTH_SECRET") or ""
 if not AUTH_SECRET:
     raise ValueError(
         "AUTH_SECRET environment variable is not set. Please set it in your .env file."
