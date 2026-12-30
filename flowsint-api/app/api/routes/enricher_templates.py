@@ -43,7 +43,7 @@ def create_template(
     template: EnricherTemplateCreate,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """Create a new enricher template."""
     content = template.content
     name = content.get("name", template.name)
@@ -74,7 +74,7 @@ def list_templates(
     ),
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """List enricher templates."""
     service = create_enricher_template_service(db)
     return service.list_templates(current_user.id, category, include_public)
@@ -85,7 +85,7 @@ def generate_template(
     request: EnricherTemplateGenerateRequest,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """Generate an enricher template from a free-text description using AI."""
     load_all_types()
 
@@ -139,7 +139,7 @@ def test_template(
     test_request: EnricherTemplateTestRequest,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """Test an enricher template with a sample input value."""
     service = create_enricher_template_service(db)
     try:
@@ -168,7 +168,7 @@ def get_template(
     template_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """Get a specific enricher template by ID."""
     service = create_enricher_template_service(db)
     try:
@@ -183,7 +183,7 @@ def update_template(
     update_data: EnricherTemplateUpdate,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> Any:
     """Update an enricher template. Only the owner can update."""
     service = create_enricher_template_service(db)
     try:
@@ -203,7 +203,7 @@ def delete_template(
     template_id: UUID,
     db: Session = Depends(get_db),
     current_user: Profile = Depends(get_current_user),
-):
+) -> None:
     """Delete an enricher template. Only the owner can delete."""
     service = create_enricher_template_service(db)
     try:
