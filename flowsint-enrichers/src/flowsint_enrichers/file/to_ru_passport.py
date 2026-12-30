@@ -29,6 +29,7 @@ from flowsint_enrichers.input_files import (
     resolve_input_file,
 )
 from flowsint_enrichers.registry import flowsint_enricher
+from flowsint_enrichers.ru_passport_mrz import NumberCheck, check_number
 from flowsint_types.file import File
 from flowsint_types.identifier import Identifier
 from flowsint_types.individual import Individual
@@ -39,6 +40,19 @@ MAX_SCAN_BYTES = 15 * 1024 * 1024
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 PASSPORT_DOC_TYPE_PREFIX = "INTPASSPORT"
 PASSPORT_SCHEME = "passport_ru"
+
+# How often the service misreads the number: docs/ru-passport-enricher.md
+NUMBER_MESSAGES = {
+    NumberCheck.CONFIRMED: ". The number matches the machine-readable zone",
+    NumberCheck.MISMATCH: (
+        ". The number is NOT added: it differs from the machine-readable zone. "
+        "Copy it from the scan"
+    ),
+    NumberCheck.UNCHECKED: (
+        ". Compare the number with the scan: 1 is sometimes read as 4, "
+        "and there is no machine-readable zone to check it"
+    ),
+}
 
 _DATE_RE = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})$")
 
@@ -65,6 +79,8 @@ class ParsedPassport:
     individual: Optional[Individual]
     identifier: Optional[Identifier]
     skipped_low_confidence: int
+    # None when there is no number. A mismatched number is not in ``identifier``.
+    number_check: Optional[NumberCheck] = None
 
 
 def _field_values(
@@ -83,6 +99,15 @@ def _field_values(
             continue
         values.setdefault(name, text.strip())
     return values, skipped
+
+
+def _zone(payload: Mapping[str, Any]) -> Optional[str]:
+    """The machine-readable zone at any confidence: its check digits say if it is right."""
+    for field in payload.get("fields") or []:
+        text = field.get("value")
+        if field.get("name") == "MRZ" and isinstance(text, str):
+            return text
+    return None
 
 
 def _birth_date(value: Optional[str]) -> Optional[str]:
@@ -109,7 +134,8 @@ def parse_passport(
     """Turn a RussianDocsOCR detail response into an Individual and an Identifier.
 
     Raises PassportScanError when the document is not a recognised internal
-    passport. Fields below ``min_confidence`` are dropped, never guessed.
+    passport. Fields below ``min_confidence`` are dropped, never guessed, and so is
+    a number that differs from the one in the machine-readable zone.
     """
     doc_type = str(payload.get("doc_type") or "")
     if not payload.get("recognised") or not doc_type.startswith(
@@ -138,12 +164,14 @@ def parse_passport(
     # The service names the series+number field "Licence_number" for every
     # document type; a passport has 4 + 6 digits.
     digits = re.sub(r"\D", "", values.get("Licence_number", ""))
-    identifier = (
-        Identifier(value=digits, scheme=PASSPORT_SCHEME, country="RU")
-        if len(digits) == 10
-        else None
-    )
-    return ParsedPassport(individual, identifier, skipped)
+    identifier: Optional[Identifier] = None
+    number_check: Optional[NumberCheck] = None
+    if len(digits) == 10:
+        number_check = check_number(digits, _zone(payload))
+        # A wrong number would link the person to someone else's passport.
+        if number_check is not NumberCheck.MISMATCH:
+            identifier = Identifier(value=digits, scheme=PASSPORT_SCHEME, country="RU")
+    return ParsedPassport(individual, identifier, skipped, number_check)
 
 
 def resolve_scan_path(file: File, input_dir: str, sketch_id: str) -> Path:
@@ -177,7 +205,7 @@ class FileToRuPassport(Enricher):
             vault=vault,
             params=params,
         )
-        self.passport_mapping: List[tuple[File, Individual, Optional[Identifier]]] = []
+        self.passport_mapping: List[tuple[File, Individual, ParsedPassport]] = []
 
     @classmethod
     def get_params_schema(cls) -> List[Dict[str, Any]]:
@@ -275,11 +303,12 @@ class FileToRuPassport(Enricher):
                 {
                     "message": f"(FileToRuPassport) {file.filename}: read passport, "
                     f"identifier={'yes' if parsed.identifier else 'no'}, "
+                    f"number={parsed.number_check.value if parsed.number_check else 'none'}, "
                     f"low-confidence fields dropped={parsed.skipped_low_confidence}"
                 },
             )
             results.append(parsed.individual)
-            self.passport_mapping.append((file, parsed.individual, parsed.identifier))
+            self.passport_mapping.append((file, parsed.individual, parsed))
         return results
 
     def postprocess(
@@ -287,7 +316,8 @@ class FileToRuPassport(Enricher):
     ) -> List[OutputType]:
         if not self._graph_service:
             return results
-        for file, individual, identifier in self.passport_mapping:
+        for file, individual, parsed in self.passport_mapping:
+            identifier = parsed.identifier
             self.create_node(file)
             self.create_node(individual)
             self.create_relationship(individual, file, "EXTRACTED_FROM")
@@ -295,11 +325,8 @@ class FileToRuPassport(Enricher):
                 self.create_node(identifier)
                 self.create_relationship(individual, identifier, "HAS_IDENTIFIER")
             message = f"(FileToRuPassport) passport data of {file.filename} added to the graph"
-            if identifier is not None:
-                # Measured in docs/ru-passport-enricher.md
-                message += (
-                    ". Compare the number with the scan: 1 is sometimes read as 4"
-                )
+            if parsed.number_check is not None:
+                message += NUMBER_MESSAGES[parsed.number_check]
             self.log_graph_message(message)
         return results
 

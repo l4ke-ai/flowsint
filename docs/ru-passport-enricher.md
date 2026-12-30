@@ -12,12 +12,32 @@ real passport scans, and never put real field values into tests or logs.
 - Input: a `File` node (`.jpg`, `.jpeg`, `.png`, up to 15 MB) whose scan is [uploaded](file-metadata-enricher.md#uploaded-files) or lies in `RUDOCS_INPUT_DIR`.
 - Posts the scan to `POST /api/v1/recognize`; only recognised text fields come back (no images requested).
 - Drops fields below `min_confidence` (default `0.6`). Weak fields are dropped, never guessed.
+- Checks the number against the [machine-readable zone](#check-of-the-number).
 - Documents that are not a passport (driving licence, SNILS, ...) produce nothing.
 - Output in the sketch:
   - `Individual` (name, birth date, gender),
-  - `Identifier` with `scheme=passport_ru`, `country=RU` (series + number),
+  - `Identifier` with `scheme=passport_ru`, `country=RU` (series + number), unless the check found it wrong,
   - `Individual -[EXTRACTED_FROM]-> File` and `Individual -[HAS_IDENTIFIER]-> Identifier`.
 - The scan is not stored. Logs carry only the document type and counts, never field values.
+
+## Check of the number
+
+Passports issued since 1 July 2011 repeat the number at the bottom of the photo page, in a line with check
+digits (layout: FMS order No. 279 of 30.06.2011). The service returns this line, the enricher compares:
+
+| The zone | The number | Message in the log of the sketch |
+|---|---|---|
+| All check digits match, same number | added | matches the machine-readable zone |
+| All check digits match, another number | **not added** | NOT added, copy it from the scan |
+| Absent, not read, or a check digit does not match | added | compare the number with the scan |
+
+A mismatched number is not replaced with the one from the zone: a person decides. Any single wrong digit in the
+zone is caught; two wrong digits pass in about one case of ten, so the zone alone confirms nothing.
+
+Tried on 30.12.2026 with RussianDocsOCR 4.13.0 on its one invented passport, `synth_01_INTPASSPORT_2011`,
+rotated, blurred and compressed in 75 random ways: 62 numbers confirmed, all of them right; 1 misread number
+found and not added; 2 right numbers left unchecked; in 10 the service gave no number. This is one document in
+many photos, so the share on real passports is still unknown.
 
 ## Quality
 
@@ -34,9 +54,9 @@ Measured on 27.12.2026 with RussianDocsOCR 4.13.0 on the 100 invented passports 
 | **Series and number** | **0.54** | **0.61** | **0.63** |
 
 > [!WARNING]
-> **Always compare the number with the scan.** The digit 1 is often read as 4, most of all as the third digit of
+> **Compare the number with the scan unless the log says it matches the machine-readable zone.** The digit 1 is often read as 4, most of all as the third digit of
 > the series, and the service is as confident as in a right number. On scans this is the only mistake. The numbers
-> of MIDV-2020 are printed in a font that may differ from real passports, so on them the share can be different.
+> of MIDV-2020 are printed in a font that may differ from real passports, so on them the share can be different. The table was measured before the check of the number.
 
 Four photos of 100 were not taken for a passport. The others are taken in low light, at an angle, with glare or on
 a busy background. How to repeat: [`scripts/passport-quality`](../scripts/passport-quality/README.md).
