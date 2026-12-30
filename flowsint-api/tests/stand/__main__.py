@@ -8,6 +8,8 @@ See docs/developers/e2e.md.
 """
 
 import os
+import signal
+import sys
 import tempfile
 from pathlib import Path
 
@@ -15,6 +17,8 @@ PORT = int(os.environ.get("STAND_PORT", "5051"))
 
 
 def main() -> None:
+    # Leave the usual way when stopped, for the temporary files to be deleted
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     directory = tempfile.TemporaryDirectory(prefix="flowsint-stand-")
     # Before anything of Flowsint is imported, a .env file must not win
     os.environ.update(

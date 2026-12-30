@@ -6,12 +6,14 @@ stand/outside.py. Every step takes its input from the result of the previous one
 """
 
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Set, Tuple
 
 import pytest
 from sqlalchemy.orm import sessionmaker
 
 from flowsint_core.core.celery import celery
+from flowsint_core.core.logger import Logger
 from flowsint_himera.config import HimeraSettings
 from tests.stand import graph as graphs
 from tests.stand import outside
@@ -90,7 +92,9 @@ def journey(request, monkeypatch, client, db_session, model):
     import flowsint_core.tasks.enricher  # noqa: F401  # registers the tasks
 
     monkeypatch.setattr(celery, "send_task", run_at_once)
-    return Journey(client)
+    yield Journey(client)
+    # What is not written yet would go to the database of the application
+    Logger.flush()
 
 
 class Journey:
@@ -244,6 +248,22 @@ def test_what_is_found_in_the_report_leads_further(imported):
     # The email of the report has not lost its source
     email = imported.node(outside.EMAIL, "email")["nodeProperties"]
     assert (email["source"], email["himera_pages"]) == ("himera", [3])
+
+
+def test_what_an_enricher_found_leads_further_as_well(imported):
+    imported.enrich(outside.EMAIL, "email", "email_to_domain")
+    before = imported.edges()
+
+    scan = imported.enrich("example.com", "domain", "domain_to_ip")
+
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    address = outside.ADDRESSES["example.com"]
+    assert imported.edges() - before == {("example.com", "RESOLVES_TO", address)}
+
+
+def test_reader_of_the_tutorial_gets_the_report_of_the_tests():
+    tutorial = Path(__file__).resolve().parents[2] / "docs" / "tutorial"
+    assert (tutorial / "demo-report.pdf").read_bytes() == outside.report_pdf()
 
 
 def test_the_way_done_twice_gives_the_same_graph(journey):

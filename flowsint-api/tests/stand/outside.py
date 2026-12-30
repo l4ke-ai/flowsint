@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,8 @@ EMAIL = "petrov.ps@example.com"
 UNLUCKY_EMAIL = "p.petrov@example.org"
 USERNAME = "petrov_ps"
 SITES = ("forum.example", "photo.example")
+# Addresses for documentation, nobody has them
+ADDRESSES = {"example.com": "192.0.2.10", "example.org": "192.0.2.20"}
 
 
 def load_fakes() -> Any:
@@ -124,6 +127,12 @@ def run_sherlock(command: List[str]) -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess(command, 0, "", "")
 
 
+def find_address(host: str) -> str:
+    if host in ADDRESSES:
+        return ADDRESSES[host]
+    raise socket.gaierror(socket.EAI_NONAME, f"the stand does not know {host}")
+
+
 def replace_outside(replace: Callable[[str, Any], None], model: Model) -> None:
     """`replace(path, value)` is monkeypatch.setattr or its like."""
     real_run = subprocess.run
@@ -140,3 +149,4 @@ def replace_outside(replace: Callable[[str, Any], None], model: Model) -> None:
         lambda self, request, **kwargs: answer_http(request),
     )
     replace("subprocess.run", run)
+    replace("socket.gethostbyname", find_address)

@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import type { Linter } from 'eslint'
 
 export default [
-  { ignores: ['node_modules/**', 'dist/**', 'out/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'out/**', 'e2e/{dist,results,report}/**'] },
   js.configs.recommended,
   ...(tsPlugin.configs['flat/recommended'] as Linter.Config[]),
   react.configs.flat.recommended,

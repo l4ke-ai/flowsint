@@ -155,6 +155,11 @@ test:
 	cd flowsint-enrichers && uv run pytest
 	cd flowsint-api && uv run pytest
 
+# The whole way in a browser, see docs/developers/e2e.md. Needs Redis and Chromium:
+# cd flowsint-app && npx playwright install chromium
+e2e:
+	cd flowsint-app && yarn test:e2e
+
 PY_SRC := flowsint-core/src flowsint-core/tests \
 	flowsint-api/app flowsint-api/tests flowsint-api/alembic \
 	flowsint-himera/src flowsint-himera/tests \
