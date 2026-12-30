@@ -11,7 +11,9 @@ import { ResizableHandle, ResizablePanel } from '../ui/resizable'
  */
 export const PersistentLogPanel = () => {
   const isOpenConsole = useLayoutStore((s) => s.isOpenConsole)
-  const { id } = useParams({ strict: false })
+  const { id: openId, type } = useParams({ strict: false })
+  // An analysis has an ID in the same place, but no scans
+  const id = type === 'graph' ? openId : undefined
   const { logs, refetch } = useEvents(id)
 
   if (!id || !isOpenConsole) {
