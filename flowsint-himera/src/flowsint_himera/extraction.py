@@ -124,7 +124,10 @@ async def _gather(coros: List[Awaitable[Any]]) -> List[Any]:
     orphan calls keep spending money) and re-raise that failure as is."""
     try:
         async with asyncio.TaskGroup() as group:
-            tasks = [group.create_task(c) for c in coros]  # type: ignore[arg-type]
+            tasks: List[asyncio.Task[Any]] = [
+                group.create_task(c)  # type: ignore[arg-type]
+                for c in coros
+            ]
     except BaseExceptionGroup as eg:
         raise eg.exceptions[0]
     return [t.result() for t in tasks]
@@ -269,7 +272,7 @@ class HimeraExtractionService:
     ) -> List[ChunkRecords]:
         if run.stopped:
             return []
-        system = {
+        system: Dict[str, Any] = {
             "role": "system",
             "content": self._system(RECORDS_SYSTEM, RECORDS_SCHEMA, run),
         }
@@ -332,7 +335,7 @@ class HimeraExtractionService:
                 run.warnings.append(
                     f"records {rng}: response hit the token limit, retrying as {left} and {right}"
                 )
-                halves = await _gather(
+                halves: List[List[ChunkRecords]] = await _gather(
                     [
                         self._records_for_range(
                             prepared, left, run, filename, depth + 1

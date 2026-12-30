@@ -42,6 +42,7 @@ class Recorder:
         item = self.responses.pop(0)
         if isinstance(item, Exception):
             raise item
+        assert isinstance(item, httpx.Response)
         return item
 
 

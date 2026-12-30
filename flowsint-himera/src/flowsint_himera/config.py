@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import dataclass
-from typing import Literal, Mapping, Optional
+from typing import Any, Callable, Literal, Mapping, Optional
 
 PdfEngine = Literal["auto", "pdf-text", "mistral-ocr", "native"]
 InputMode = Literal["auto", "text", "pdf"]
@@ -57,7 +57,7 @@ class HimeraSettings:
             )
         defaults = cls()
 
-        def num(name: str, default: float, cast=float):
+        def num(name: str, default: float, cast: Callable[[Any], Any] = float) -> Any:
             raw = env.get(name)
             return default if raw in (None, "") else cast(raw)
 

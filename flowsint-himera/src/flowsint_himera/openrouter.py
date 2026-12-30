@@ -256,7 +256,8 @@ class OpenRouterClient:
                     code if isinstance(code, int) else 502,
                     str(message)[:_ERROR_TEXT_LIMIT],
                 )
-            return body
+            answer: Dict[str, Any] = body
+            return answer
         raise OpenRouterRetryExhausted(
             f"OpenRouter request failed after {self._max_retries + 1} attempts: "
             f"{type(last_error).__name__}: {str(last_error)[:_ERROR_TEXT_LIMIT]}"

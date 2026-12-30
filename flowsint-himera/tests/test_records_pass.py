@@ -222,7 +222,7 @@ async def test_real_client_over_mock_transport():
             return httpx.Response(200, json=models)
         body = json.loads(request.content)
         if body["response_format"]["json_schema"]["name"] == "himera_entities":
-            content = {"entities": [], "relationships": []}
+            content: dict[str, list] = {"entities": [], "relationships": []}
             return httpx.Response(
                 200,
                 json={
