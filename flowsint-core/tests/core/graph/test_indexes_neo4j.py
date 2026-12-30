@@ -32,7 +32,9 @@ def test_nodes_are_found_by_an_index(graph):  # noqa: F811
         with repository._connection.get_driver().session() as session:
             plan = session.run("EXPLAIN " + query, params).consume().plan
         used = set(operators(plan))
-        assert "NodeIndexSeek" in used, json.dumps(sorted(used))
+        # The index of a constraint is read by NodeUniqueIndexSeek(Locking)
+        seeks = {name for name in used if "IndexSeek" in name}
+        assert seeks, json.dumps(sorted(used))
         assert not {"NodeByLabelScan", "AllNodesScan", "DynamicLabelNodeLookup"} & used
 
 
@@ -50,10 +52,11 @@ def test_type_with_an_unusual_name(graph, name):  # noqa: F811
 def test_writing_works_without_the_right_to_create_indexes(graph, monkeypatch):  # noqa: F811
     target = graph.repository._connection
     monkeypatch.setattr(target, "_indexes", set())
+    monkeypatch.setattr(target, "_unique", set())
     run = target.query
 
     def query(text, *args):
-        if "CREATE INDEX" in text:
+        if "CREATE" in text:
             raise RuntimeError("not allowed")
         return run(text, *args)
 

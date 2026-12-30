@@ -87,7 +87,8 @@ class Neo4jGraphRepository:
 
         self._index([node_obj])
         query, params = self._build_node_query(node_obj, sketch_id)
-        result = self._connection.query(query, params)
+        # Repeats the query if it has met another one in a deadlock
+        result = self._connection.execute_write(query, params)
         return result[0]["id"] if result else None
 
     def create_relationship(
@@ -140,7 +141,7 @@ class Neo4jGraphRepository:
             return
         for label in {_label(node.get("nodeType"), "") for node in nodes}:
             if label.startswith("`"):
-                self._connection.ensure_index(label, ("sketch_id", "nodeKey"))
+                self._connection.ensure_unique(label, ("sketch_id", "nodeKey"))
                 self._connection.ensure_index(label, ("sketch_id", "nodeLabel"))
 
     def _build_node_query(
