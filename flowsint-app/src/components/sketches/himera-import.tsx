@@ -19,6 +19,7 @@ import { scanService } from '@/api/scan-service'
 import { sketchService } from '@/api/sketch-service'
 import { useGraphControls } from '@/stores/graph-controls-store'
 import { cn } from '@/lib/utils'
+import { himeraMessage } from '@/lib/himera-messages'
 import Loader from '../loader'
 import type { HimeraEntity, HimeraImport, HimeraRelationship, HimeraResult } from '@/types/himera'
 import { t } from '@/i18n'
@@ -210,7 +211,9 @@ function EntityTable({
             <TableCell className="text-xs">{recordsOf(e)}</TableCell>
             <TableCell className="text-xs">{pagesOf(e)}</TableCell>
             <TableCell className="text-xs">{e.confidence.toFixed(2)}</TableCell>
-            <TableCell className="text-xs text-amber-600">{e.issues.join('; ')}</TableCell>
+            <TableCell className="text-xs text-amber-600">
+              {e.issues.map(himeraMessage).join('; ')}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -270,7 +273,9 @@ function RelationshipTable({
             <TableCell className="text-xs text-muted-foreground">
               {r.evidence}
               {r.issues.length > 0 && (
-                <span className="block text-amber-600">{r.issues.join('; ')}</span>
+                <span className="block text-amber-600">
+                  {r.issues.map(himeraMessage).join('; ')}
+                </span>
               )}
             </TableCell>
           </TableRow>
@@ -367,7 +372,7 @@ function Preview({
           {t('Unverified')}: <b>{result.unverified_entities.length}</b>
         </span>
         <span>
-          {t('Model')}: <b>{u.model}</b> ({u.pdf_engine})
+          {t('Model')}: <b>{u.model}</b> ({t(`engine:${u.pdf_engine}`)})
         </span>
         <span>
           {t('Tokens')}: {u.prompt_tokens} / {u.completion_tokens}
@@ -391,7 +396,7 @@ function Preview({
             </p>
           )}
           {result.warnings.map((w, i) => (
-            <p key={i}>{w}</p>
+            <p key={i}>{himeraMessage(w)}</p>
           ))}
         </div>
       )}
@@ -595,7 +600,9 @@ export function HimeraImportPanel({
     return (
       <div className="flex flex-col gap-4 p-4 border rounded-lg border-red-400">
         <p className="font-medium">{t('Analysis failed')}</p>
-        <p className="text-sm text-muted-foreground break-words">{data.error && t(data.error)}</p>
+        <p className="text-sm text-muted-foreground break-words">
+          {data.error && himeraMessage(data.error)}
+        </p>
         <Button variant="outline" onClick={reset}>
           {t('Try again')}
         </Button>

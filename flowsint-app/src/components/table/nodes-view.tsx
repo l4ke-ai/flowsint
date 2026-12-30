@@ -16,7 +16,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { CopyButton } from '../copy'
 import { GraphNode } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { usePermissions } from '@/hooks/use-can'
 
 import { t } from '@/i18n'
@@ -63,7 +63,7 @@ const NodeItem = memo(function NodeItem({
 
   const formatCreatedAt = useCallback((dateString: string) => {
     try {
-      return formatDistanceToNow(new Date(dateString), { addSuffix: true })
+      return timeAgo(dateString)
     } catch {
       return t('Unknown')
     }

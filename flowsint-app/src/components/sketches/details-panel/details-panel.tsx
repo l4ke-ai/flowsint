@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/popover'
 import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { shortDateTime } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { itemText, itemsOfTexts } from '@/lib/item-text'
 import { FieldType, FormField, findActionItemByKey } from '@/lib/action-items'
@@ -89,24 +90,20 @@ const NODE_SHAPES = {
 
 const formatValue = (value: unknown): string => {
   if (value === null || value === undefined) return '—'
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'boolean') return t(value ? 'Yes' : 'No')
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }
 
+// Words of the analysis, such as "validated"
+const originValue = (value: string) => {
+  const word = t(`origin:${value}`)
+  return word === `origin:${value}` ? value : word
+}
+
 const formatDate = (value: unknown): string => {
   if (!value) return '—'
-  try {
-    return new Date(value as string).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  } catch {
-    return String(value)
-  }
+  return Number.isNaN(Date.parse(value as string)) ? String(value) : shortDateTime(value as string)
 }
 
 const EMPTY_FORM_DATA: FormData = {
@@ -691,7 +688,7 @@ const DetailsPanel = memo(() => {
               {originFields.map(([key, value]) => (
                 <PropertyRow key={key} label={key} copyValue={copyField(value)}>
                   <span className="block truncate text-muted-foreground">
-                    {Array.isArray(value) ? value.join(', ') : formatValue(value)}
+                    {Array.isArray(value) ? value.join(', ') : originValue(formatValue(value))}
                   </span>
                 </PropertyRow>
               ))}
@@ -755,7 +752,7 @@ const DetailsPanel = memo(() => {
         {/* Appearance tab */}
         <TabsContent value="appearance" className="flex-1 min-h-0 overflow-y-auto mt-0 pb-6">
           <CollapsibleSection label={t('Visual')} defaultOpen noBorderTop>
-            <PropertyRow label={`Size (${nodeSize})`}>
+            <PropertyRow label={`${t('Size')} (${nodeSize})`}>
               <Slider
                 value={[nodeSize]}
                 onValueChange={([val]) => handleSizeChange(val)}

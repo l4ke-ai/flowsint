@@ -18,6 +18,7 @@ import { useIcon } from '@/hooks/use-icon'
 import { flowService } from '@/api/flow-service'
 
 import { enricherTitle } from '@/lib/enricher-names'
+import { typeTitle } from '@/lib/type-names'
 import { t } from '@/i18n'
 const FlowSheet = () => {
   const openFlowSheet = useFlowStore((state) => state.openFlowSheet)
@@ -108,7 +109,9 @@ const FlowSheet = () => {
           <SheetHeader>
             <SheetTitle>
               {t('Add connector to')}{' '}
-              <span className="text-primary">{selectedNode?.data.class_name}</span>
+              <span className="text-primary">
+                {selectedNode && typeTitle(selectedNode.data.class_name)}
+              </span>
             </SheetTitle>
             <SheetDescription>
               {t('Choose an enricher to launch from the list below.')}
@@ -217,14 +220,18 @@ const EnricherItem = memo(({ enricher, onClick }: { enricher: Enricher; onClick:
               <div className="mt-2 flex items-center gap-2 text-xs">
                 <div className="flex items-center gap-1">
                   <span className="text-muted-foreground">{t('Takes')}</span>
-                  <span className="font-bold truncate text-ellipsis">{enricher.inputs.type}</span>
+                  <span className="font-bold truncate text-ellipsis">
+                    {typeTitle(enricher.inputs.type)}
+                  </span>
                 </div>
                 <span>
                   <ArrowRight className="h-3 w-3" />
                 </span>
                 <div className="flex items-center gap-1">
                   <span className="text-muted-foreground">{t('Returns')}</span>
-                  <span className="font-bold truncate text-ellipsis">{enricher.outputs.type}</span>
+                  <span className="font-bold truncate text-ellipsis">
+                    {typeTitle(enricher.outputs.type)}
+                  </span>
                 </div>
               </div>
             </div>

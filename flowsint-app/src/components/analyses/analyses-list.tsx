@@ -10,7 +10,7 @@ import { analysisService } from '@/api/analysis-service'
 import { cn } from '@/lib/utils'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { queryKeys } from '@/api/query-keys'
 import ErrorState from '../shared/error-state'
 import { usePermissions } from '@/hooks/use-can'
@@ -37,9 +37,7 @@ const AnalysisItem = ({ analysis, active }: { analysis: Analysis; active: boolea
         <div className="flex flex-col flex-1 min-w-0">
           <p className="text-sm font-medium truncate">{analysis.title}</p>
           <p className="text-xs text-muted-foreground">
-            {analysis.last_updated_at
-              ? formatDistanceToNow(new Date(analysis.last_updated_at), { addSuffix: true })
-              : ''}
+            {analysis.last_updated_at ? timeAgo(analysis.last_updated_at) : ''}
           </p>
         </div>
       </div>

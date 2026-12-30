@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { SkeletonList } from '../shared/skeleton-list'
 import { Input } from '../ui/input'
 import { useState, useMemo } from 'react'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Pencil, PlusIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import NewFlow from './new-flow'
@@ -97,7 +97,7 @@ const FlowsList = () => {
                       {Boolean(flow.category.length) && <span>•</span>}
                       <div className="flex items-center gap-1 whitespace-nowrap">
                         <Pencil className="h-3 w-3" />
-                        {formatDistanceToNow(new Date(flow.last_updated_at), { addSuffix: true })}
+                        {timeAgo(flow.last_updated_at)}
                       </div>
                     </>
                   )}

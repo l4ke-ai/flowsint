@@ -12,6 +12,7 @@ import { useNodesDisplaySettings } from '@/stores/node-display-settings'
 import { Link } from '@tanstack/react-router'
 import { FileCode2, Calendar } from 'lucide-react'
 import { memo, useMemo } from 'react'
+import { shortDate } from '@/lib/dates'
 import { t } from '@/i18n'
 
 function CategoryBadge({ category }: { category: string }) {
@@ -23,13 +24,7 @@ function CategoryBadge({ category }: { category: string }) {
 }
 
 export const EnricherItem = memo(({ enricher }: { enricher: any }) => {
-  const formattedDate = enricher.created_at
-    ? new Date(enricher.created_at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      })
-    : null
+  const formattedDate = enricher.created_at ? shortDate(enricher.created_at) : null
 
   const stepsCount = enricher?.flow_schema?.edges?.length || 0
 

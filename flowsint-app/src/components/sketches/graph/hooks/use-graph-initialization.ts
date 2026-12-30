@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { GraphViewerRef } from '@/types'
+import { CONSTANTS } from '../utils/constants'
 
 interface GraphControlActions {
   zoomIn: () => void
@@ -53,7 +54,7 @@ export const useGraphInitialization = ({
         }
       },
       zoomToFit: () => {
-        graphRef.current?.zoomToFit(400)
+        graphRef.current?.zoomToFit(400, CONSTANTS.FIT_PADDING)
       },
       zoomToSelection: () => {
         if (graphRef.current) {

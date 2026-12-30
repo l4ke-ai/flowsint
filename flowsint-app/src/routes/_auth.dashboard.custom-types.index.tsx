@@ -5,7 +5,7 @@ import { PlusIcon, Clock, FileX, Trash2, Edit } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { SkeletonList } from '@/components/shared/skeleton-list'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDistanceToNow } from 'date-fns'
+import { timeAgo } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { customTypeService, CustomType } from '@/api/custom-type-service'
@@ -203,8 +203,7 @@ function CustomTypesList({ types, onDelete, navigate }: CustomTypesListProps) {
               <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
                 <Clock className="w-4 h-4" />
                 <span>
-                  {t('Updated')}{' '}
-                  {formatDistanceToNow(new Date(customType.updated_at), { addSuffix: true })}
+                  {t('Updated')} {timeAgo(customType.updated_at)}
                 </span>
               </div>
               <div className="flex items-center gap-2">
