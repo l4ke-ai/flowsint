@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.api.schemas.flow import FlowCreate, FlowRead, FlowUpdate
-from flowsint_core.core.celery import celery
 from flowsint_core.core.flow_branches import compute_flow_branches, generate_sample_data
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile
@@ -16,6 +15,7 @@ from flowsint_core.core.services import (
     NotFoundError,
     PermissionDeniedError,
     create_flow_service,
+    create_scan_service,
 )
 from flowsint_core.core.services.type_registry_service import (
     create_type_registry_service,
@@ -212,7 +212,7 @@ async def launch_flow(
     service = create_flow_service(db)
     try:
         flow = service.get_by_id(UUID(flow_id), current_user.id)
-        service.get_sketch_for_launch(payload.sketch_id, current_user.id)
+        sketch = service.get_sketch_for_launch(payload.sketch_id, current_user.id)
 
         # Retrieve entities from Neo4J by their element IDs
         type_registry = create_type_registry_service(db)
@@ -238,8 +238,11 @@ async def launch_flow(
         flow_branches = compute_flow_branches(sample_value, nodes, edges)
         serializable_branches = [branch.model_dump() for branch in flow_branches]
 
-        task = celery.send_task(
+        scan_id = create_scan_service(db).launch(
             "run_flow",
+            name=flow.name,
+            sketch_id=sketch.id,
+            node_ids=payload.node_ids,
             args=[
                 serializable_branches,
                 entities,
@@ -249,7 +252,7 @@ async def launch_flow(
             ],
             kwargs={"node_ids": payload.node_ids},
         )
-        return {"id": task.id}
+        return {"id": str(scan_id)}
 
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))

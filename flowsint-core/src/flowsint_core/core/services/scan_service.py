@@ -2,11 +2,13 @@
 Scan service for managing scans.
 """
 
-from typing import Any, List
-from uuid import UUID
+from typing import Any, Dict, List, Optional
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
+from ..celery import celery
+from ..enums import EventLevel
 from ..models import Scan
 from ..repositories import InvestigationRepository, ScanRepository, SketchRepository
 from .base import BaseService
@@ -57,8 +59,46 @@ class ScanService(BaseService):
 
         return scan
 
+    def launch(
+        self,
+        task: str,
+        name: str,
+        sketch_id: UUID,
+        args: List[Any],
+        kwargs: Dict[str, Any],
+        node_ids: Optional[List[str]] = None,
+    ) -> UUID:
+        """Queue the task of a worker. The caller checks the permissions.
+
+        The scan is saved before the worker takes it, so that the user sees it in
+        the queue and can stop it there.
+        """
+        scan = Scan(
+            id=uuid4(),
+            name=name,
+            status=EventLevel.PENDING,
+            sketch_id=sketch_id,
+            node_ids=node_ids,
+        )
+        scan_id = scan.id
+        self._scan_repo.add(scan)
+        self._commit()
+        try:
+            celery.send_task(
+                task,
+                args=args,
+                kwargs={**kwargs, "scan_saved": True},
+                task_id=str(scan_id),
+            )
+        except Exception:
+            # Nobody will ever run it
+            self._scan_repo.delete(scan)
+            self._commit()
+            raise
+        return scan_id
+
     def stop(self, scan_id: UUID, user_id: UUID) -> Scan:
-        """Ask the worker to stop a running scan. See tasks/stopping.py."""
+        """Ask the worker to stop a queued or running scan. See tasks/stopping.py."""
         scan = self._scan_repo.get_by_id(scan_id)
         sketch = scan and self._sketch_repo.get_by_id(scan.sketch_id)
         if not scan or not sketch:

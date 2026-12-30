@@ -132,14 +132,17 @@ def read_history(scans: List[Scan], sketch_id: UUID, node_id: str) -> History:
             {"name": name, "status": scan.status.value, "found": scan.results_count}
         )
         if node_id in (scan.node_ids or []):
-            done = scan.status == EventLevel.COMPLETED or _is_running(scan)
-            (history.done_here if done else history.failed_here).add(name)
+            if scan.status == EventLevel.COMPLETED or _is_running(scan):
+                history.done_here.add(name)
+            elif scan.status not in (EventLevel.PENDING, EventLevel.CANCELLED):
+                # One that was stopped or never started has not failed
+                history.failed_here.add(name)
     return history
 
 
 def _is_running(scan: Scan) -> bool:
     started = scan.started_at
-    if scan.status != EventLevel.PENDING or not started:
+    if scan.status not in (EventLevel.PENDING, EventLevel.RUNNING) or not started:
         return False
     if started.tzinfo is None:  # The database keeps UTC without the zone
         started = started.replace(tzinfo=timezone.utc)

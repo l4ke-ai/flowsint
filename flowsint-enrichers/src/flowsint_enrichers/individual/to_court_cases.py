@@ -50,6 +50,8 @@ ROLES = (
     ("истец", "POSSIBLE_PLAINTIFF"),
 )
 OTHER_ROLE = "POSSIBLE_PARTICIPANT"
+# What sudrf-mcp says when the case names a person like the searched one
+NAME_IS_PUBLISHED = {"EXACT", "PROBABLE"}
 
 
 class Person(BaseModel):
@@ -120,17 +122,33 @@ def parse_article(raw: Any) -> Optional[Dict[str, Any]]:
     }
 
 
-def _surname(name: str) -> str:
-    words = name.lower().replace("ё", "е").split()
-    return words[0] if words else ""
+def _words(name: str) -> List[str]:
+    """The surname, the first name and the patronymic; any but the surname may be
+    an initial. A former surname in brackets is left out."""
+    name = re.sub(r"\([^)]*\)", " ", name.lower().replace("ё", "е"))
+    return re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", name)
+
+
+def _may_be_same(published: List[str], searched: List[str]) -> bool:
+    """The surnames are equal and nothing else in the names contradicts."""
+    if not published or not searched or published[0] != searched[0]:
+        return False
+    return all(
+        a == b or (1 in (len(a), len(b)) and a[0] == b[0])
+        for a, b in zip(published[1:], searched[1:])
+    )
 
 
 def relations(case: Case, searched: str) -> List[str]:
     """How the searched person may be related to the case, by the published roles."""
+    name = _words(searched)
+    people = [p for p in case.people if _may_be_same(_words(p.name), name)]
+    if len(name) > 2:
+        # A relative with the same initials must not give a role to the person whose
+        # full name is there. Without a patronymic nobody is certain.
+        people = [p for p in people if _words(p.name) == name] or people
     found = []
-    for person in case.people:
-        if _surname(person.name) != _surname(searched):
-            continue
+    for person in people:
         role = person.role.lower().replace("ё", "е")
         found.append(next((rel for word, rel in ROLES if word in role), OTHER_ROLE))
     # The name can be hidden by the court or not published at all
@@ -309,13 +327,13 @@ class IndividualToCourtCases(Enricher):
         )
         rows = cases.rows
         if self.params.get("unverified") != "yes":
-            rows = [case for case in rows if case.participantMatch != "UNVERIFIED"]
+            rows = [case for case in rows if case.participantMatch in NAME_IS_PUBLISHED]
         if skipped := len(cases.rows) - len(rows):
             Logger.warn(
                 self.sketch_id,
                 {
                     "message": f"[sudrf] {skipped} cases are not added: the courts "
-                    "found them by the surname only and hide the names. The parameter "
+                    "found them by the surname only and do not show the name. The parameter "
                     '"unverified" adds them.'
                 },
             )

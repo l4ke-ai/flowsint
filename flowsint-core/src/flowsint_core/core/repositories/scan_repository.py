@@ -17,8 +17,19 @@ HISTORY_LENGTH = 1000
 class ScanRepository(BaseRepository[Scan]):
     model = Scan
 
+    def start(self, scan_id: UUID) -> bool:
+        """Mark a queued scan as running. False if it does not wait any more."""
+        started = (
+            self._db.query(Scan)
+            .filter(Scan.id == scan_id, Scan.status == EventLevel.PENDING)
+            .update(
+                {"status": EventLevel.RUNNING, "started_at": datetime.now(timezone.utc)}
+            )
+        )
+        return bool(started)
+
     def stop(self, scan_id: UUID) -> None:
-        """Mark a running scan as stopped; one that has ended keeps its outcome."""
+        """Mark a queued or running scan as stopped; one that has ended keeps its outcome."""
         self._db.query(Scan).filter(
             Scan.id == scan_id,
             Scan.status.in_([EventLevel.PENDING, EventLevel.RUNNING]),

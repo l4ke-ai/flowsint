@@ -269,20 +269,24 @@ def test_history_reaches_the_model(case):
 
 def test_what_is_done_on_the_node_is_not_suggested(case):
     case.scan("done", nodes=[NODE])
-    case.scan("running", nodes=[NODE], found=None, status=EventLevel.PENDING)
+    case.scan("queued", nodes=[NODE], found=None, status=EventLevel.PENDING)
+    case.scan("running", nodes=[NODE], found=None, status=EventLevel.RUNNING)
     case.scan("other_node", nodes=["4:abc:2"])
     case.scan("retried", nodes=[NODE], status=EventLevel.FAILED)
     case.scan("retried", nodes=[NODE])
     case.scan("failed", 0, nodes=[NODE], status=EventLevel.FAILED)
     case.scan("partial", nodes=[NODE], status=EventLevel.WARNING)
-    case.scan(
-        "killed",
-        nodes=[NODE],
-        found=None,
-        status=EventLevel.PENDING,
-        started_at=datetime.now(timezone.utc) - timedelta(days=1),
-    )
-    all_ = ["done", "running", "other_node", "retried", "failed", "partial", "killed"]
+    case.scan("stopped", nodes=[NODE], found=None, status=EventLevel.CANCELLED)
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    for name, status in (
+        ("killed", EventLevel.RUNNING),
+        ("never_started", EventLevel.PENDING),
+    ):
+        case.scan(name, nodes=[NODE], found=None, status=status, started_at=yesterday)
+    all_ = (
+        "done queued running other_node retried failed partial stopped killed "
+        "never_started"
+    ).split()
     llm = Llm(choose("failed"))
     answer = case.suggest(llm, *map(enricher, all_))
     offered = {e["name"]: e.get("failed_here", False) for e in llm.request["enrichers"]}
@@ -290,7 +294,9 @@ def test_what_is_done_on_the_node_is_not_suggested(case):
         "other_node": False,
         "failed": True,
         "partial": True,
+        "stopped": False,
         "killed": True,
+        "never_started": False,
     }
     assert answer["steps"][0]["failed_here"] is True
 
