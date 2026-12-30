@@ -81,7 +81,7 @@ def get_flows(
 
 
 @router.get("/raw_materials")
-async def get_material_list() -> Any:
+def get_material_list() -> Any:
     enrichers = ENRICHER_REGISTRY.list_by_categories()
     enricher_categories = {
         category: [
@@ -132,7 +132,7 @@ async def get_material_list() -> Any:
 
 
 @router.get("/input_type/{input_type}")
-async def get_material_by_input_type(input_type: str) -> Any:
+def get_material_by_input_type(input_type: str) -> Any:
     enrichers = ENRICHER_REGISTRY.list_by_input_type(input_type)
     return {"items": enrichers}
 
@@ -203,7 +203,7 @@ def delete_flow(
 
 
 @router.post("/{flow_id}/launch")
-async def launch_flow(
+def launch_flow(
     flow_id: str,
     payload: launchFlowPayload,
     db: Session = Depends(get_db),
