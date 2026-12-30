@@ -9,7 +9,7 @@ import hashlib
 import logging
 import os
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Optional
 
 import redis
 
@@ -27,10 +27,11 @@ class TooManyAttempts(Exception):
 
 
 @lru_cache(maxsize=1)
-def _redis() -> "redis.Redis[Any]":
-    return redis.from_url(
+def _redis() -> redis.Redis:
+    client: redis.Redis = redis.from_url(
         os.environ["REDIS_URL"], socket_timeout=2, socket_connect_timeout=2
     )
+    return client
 
 
 class LoginAttempt:
