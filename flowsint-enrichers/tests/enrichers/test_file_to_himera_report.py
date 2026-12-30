@@ -23,10 +23,10 @@ from flowsint_core.core.services.exceptions import (
     ValidationError,
 )
 from flowsint_core.core.types import Role
-from flowsint_core.himera import openrouter
 from flowsint_enrichers.file import to_himera_report as mod
 from flowsint_enrichers.file.to_himera_report import FileToHimeraReport
 from flowsint_enrichers.input_files import InputFileError
+from flowsint_himera import openrouter
 from flowsint_types.file import File
 from flowsint_types.individual import Individual
 from tests.fakes import FakeGraph, failures, run_pipeline
@@ -35,7 +35,7 @@ REPORT = File(filename="report.pdf")
 
 
 def load_fakes():
-    path = Path(__file__).parents[3] / "flowsint-core/tests/himera/fakes.py"
+    path = Path(__file__).parents[3] / "flowsint-himera/tests/fakes.py"
     spec = importlib.util.spec_from_file_location("himera_fakes", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

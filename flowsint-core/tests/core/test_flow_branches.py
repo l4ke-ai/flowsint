@@ -1,5 +1,7 @@
 """The branches of a flow drawn in the editor."""
 
+from unittest.mock import MagicMock
+
 import pytest
 
 from flowsint_core.core import orchestrator
@@ -63,11 +65,8 @@ def test_flow_without_a_start_is_an_error():
 
 def test_enricher_is_loaded_by_the_name_of_the_step(monkeypatch):
     asked = []
-    registry = orchestrator.ENRICHER_REGISTRY
-    monkeypatch.setattr(registry, "enricher_exists", lambda name: True)
-    monkeypatch.setattr(
-        registry, "get_enricher", lambda name, *_, **__: asked.append(name)
-    )
+    registry = MagicMock(get_enricher=lambda name, *_, **__: asked.append(name))
+    monkeypatch.setattr(orchestrator, "get_registry", lambda: registry)
     nodes = [node("Domain-1", "type"), node("my-node-7", name="domain_to_ip")]
     found = branches(nodes, ("Domain-1", "my-node-7"))
 

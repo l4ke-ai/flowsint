@@ -2,14 +2,14 @@ import asyncio
 
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.importer import (
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.importer import (
     HimeraGraphImporter,
     ImportSelection,
     entity_to_type,
 )
-from flowsint_core.himera.schemas import EntityType
+from flowsint_himera.schemas import EntityType
 
 from .fakes import (
     FakeOpenRouter,
@@ -153,7 +153,7 @@ def test_nodes_are_enricher_compatible(result):
 def test_every_imported_node_reads_back_from_the_graph(result):
     """get_sketch_graph re-validates every node: one bad node breaks the sketch."""
     from flowsint_core.core.graph import GraphSerializer
-    from flowsint_core.himera.schemas import Mention, Verification
+    from flowsint_himera.schemas import Mention, Verification
 
     bad_phone = result.entities[0].model_copy(
         update={

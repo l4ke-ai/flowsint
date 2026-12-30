@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.pdf import PageRange, page_texts, text_with_markers
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.pdf import PageRange, page_texts, text_with_markers
 
 from .fakes import (
     FIXTURES,

@@ -8,7 +8,7 @@ must_not_link_subject_to [normalized].
 """
 
 from collections import Counter
-from typing import Any, Dict, Iterable, Tuple
+from typing import Any, Dict, Iterable, Set, Tuple
 
 from .schemas import EntityType, HimeraExtractionResult, SubjectLink
 
@@ -100,7 +100,7 @@ def summary(result: HimeraExtractionResult) -> Dict[str, Any]:
     """Counts only (no values) — safe to print for real reports."""
     by_type = Counter(e.type.value for e in result.entities)
     unverified_by_type = Counter(e.type.value for e in result.unverified_entities)
-    pages = set()
+    pages: Set[int] = set()
     for r in result.records:
         pages.update(range(r.page_start, r.page_end + 1))
     return {

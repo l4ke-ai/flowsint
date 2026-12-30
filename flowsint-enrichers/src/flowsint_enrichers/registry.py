@@ -9,11 +9,14 @@ in the flowsint_enrichers package, triggering the @flowsint_enricher decorators.
 
 import importlib
 import inspect
+import logging
 import os
 import sys
 from typing import Any, Dict, List, Optional, Type, TypeVar
 
 from flowsint_core.core.enricher_base import Enricher
+
+logger = logging.getLogger(__name__)
 
 E = TypeVar("E", bound=Enricher)
 
@@ -27,6 +30,8 @@ class EnricherRegistry:
     def __init__(self) -> None:
         self._enrichers: Dict[str, Type[Enricher]] = {}
         self._loaded_plugins: set[str] = set()
+        # Modules of this package that could not be imported, and why
+        self.load_errors: Dict[str, str] = {}
 
     def register(self, enricher_class: Type[E]) -> Type[E]:
         """
@@ -42,11 +47,20 @@ class EnricherRegistry:
     def enricher_exists(self, name: str) -> bool:
         return name in self._enrichers
 
+    def why_missing(self, name: str) -> str:
+        """The message for a user who asks for an enricher that is not there."""
+        message = f"Enricher '{name}' not found in registry"
+        if self.load_errors:
+            message += ". Some could not be loaded, it may be among them: " + "; ".join(
+                f"{module}: {error}" for module, error in self.load_errors.items()
+            )
+        return message
+
     def get_enricher(
         self, name: str, sketch_id: str, scan_id: str, **kwargs: Any
     ) -> Enricher:
         if name not in self._enrichers:
-            raise Exception(f"Enricher '{name}' not found")
+            raise ValueError(self.why_missing(name))
         return self._enrichers[name](sketch_id=sketch_id, scan_id=scan_id, **kwargs)
 
     def _create_enricher_metadata(self, enricher: Type[Enricher]) -> Dict[str, str]:
@@ -188,7 +202,7 @@ def load_all_enrichers() -> None:
         package = flowsint_enrichers
     except ImportError:
         # Package not available - skip auto-discovery
-        print("Warning: flowsint_enrichers package not found", file=sys.stderr)
+        logger.error("The package flowsint_enrichers is not found")
         _enrichers_loaded = True
         return
 
@@ -228,8 +242,10 @@ def load_all_enrichers() -> None:
             try:
                 importlib.import_module(module_name)
             except Exception as e:
-                # Log but don't fail - some modules might have optional dependencies
-                print(f"Warning: Failed to import {module_name}: {e}", file=sys.stderr)
+                # One broken module, for example because of a new version of a
+                # library, must not stop the others. get_enricher() tells about it.
+                ENRICHER_REGISTRY.load_errors[module_name] = f"{type(e).__name__}: {e}"
+                logger.exception("Enrichers of %s are not available", module_name)
 
     # Mark as loaded
     _enrichers_loaded = True
@@ -237,3 +253,9 @@ def load_all_enrichers() -> None:
     from .plugins import load_external_enrichers
 
     load_external_enrichers(ENRICHER_REGISTRY)
+
+
+def get_registry() -> EnricherRegistry:
+    """The entry point through which flowsint-core finds the enrichers."""
+    load_all_enrichers()
+    return ENRICHER_REGISTRY

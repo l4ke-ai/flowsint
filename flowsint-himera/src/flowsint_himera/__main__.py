@@ -2,7 +2,7 @@
 Operator CLI: run the extraction on one PDF outside the UI.
 
     OPENROUTER_API_KEY=... HIMERA_ALLOW_SEND=1 \\
-        python -m flowsint_core.himera report.pdf --out result.json [--gold gold.json]
+        python -m flowsint_himera report.pdf --out result.json [--gold gold.json]
 
 The PDF is sent to OpenRouter, so HIMERA_ALLOW_SEND=1 must be set explicitly.
 Only counts/metrics are printed; the full result (with personal data) goes to
@@ -23,7 +23,7 @@ from .openrouter import OpenRouterClient
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="python -m flowsint_core.himera")
+    parser = argparse.ArgumentParser(prog="python -m flowsint_himera")
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--out", type=Path, help="write the full result JSON here")
     parser.add_argument("--gold", type=Path, help="gold JSON for quality metrics")

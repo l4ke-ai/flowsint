@@ -8,6 +8,7 @@ requires-python = ">=3.12,<4.0"
 dependencies = [
     "flowsint-types",
     "flowsint-core",
+    "flowsint-himera",
     "sherlock-project>=0.15.0,<0.16.0",
     "requests>=2.31,<3.0",
     "python-whois>=0.9.5,<0.10.0",
@@ -35,6 +36,10 @@ dev = [
     "mypy>=1.17,<2.0",
 ]
 
+# flowsint-core finds the enrichers by it, see flowsint_core/core/registry.py
+[project.entry-points."flowsint.registry"]
+flowsint-enrichers = "flowsint_enrichers.registry:get_registry"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -45,6 +50,7 @@ packages = ["src/flowsint_enrichers"]
 [tool.uv.sources]
 flowsint-types = { workspace = true }
 flowsint-core = { workspace = true }
+flowsint-himera = { workspace = true }
 maigret = { git = "https://github.com/soxoj/maigret" }
 recontrack = { git = "https://github.com/flowsint/recontrack.git" }
 reconcrawl = { git = "https://github.com/flowsint/reconcrawl.git" }

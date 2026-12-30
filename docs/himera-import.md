@@ -70,7 +70,7 @@ Observations from the reference report:
 actor Analyst
 participant "flowsint-app\n(Import sheet → Himera tab)" as UI
 participant "flowsint-api\n/sketches/{id}/import/himera" as API
-participant "HimeraExtractionService\n(flowsint-core)" as SVC
+participant "HimeraExtractionService\n(flowsint-himera)" as SVC
 participant "OpenRouterClient" as OR
 database "PostgreSQL\nhimera_imports" as PG
 database "Neo4j" as NEO
@@ -409,7 +409,7 @@ rights. The next step of a flow gets the subject of the report, not the namesake
 
 ## 12. Tests and quality measurement
 
-* `flowsint-core/tests/himera/` — unit and pipeline tests with a scripted
+* `flowsint-himera/tests/` — unit and pipeline tests with a scripted
   OpenRouter (no network, no cost): client (retries, errors, budget), PDF
   preparation, records pass (chunks, truncation, repair, empty), entities pass,
   validation, importer (provenance, re-import), enricher compatibility, metrics.
@@ -429,13 +429,13 @@ rights. The next step of a flow gets the subject of the report, not the namesake
 
   ```bash
   HIMERA_LIVE_TEST=1 OPENROUTER_API_KEY=... uv run python -m pytest \
-      flowsint-core/tests/himera/test_metrics_and_e2e.py -k live -s
+      flowsint-himera/tests/test_metrics_and_e2e.py -k live -s
   ```
 
 * A real report (personal data!) only with explicit operator consent:
 
   ```bash
-  HIMERA_ALLOW_SEND=1 OPENROUTER_API_KEY=... uv run python -m flowsint_core.himera \
+  HIMERA_ALLOW_SEND=1 OPENROUTER_API_KEY=... uv run python -m flowsint_himera \
       report.pdf --out /safe/place/result.json
   ```
 

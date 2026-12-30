@@ -1,11 +1,10 @@
 import asyncio
 from typing import Any, Dict, List, Optional, Union
 
-from flowsint_enrichers import ENRICHER_REGISTRY
-
 from ..utils import to_json_serializable
 from .enricher_base import Enricher
 from .logger import Logger
+from .registry import get_registry
 from .run import Run
 from .types import FlowBranch
 from .vault import VaultProtocol
@@ -55,14 +54,12 @@ class FlowOrchestrator(Run):
             enricher_name = node.enricher_name
             if not enricher_name:
                 raise ValueError(f"Step '{node_id}' has no enricher")
-            if not ENRICHER_REGISTRY.enricher_exists(enricher_name):
-                raise ValueError(f"Enricher '{enricher_name}' not found in registry")
 
             # Pass the step params to the enricher instance
             enricher_params = (
                 node.params if hasattr(node, "params") and node.params else {}
             )
-            enricher = ENRICHER_REGISTRY.get_enricher(
+            enricher = get_registry().get_enricher(
                 enricher_name,
                 self.sketch_id,
                 self.scan_id,

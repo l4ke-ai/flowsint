@@ -2,10 +2,10 @@ from dataclasses import replace
 
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.openrouter import ChatResult, Usage
-from flowsint_core.himera.schemas import EntityType, RelationshipStatus, SubjectLink
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.openrouter import ChatResult, Usage
+from flowsint_himera.schemas import EntityType, RelationshipStatus, SubjectLink
 
 from .fakes import (
     FakeOpenRouter,

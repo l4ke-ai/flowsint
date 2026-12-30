@@ -1,7 +1,7 @@
 import pytest
 
-from flowsint_core.himera import normalizers as N
-from flowsint_core.himera.schemas import (
+from flowsint_himera import normalizers as N
+from flowsint_himera.schemas import (
     EntityType,
     LlmEntity,
     LlmRelationship,
@@ -11,7 +11,7 @@ from flowsint_core.himera.schemas import (
     SubjectLink,
     Verification,
 )
-from flowsint_core.himera.validation import assemble
+from flowsint_himera.validation import assemble
 
 # ------------------------------------------------------------ normalizers
 
@@ -105,7 +105,7 @@ def test_social_and_username():
 
 
 def record(record_id, fields, page=1, name_match=False):
-    from flowsint_core.himera.schemas import FieldValue
+    from flowsint_himera.schemas import FieldValue
 
     return SourceRecord(
         record_id=record_id,
@@ -307,7 +307,7 @@ def test_subject_link_only_on_individuals_kept():
 
 
 def test_numbers_and_null_in_attributes_are_accepted():
-    from flowsint_core.himera.schemas import LlmEntitiesOutput
+    from flowsint_himera.schemas import LlmEntitiesOutput
 
     out = LlmEntitiesOutput.model_validate(
         {

@@ -4,9 +4,9 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from flowsint_core.himera.config import HimeraSettings
-from flowsint_core.himera.extraction import HimeraExtractionService
-from flowsint_core.himera.openrouter import (
+from flowsint_himera.config import HimeraSettings
+from flowsint_himera.extraction import HimeraExtractionService
+from flowsint_himera.openrouter import (
     ChatResult,
     ModelCapabilityError,
     OpenRouterClient,
@@ -222,7 +222,7 @@ async def test_real_client_over_mock_transport():
             return httpx.Response(200, json=models)
         body = json.loads(request.content)
         if body["response_format"]["json_schema"]["name"] == "himera_entities":
-            content = {"entities": [], "relationships": []}
+            content: dict[str, list] = {"entities": [], "relationships": []}
             return httpx.Response(
                 200,
                 json={
@@ -289,9 +289,9 @@ async def test_overlap_page_with_miscounted_ordinals_gives_no_duplicates():
 
 
 def test_tail_on_overlap_page_joins_the_record_started_before_the_range():
-    from flowsint_core.himera.pdf import PageRange
-    from flowsint_core.himera.records import ChunkRecords, merge_chunk_records
-    from flowsint_core.himera.schemas import LlmRecordsOutput
+    from flowsint_himera.pdf import PageRange
+    from flowsint_himera.records import ChunkRecords, merge_chunk_records
+    from flowsint_himera.schemas import LlmRecordsOutput
 
     def rec(heading, start, end, ordinal, fields, **kw):
         return {
@@ -373,7 +373,7 @@ async def test_parallel_calls_never_overshoot_the_budget():
 
 @pytest.mark.asyncio
 async def test_api_error_in_one_range_cancels_the_others():
-    from flowsint_core.himera.openrouter import OpenRouterHTTPError
+    from flowsint_himera.openrouter import OpenRouterHTTPError
 
     perfect = perfect_records_handler()
 
@@ -401,9 +401,9 @@ def _rec(heading, start, end, ordinal, fields, **kw):
 
 
 def _merge(*chunks, pages):
-    from flowsint_core.himera.pdf import PageRange
-    from flowsint_core.himera.records import ChunkRecords, merge_chunk_records
-    from flowsint_core.himera.schemas import LlmRecordsOutput
+    from flowsint_himera.pdf import PageRange
+    from flowsint_himera.records import ChunkRecords, merge_chunk_records
+    from flowsint_himera.schemas import LlmRecordsOutput
 
     return merge_chunk_records(
         [
@@ -450,7 +450,7 @@ def test_wrapped_heading_read_differently_on_overlap_page_is_one_record():
 
 
 def test_similar_headings_with_other_periods_stay_apart():
-    from flowsint_core.himera.records import similar_headings
+    from flowsint_himera.records import similar_headings
 
     assert similar_headings("РФ КРЕДИТ УЧЕТНЫЙ 2016", "КРЕДИТ УЧЕТНЫЙ 2016")
     assert not similar_headings("ЖИТЕЛИ РОССИИ 2010 03", "ЖИТЕЛИ РОССИИ 2010 07")

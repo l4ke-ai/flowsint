@@ -12,6 +12,7 @@ from flowsint_core.core.logger import Logger, LoggerSingleton
 from flowsint_core.core.models import Scan
 from flowsint_core.core.template_enricher import TemplateEnricher
 from flowsint_core.tasks import enricher as enricher_task
+from flowsint_core.tasks import running
 from flowsint_types.domain import Domain
 
 SECRET = "very-secret-key"
@@ -69,17 +70,17 @@ def environment(monkeypatch, db_session, vault):
     monkeypatch.setattr(
         "flowsint_core.tasks.event.emit_status_event_task.apply", lambda **kwargs: None
     )
-    monkeypatch.setattr(enricher_task, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(running, "SessionLocal", lambda: db_session)
     service = MagicMock()
     service.return_value.for_user.return_value = vault
-    monkeypatch.setattr(enricher_task, "create_vault_service", service)
+    monkeypatch.setattr(running, "create_vault_service", service)
 
 
 @pytest.fixture
 def launch(monkeypatch, db_session, graph):
     """Run the task for the domains and return the saved scan."""
-    registry = enricher_task.ENRICHER_REGISTRY
-    monkeypatch.setattr(registry, "enricher_exists", lambda name: True)
+    registry = MagicMock()
+    monkeypatch.setattr(enricher_task, "get_registry", lambda: registry)
     monkeypatch.setattr(
         registry,
         "get_enricher",
@@ -135,7 +136,7 @@ def test_repeated_error_is_saved_once(launch):
 
 
 def test_long_error_is_cut(launch, monkeypatch):
-    monkeypatch.setattr(enricher_task, "MAX_ERROR_LENGTH", 7)
+    monkeypatch.setattr(running, "MAX_ERROR_LENGTH", 7)
 
     assert launch("logs.com").error == "403 for"
 

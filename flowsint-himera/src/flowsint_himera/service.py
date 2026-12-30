@@ -15,14 +15,14 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from ..graph import GraphService
-from ..models import HimeraImport, Sketch
-from ..repositories import InvestigationRepository, SketchRepository
-from .base import BaseService
-from .exceptions import NotFoundError, ValidationError
-from .vault_service import VaultService
+from flowsint_core.core.graph import GraphService
+from flowsint_core.core.models import HimeraImport, Sketch
+from flowsint_core.core.repositories import InvestigationRepository, SketchRepository
+from flowsint_core.core.services.base import BaseService
+from flowsint_core.core.services.exceptions import NotFoundError, ValidationError
+from flowsint_core.core.services.vault_service import VaultService
 
-logger = logging.getLogger("flowsint_core.himera.service")
+logger = logging.getLogger("flowsint_himera.service")
 
 OPENROUTER_KEY_NAME = "OPENROUTER_API_KEY"
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -135,7 +135,7 @@ class HimeraImportService(BaseService):
         client_factory: Optional[Callable[[str], object]] = None,
     ) -> dict:
         """OpenRouter credits left for the key this user's imports would use."""
-        from flowsint_core.himera.openrouter import OpenRouterClient
+        from flowsint_himera.openrouter import OpenRouterClient
 
         self._sketch(sketch_id, user_id, "read")
         key = self.resolve_api_key(user_id)
@@ -171,9 +171,9 @@ class HimeraImportService(BaseService):
         pdf_bytes: bytes,
         client_factory: Optional[Callable[[str], object]] = None,
     ) -> HimeraImport:
-        from flowsint_core.himera.config import HimeraSettings
-        from flowsint_core.himera.extraction import HimeraExtractionService
-        from flowsint_core.himera.openrouter import OpenRouterClient
+        from flowsint_himera.config import HimeraSettings
+        from flowsint_himera.extraction import HimeraExtractionService
+        from flowsint_himera.openrouter import OpenRouterClient
 
         row = self._db.get(HimeraImport, import_id)
         if row is None:
@@ -260,8 +260,8 @@ class HimeraImportService(BaseService):
         relationship_ids: Optional[list[str]] = None,
         include_source_records: bool = True,
     ) -> dict:
-        from flowsint_core.himera.importer import HimeraGraphImporter, ImportSelection
-        from flowsint_core.himera.schemas import HimeraExtractionResult
+        from flowsint_himera.importer import HimeraGraphImporter, ImportSelection
+        from flowsint_himera.schemas import HimeraExtractionResult
 
         self._sketch(sketch_id, user_id, "update")
         row = self.get(sketch_id, import_id, user_id)

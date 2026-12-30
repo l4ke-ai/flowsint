@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from flowsint_core.himera.openrouter import (
+from flowsint_himera.openrouter import (
     BudgetExceededError,
     CostBudget,
     ModelInfo,
@@ -42,6 +42,7 @@ class Recorder:
         item = self.responses.pop(0)
         if isinstance(item, Exception):
             raise item
+        assert isinstance(item, httpx.Response)
         return item
 
 

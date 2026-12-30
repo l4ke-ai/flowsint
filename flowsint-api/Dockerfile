@@ -26,6 +26,7 @@ COPY pyproject.toml uv.lock ./
 # Copy all workspace members
 COPY flowsint-types ./flowsint-types
 COPY flowsint-core ./flowsint-core
+COPY flowsint-himera ./flowsint-himera
 COPY flowsint-enrichers ./flowsint-enrichers
 COPY flowsint-api ./flowsint-api
 
@@ -58,6 +59,7 @@ COPY --from=builder /app/.venv ./.venv
 # Copy application code
 COPY flowsint-core ./flowsint-core
 COPY flowsint-types ./flowsint-types
+COPY flowsint-himera ./flowsint-himera
 COPY flowsint-enrichers ./flowsint-enrichers
 COPY flowsint-api ./flowsint-api
 
@@ -109,6 +111,7 @@ COPY --from=builder --chown=flowsint:flowsint /app/.venv ./.venv
 # Copy application code
 COPY --chown=flowsint:flowsint flowsint-core ./flowsint-core
 COPY --chown=flowsint:flowsint flowsint-types ./flowsint-types
+COPY --chown=flowsint:flowsint flowsint-himera ./flowsint-himera
 COPY --chown=flowsint:flowsint flowsint-enrichers ./flowsint-enrichers
 COPY --chown=flowsint:flowsint flowsint-api ./flowsint-api
 

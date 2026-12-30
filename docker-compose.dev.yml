@@ -76,6 +76,7 @@ services:
       - /app/flowsint-api/.venv
       - ./flowsint-core:/app/flowsint-core
       - ./flowsint-types:/app/flowsint-types
+      - ./flowsint-himera:/app/flowsint-himera
       - ./flowsint-enrichers:/app/flowsint-enrichers
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - files_dev:/data/files
@@ -126,6 +127,7 @@ services:
       - /app/flowsint-api/.venv
       - ./flowsint-core:/app/flowsint-core
       - ./flowsint-types:/app/flowsint-types
+      - ./flowsint-himera:/app/flowsint-himera
       - ./flowsint-enrichers:/app/flowsint-enrichers
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - files_dev:/data/files
