@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .connection import Neo4jConnection
+from .connection import SKETCH_NODE, Neo4jConnection
 from .types import NEW_KEY, GraphDict
 
 
@@ -19,8 +19,9 @@ def _label(name: Any, parameter: str) -> str:
     Neo4j uses no index for a label that comes as a parameter, so each write
     would read all the nodes of the type. A label with anything but letters,
     digits, spaces, "_" and "-" stays a parameter: it could change the query.
+    So does the common label: a constraint of one type would apply to all nodes.
     """
-    if isinstance(name, str) and re.fullmatch(r"[\w -]+", name):
+    if isinstance(name, str) and re.fullmatch(r"[\w -]+", name) and name != SKETCH_NODE:
         return f"`{name}`"
     return f"$(${parameter})"
 
@@ -144,6 +145,15 @@ class Neo4jGraphRepository:
                 self._connection.ensure_unique(label, ("sketch_id", "nodeKey"))
                 self._connection.ensure_index(label, ("sketch_id", "nodeLabel"))
 
+    def _any_type(self) -> str:
+        """The label that lets a query find the nodes of a sketch by an index.
+
+        Nothing if some nodes may lack it: without a label they are all found.
+        """
+        if self._connection and self._connection.label_sketch_nodes():
+            return f":{SKETCH_NODE}"
+        return ""
+
     def _build_node_query(
         self, node_obj: GraphDict, sketch_id: str
     ) -> Tuple[str, Dict[str, Any]]:
@@ -176,8 +186,11 @@ class Neo4jGraphRepository:
         SET n += CASE WHEN n.deleted_at IS NULL THEN {} ELSE $layout END
         SET n += $props, n.sketch_id = $sketch_id
         SET n.deleted_at = null
+        SET n:<any>
         RETURN elementId(n) AS id
-        """.replace("<label>", _label(node_obj.get("nodeType"), "node_type"))
+        """.replace("<label>", _label(node_obj.get("nodeType"), "node_type")).replace(
+            "<any>", SKETCH_NODE
+        )
 
         return query, params
 
@@ -401,8 +414,8 @@ class Neo4jGraphRepository:
         """Nodes written before nodes had keys, the deleted ones last."""
         if not self._connection:
             return []
-        query = """
-        MATCH (n)
+        query = f"""
+        MATCH (n{self._any_type()})
         WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NULL AND n.nodeType IS NOT NULL
         RETURN elementId(n) AS id, properties(n) AS data
         ORDER BY n.deleted_at IS NOT NULL, n.created_at
@@ -420,8 +433,8 @@ class Neo4jGraphRepository:
         taken = {
             (row["type"], row["key"])
             for row in self._connection.query(
-                """
-                MATCH (n)
+                f"""
+                MATCH (n{self._any_type()})
                 WHERE n.sketch_id = $sketch_id AND n.nodeKey IS NOT NULL
                 RETURN n.nodeType AS type, n.nodeKey AS key
                 """,
@@ -554,9 +567,9 @@ class Neo4jGraphRepository:
         if not self._connection:
             return 0
 
-        query = """
-        OPTIONAL MATCH (n {sketch_id: $sketch_id})
-        WHERE n IS NOT NULL AND n.deleted_at IS NULL
+        query = f"""
+        OPTIONAL MATCH (n{self._any_type()})
+        WHERE n.sketch_id = $sketch_id AND n.deleted_at IS NULL
         OPTIONAL MATCH (n)-[r]-()
         WHERE r.sketch_id = $sketch_id AND r.deleted_at IS NULL
         SET n.deleted_at = $deleted_at
@@ -591,12 +604,14 @@ class Neo4jGraphRepository:
 
         # Get all nodes for the sketch
         # Use OPTIONAL MATCH to avoid Neo4j warning when sketch_id property doesn't exist yet
-        nodes_query = """
-        OPTIONAL MATCH (n)
+        nodes_query = f"""
+        OPTIONAL MATCH (n{self._any_type()})
         WHERE n.sketch_id = $sketch_id AND n.deleted_at IS NULL
         WITH n
         WHERE n IS NOT NULL
-        RETURN elementId(n) as id, labels(n) as labels, properties(n) as data
+        RETURN elementId(n) as id,
+               [label IN labels(n) WHERE label <> '{SKETCH_NODE}'] as labels,
+               properties(n) as data
         """
         params: Dict[str, Any] = {"sketch_id": sketch_id}
         if limit is not None:
@@ -608,18 +623,20 @@ class Neo4jGraphRepository:
             return {"nodes": [], "edges": []}
 
         node_ids = [record["id"] for record in nodes_result]
-        # Get all edges between these nodes
+        # Get all edges of these nodes. The other end is checked below: Neo4j
+        # would look through the whole list of nodes for every edge.
         rels_query = """
         UNWIND $node_ids AS nid
+        MATCH (a) WHERE elementId(a) = nid
         MATCH (a)-[r]->(b)
-                WHERE elementId(a) = nid
-                    AND elementId(b) IN $node_ids
-                    AND r.deleted_at IS NULL
+        WHERE r.deleted_at IS NULL AND b.deleted_at IS NULL
         RETURN elementId(r) as id, type(r) as type, elementId(a) as source,
                elementId(b) as target, properties(r) as data
         """
         rels_result = self._connection.query(rels_query, {"node_ids": node_ids})
-        return {"nodes": nodes_result, "edges": rels_result or []}
+        found = set(node_ids)
+        edges = [edge for edge in rels_result or [] if edge["target"] in found]
+        return {"nodes": nodes_result, "edges": edges}
 
     def update_relationship(
         self, element_id: str, rel_obj: GraphDict, sketch_id: str
@@ -901,12 +918,12 @@ class Neo4jGraphRepository:
                     MATCH (target) WHERE elementId(target) = $target_id
                         AND target.sketch_id = $sketch_id
                         AND target.deleted_at IS NULL AND $key IS NOT NULL
-                    OPTIONAL MATCH (other {sketch_id: $sketch_id, nodeKey: $key})
+                    OPTIONAL MATCH (other<any> {sketch_id: $sketch_id, nodeKey: $key})
                     WHERE other <> target AND other.nodeType = target.nodeType
                     WITH target, count(other) AS others
                     SET target.nodeKey = CASE WHEN others = 0 THEN $key
                         ELSE $key + '#' + elementId(target) END
-                    """,
+                    """.replace("<any>", self._any_type()),
                     {**params, "key": key},
                 ),
             ]

@@ -8,6 +8,7 @@ connection pooling and transaction management.
 import logging
 import os
 import re
+import time
 from threading import Lock
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -20,6 +21,12 @@ logger = logging.getLogger(__name__)
 
 # Dynamic labels ($(...)) used by the repository need Neo4j 5.26.
 MIN_NEO4J_VERSION = (5, 26)
+
+# Every node of every sketch has this label besides its type: an index needs a
+# label, and without one a sketch is found by reading the nodes of all of them.
+SKETCH_NODE = "SketchNode"
+
+RETRY_LABELS_AFTER = 60.0  # seconds
 
 
 class Neo4jConnection:
@@ -38,6 +45,10 @@ class Neo4jConnection:
     _indexes: Set[Tuple[str, Tuple[str, ...]]] = set()
     _unique: Set[Tuple[str, Tuple[str, ...]]] = set()
     _unique_lock: Lock = Lock()
+    _label_lock: Lock = Lock()
+    # Nodes that belong to no sketch, None until they are counted
+    _foreign: Optional[int] = None
+    _label_retry_at: float = 0.0
 
     def __new__(
         cls,
@@ -278,6 +289,57 @@ class Neo4jConnection:
             "WHERE nodes > 1 RETURN count(*) AS repeated"
         )
         return int(row["repeated"])
+
+    def label_sketch_nodes(self) -> bool:
+        """
+        Make sure that all the nodes of sketches have the common label.
+
+        The nodes written by older versions get it here. The numbers of nodes are
+        known to Neo4j without reading them, so it costs little to ask every time.
+        That also finds the nodes that a worker of an older version is still adding.
+
+        Returns:
+            Whether the label can be used to find nodes. If not, a query without
+            it finds the same nodes, only slower.
+        """
+        # Another thread is at it already: it may take minutes in a large graph
+        if not self._label_lock.acquire(blocking=False):
+            return False
+        try:
+            if time.monotonic() < self._label_retry_at:
+                return False
+            self.ensure_index(SKETCH_NODE, ("sketch_id",))
+            unlabelled = self._count_unlabelled()
+            if self._foreign is None or unlabelled > self._foreign:
+                if unlabelled:
+                    self._add_labels()
+                    unlabelled = self._count_foreign()
+            self._foreign = unlabelled
+            return True
+        except Exception as e:  # reading works without it
+            self._label_retry_at = time.monotonic() + RETRY_LABELS_AFTER
+            logger.warning(f"No label {SKETCH_NODE} for the nodes of sketches: {e}")
+            return False
+        finally:
+            self._label_lock.release()
+
+    def _count_unlabelled(self) -> int:
+        # All the nodes come first: one added in between must not look unlabelled
+        [everything] = self.query("MATCH (n) RETURN count(n) AS nodes")
+        [labelled] = self.query(f"MATCH (n:{SKETCH_NODE}) RETURN count(n) AS nodes")
+        return max(0, int(everything["nodes"]) - int(labelled["nodes"]))
+
+    def _count_foreign(self) -> int:
+        [row] = self.query(
+            "MATCH (n) WHERE n.sketch_id IS NULL RETURN count(n) AS nodes"
+        )
+        return int(row["nodes"])
+
+    def _add_labels(self) -> None:
+        self.query(
+            f"MATCH (n) WHERE n.sketch_id IS NOT NULL AND NOT n:{SKETCH_NODE} "
+            f"CALL (n) {{ SET n:{SKETCH_NODE} }} IN TRANSACTIONS OF 10000 ROWS"
+        )
 
     def close(self) -> None:
         """Close the driver connection."""
